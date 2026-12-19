@@ -53,8 +53,8 @@ describe('橫屏 Duo 效果', () => {
     expect(ls).toContain('data-landscape-spec-label');
   });
   it('進度條下移各模式統一', () => {
-    expect(np).toContain('.scrub-hit {\n  position: relative;\n  z-index: 30;\n  margin-top: 18px;');
-    expect(ls).toContain('.ls-scrub-hit {\n  margin-top: 18px;');
+    expect(np).toContain('margin-top: 12px;');
+    expect(ls).toContain('.ls-scrub-hit {\n  margin-top: 12px;');
   });
 });
 
@@ -71,7 +71,51 @@ describe('真機再修正：邊柱/硬邊/串圖/徽章', () => {
   it('跑馬燈裁切在徽章左側，徽章固定', () => {
     const mq = readFileSync('src/components/MarqueeTitle.vue', 'utf8');
     const css = readFileSync('src/styles/apple-music.css', 'utf8');
-    expect(mq).toContain('contain: inline-size');
+    expect(mq).not.toContain('contain: inline-size');
     expect(css).toContain('.title-badge-row > :not(.title-badge-row__title)');
+  });
+});
+
+describe('1.0.2 真機截圖五項', () => {
+  it('歌名不消失：跑馬燈無 inline-size containment 塌陷', () => {
+    const mq = readFileSync('src/components/MarqueeTitle.vue', 'utf8');
+    expect(mq).not.toContain('contain: inline-size');
+    expect(np).toContain('data-np-title-marquee');
+  });
+  it('封面量測塌陷時以視窗寬推算，不縮成小圖', () => {
+    expect(np).toContain('measuredSide < 120');
+  });
+  it('方形直式封面無邊柱：框透明、圖按比例置中', () => {
+    expect(np).toContain('.np-content:not(.is-immersive) .np-shared-artwork img.art-layer');
+    expect(np).toContain('transform: translateX(-50%)');
+  });
+  it('橫屏歌手跑馬燈完整、播放鍵固定圓形', () => {
+    expect(ls).toContain('data-landscape-artist');
+    expect(ls).toContain('flex: none;');
+    expect(ls).toContain('aspect-ratio: 1;');
+  });
+  it('規格膠囊橫屏同款置中一處', () => {
+    expect(ls).toContain('class="np-capsule am-tap shrink-0"');
+    expect(ls).toContain('data-landscape-spec-label');
+  });
+});
+
+import { isExplicitLocalMotionCover } from '../src/services/animatedArtwork/animatedArtwork';
+describe('無動態來源不亂載入', () => {
+  it('任意影片/解析度命名不用，明確封面命名才用', () => {
+    expect(isExplicitLocalMotionCover('content://x/IMG_1234.mp4', '聲音的隱喻')).toBe(false);
+    expect(isExplicitLocalMotionCover('content://x/1080.mp4', '聲音的隱喻')).toBe(false);
+    expect(isExplicitLocalMotionCover('content://x/cover.mp4', '聲音的隱喻')).toBe(true);
+    expect(isExplicitLocalMotionCover('content://x/animated-cover.mp4', '')).toBe(true);
+  });
+  it('舊錯誤快取清除：storage v2 + 刪 v1', () => {
+    const aa = readFileSync('src/services/animatedArtwork/animatedArtwork.ts', 'utf8');
+    expect(aa).toContain('animated-artwork.cache.v2');
+    expect(aa).toContain('LEGACY_STORAGE_KEY');
+    expect(aa).toContain('matchAnimatedArtworkRecord(records, artist, album, 80)');
+  });
+  it('診斷來源顯示檔名', () => {
+    const diag = readFileSync('src/components/MotionCoverDiagnostics.vue', 'utf8');
+    expect(diag).toContain('safeFileName(pair.value.tall || pair.value.square)');
   });
 });

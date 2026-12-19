@@ -83,9 +83,16 @@ const found = computed(
 
 const sourceText = computed(() => {
   if (!song.value) return t('settings.motionCoverDiagNoSong');
-  if (pair.value.fromCache) return t('settings.motionCoverDiagSourceCache');
+  const name = safeFileName(pair.value.tall || pair.value.square);
+  if (pair.value.fromCache) {
+    return name
+      ? `${t('settings.motionCoverDiagSourceCache')} · ${name}`
+      : t('settings.motionCoverDiagSourceCache');
+  }
   if (pair.value.square || pair.value.tall) {
-    return t('settings.motionCoverDiagSourceLocal');
+    return name
+      ? `${t('settings.motionCoverDiagSourceLocal')} · ${name}`
+      : t('settings.motionCoverDiagSourceLocal');
   }
   return t('settings.motionCoverDiagSourceNone');
 });

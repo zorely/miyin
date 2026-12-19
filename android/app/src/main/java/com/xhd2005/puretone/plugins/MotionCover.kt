@@ -95,9 +95,8 @@ object MotionCover {
     fun isAlbumMatchedCover(displayName: String, folderName: String = ""): Boolean {
         if (isCoverNamed(displayName)) return true
         val base = displayName.substringBeforeLast('.').trim().lowercase()
-        if (base in setOf("486", "720", "1080", "1440", "2160", "square", "tall", "1x1", "3x4")) {
-            return true
-        }
+        // 解析度命名（1080.mp4 等）不算對應來源：任意影片都可能這樣命名，
+        // 沒有明確封面命名或專輯名就不載入，只顯示靜態封面。
         val folder = folderName.substringAfterLast('/').trim().lowercase()
         val generic = setOf(
             "music", "download", "downloads", "dcim", "movies", "movie",
@@ -153,7 +152,9 @@ object MotionCover {
             if (!byLower.containsKey(lower)) byLower[lower] = value
         }
         var current = folder.trim().trim('/')
-        while (current.isNotEmpty()) {
+        var hops = 0
+        while (current.isNotEmpty() && hops <= 1) {
+            hops += 1
             byLower[current.lowercase()]?.let { return it }
             val cut = current.lastIndexOf('/')
             if (cut < 0) break

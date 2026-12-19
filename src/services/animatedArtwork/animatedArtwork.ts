@@ -459,7 +459,8 @@ export function resolveMotionCoverPair(
 // Mapping 持久化（echoSystem kv，與 iTunes 覆寫紀錄同一模式）
 // ---------------------------------------------------------------------------
 
-const STORAGE_KEY = 'animated-artwork.cache.v1';
+const STORAGE_KEY = 'animated-artwork.cache.v2';
+const LEGACY_STORAGE_KEY = 'animated-artwork.cache.v1';
 
 /** 快取版本號：顯示層 computed 讀它即可在抓取／清除後自動更新。 */
 export const animatedArtworkVersion = ref(0);
@@ -495,8 +496,18 @@ function sanitizeRecord(raw: unknown): AnimatedArtworkRecord | null {
 export function ensureAnimatedArtworkLoaded(): Promise<void> {
   if (loaded) return Promise.resolve();
   if (!loadPromise) {
-    loadPromise = echoSystem
-      .kvGetJson<unknown[]>(STORAGE_KEY, [])
+    loadPromise = (async () => {
+      // 清掉舊版錯誤快取（可能含不對應專輯的動態封面）：刪舊 mapping
+      // 與原生檔案，之後只認嚴格對應的新抓取。
+      const legacy = await echoSystem.kvGetJson<unknown[]>(LEGACY_STORAGE_KEY, []).catch(() => []);
+      if (Array.isArray(legacy) && legacy.length) {
+        await echoSystem.kvDelete(LEGACY_STORAGE_KEY).catch(() => undefined);
+        if (motionCoverNative.isSupported()) {
+          await motionCoverNative.clearArtworkCache().catch(() => undefined);
+        }
+      }
+      return echoSystem.kvGetJson<unknown[]>(STORAGE_KEY, []);
+    })()
       .then((raw) => {
         records = (Array.isArray(raw) ? raw : [])
           .map(sanitizeRecord)
@@ -522,7 +533,7 @@ export function getAnimatedArtworkRecord(
   void zhConvertVersion.value;
   void ensureZhConvertLoaded();
   if (!String(artist || '').trim() || !String(album || '').trim()) return null;
-  return matchAnimatedArtworkRecord(records, artist, album);
+  return matchAnimatedArtworkRecord(records, artist, album, 80);
 }
 
 /** 目前快取紀錄筆數（診斷顯示用；同步讀記憶體）。 */
@@ -539,6 +550,27 @@ export function animatedArtworkRecordCount(): number {
  * 直屏沉浸、方形框、歌詞迷你封面、橫屏、3D 封面牆都走這裡，
  * 避免某個介面只看本地影片、抓了快取卻在該介面靜態。
  */
+/**
+ * 本地動態封面嚴格對應檢查（真機樓梯照片亂載入根治）：
+ * 只有明確封面命名（cover/artwork/animated/motion/front/folder）
+ * 或檔名含專輯名才算對應來源；解析度命名、任意影片一律不用，
+ * 只顯示靜態封面。舊掃描存下的錯誤 motionCover 在此擋掉，
+ * 不需重新掃描即清掉錯誤指派。
+ */
+export function isExplicitLocalMotionCover(src: string, album: string): boolean {
+  const clean = String(src || '').trim();
+  if (!clean) return false;
+  let name = clean.split('/').pop() || '';
+  try { name = decodeURIComponent(name); } catch { /* keep raw */ }
+  const base = name.replace(/\.[^.]+$/, '').trim().toLowerCase();
+  if (['cover', 'folder', 'artwork', 'animated', 'motion', 'front'].includes(base)) return true;
+  const tokens = base.split(/[^a-z0-9]+/).filter(Boolean);
+  if (tokens.some((t) => ['cover', 'artwork', 'animated'].includes(t))) return true;
+  const albumCore = artworkAlbumCore(album || '');
+  if (albumCore.length >= 2 && normalizeArtworkName(base).includes(albumCore)) return true;
+  return false;
+}
+
 export function motionCoverPairForSong(
   song:
     | {
@@ -553,14 +585,15 @@ export function motionCoverPairForSong(
 ): MotionCoverPair {
   void animatedArtworkVersion.value;
   if (!song) return { square: '', tall: '', fromCache: false };
+  const localOk = isExplicitLocalMotionCover(song.motionCover || '', song.album || '');
   let record: AnimatedArtworkRecord | null = null;
-  if (animatedArtworkEnabled && !String(song.motionCover || '').trim()) {
+  if (animatedArtworkEnabled && !localOk) {
     record = getAnimatedArtworkRecord(song.artist || '', song.album || '');
     if (!record && song.artistEnglishName) {
       record = getAnimatedArtworkRecord(song.artistEnglishName, song.album || '');
     }
   }
-  return resolveMotionCoverPair({ localMotionCover: song.motionCover }, record);
+  return resolveMotionCoverPair({ localMotionCover: localOk ? song.motionCover : '' }, record);
 }
 
 async function persistRecords(): Promise<void> {
@@ -668,6 +701,14 @@ export async function fetchAndCacheAnimatedArtwork(
   if (raw === null) throw new AnimatedArtworkError('parse');
   const found = parseArtworkSearchResponse(raw);
   if (!found) throw new AnimatedArtworkError('not-found');
+  // 來源回傳的歌手／專輯必須與查詢對應，否則視為無對應來源，
+  // 不下載、不猜測，只顯示靜態封面。
+  if (
+    found.artist && found.album &&
+    animatedArtworkMatchScore(found, cleanArtist, cleanAlbum) < 80
+  ) {
+    throw new AnimatedArtworkError('not-found');
+  }
 
   const key = animatedArtworkCacheKey(cleanArtist, cleanAlbum);
   const record: AnimatedArtworkRecord = {

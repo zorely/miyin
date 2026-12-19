@@ -91,11 +91,13 @@ onUnmounted(() => {
 <style scoped>
 .marquee-title {
   display: block;
-  width: 100%;
+  /* 不用 width:100% + contain:inline-size：inline-size containment 會讓
+     flex 父層（歌名 h1，flex:0 1 auto）的固有寬塌成 0，真機歌名
+     整個消失只剩 HR 徽章。寬度由內容決定、長歌名由父層收縮裁切，
+     徽章緊跟歌名。 */
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
-  contain: inline-size;
   white-space: nowrap;
   /* 捲動時左右淡出，避免文字硬切在邊緣 */
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 18px), transparent 100%);

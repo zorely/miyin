@@ -61,9 +61,9 @@ class MotionCoverTest {
     fun largeHevcRenditionIsAccepted() {
         // 2160x2160 HEVC Apple cover, ~90MB: streamed natively, no copy.
         val chosen = MotionCover.choose(
-            listOf(candidate("2160.mp4", 90L * 1024L * 1024L)),
+            listOf(candidate("cover-2160.mp4", 90L * 1024L * 1024L)),
         )
-        assertEquals("2160.mp4", chosen?.displayName)
+        assertEquals("cover-2160.mp4", chosen?.displayName)
     }
 
     @Test
@@ -73,11 +73,11 @@ class MotionCoverTest {
         // the 2160x2160 HEVC (~90MB) for decode power.
         val chosen = MotionCover.choose(
             listOf(
-                candidate("2160.mp4", 90L * 1024L * 1024L),
-                candidate("1080.mp4", 13L * 1024L * 1024L),
+                candidate("cover-2160.mp4", 90L * 1024L * 1024L),
+                candidate("cover-1080.mp4", 13L * 1024L * 1024L),
             ),
         )
-        assertEquals("1080.mp4", chosen?.displayName)
+        assertEquals("cover-1080.mp4", chosen?.displayName)
     }
 
     @Test
@@ -88,12 +88,12 @@ class MotionCoverTest {
         val chosen = MotionCover.choose(
             listOf(
                 candidate("1440.mp4", 23L * mb),
-                candidate("1080.mp4", 13L * mb),
+                candidate("cover-1080.mp4", 13L * mb),
                 candidate("486.mp4", 2L * mb),
                 candidate("thumb.mp4", 300L * 1024L),
             ),
         )
-        assertEquals("1080.mp4", chosen?.displayName)
+        assertEquals("cover-1080.mp4", chosen?.displayName)
     }
 
     @Test

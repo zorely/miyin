@@ -1684,12 +1684,26 @@ function measureArtworkSlots() {
   } else {
     const boundsEl = wrap || cover!;
     const br = boundsEl.getBoundingClientRect();
-    if (br.width < 10 || br.height < 10) return;
     const vwCap = typeof window !== 'undefined' && window.innerWidth > 0 ? Math.min(520, window.innerWidth - 32) : 336;
-    nextCover = computeInscribedSquareRect(
-      { left: br.left, top: br.top, width: br.width, height: br.height },
-      vwCap,
-    );
+    // 真機：切模式/沉浸切換瞬間量到塌陷的 wrap（邊長只剩 mini 尺寸），
+    // 封面縮成小圖置頂整頁空白。邊長不合理（<120 或 < 視窗寬 40%）時
+    // 不採用，改以視窗寬推算方形框置中，量測恢復後 ResizeObserver 會校正。
+    const measuredSide = Math.min(br.width, br.height, vwCap);
+    if (measuredSide < 120 || (typeof window !== 'undefined' && measuredSide < window.innerWidth * 0.4)) {
+      const side = Math.max(120, vwCap - 24);
+      const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : side + 56;
+      nextCover = {
+        left: Math.max(0, (vw - side) / 2),
+        top: hr.top + 72,
+        width: side,
+        height: side,
+      };
+    } else {
+      nextCover = computeInscribedSquareRect(
+        { left: br.left, top: br.top, width: br.width, height: br.height },
+        vwCap,
+      );
+    }
   }
   const nextMini: BoxRect = { left: mr.left, top: mr.top, width: mr.width, height: mr.height };
   if (nextCover.width < 10 || nextCover.height < 10) return;
@@ -3141,7 +3155,7 @@ onUnmounted(() => {
         >
           <SpectrumBars
             v-if="settings.spectrumBarsEnabled"
-            class="mb-1"
+            class="mb-2.5"
             :active="ui.nowPlayingOpen && !isLyricsImmersive && !immersiveHudHidden"
           />
           <div class="px-1">
@@ -4189,6 +4203,25 @@ onUnmounted(() => {
   opacity: 0;
 }
 
+/* 方形模式直式封面：框跟圖同尺寸完整顯示，無左右邊柱。
+   框本身透明無陰影，圖片按自身比例置中（高滿框、寬自適應），
+   圓角陰影落在圖片本體；動態影片原生 aspect-fit 同框置中對齊。 */
+.np-content:not(.is-immersive) .np-shared-artwork {
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.np-content:not(.is-immersive) .np-shared-artwork img.art-layer {
+  left: 50%;
+  right: auto;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  box-shadow: 0 15px 32px rgba(0, 0, 0, 0.42), 0 4px 12px rgba(0, 0, 0, 0.24);
+}
+
 .np-cover-lyrics {
   display: flex;
   flex-direction: column;
@@ -4332,7 +4365,8 @@ onUnmounted(() => {
 .scrub-hit {
   position: relative;
   z-index: 30;
-  margin-top: 18px;
+  /* 頻譜 bars 與進度條間距適中：bars 下緣留白 + 此處 12px，不擠不散 */
+  margin-top: 12px;
   padding: 10px 0 6px;
   cursor: pointer;
   touch-action: none;

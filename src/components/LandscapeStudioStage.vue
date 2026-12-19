@@ -813,10 +813,12 @@ onUnmounted(() => {
             <div class="flex items-center justify-between gap-2 min-w-0">
               <button
                 type="button"
-                class="inline-flex items-center gap-0.5 min-w-0 bg-transparent border-0 p-0 text-[14px] text-white/65 active:text-white text-left"
+                class="flex-1 min-w-0 bg-transparent border-0 p-0 text-[14px] text-white/65 active:text-white text-left"
+                data-landscape-artist
                 @click="openCurrentArtist"
               >
-                <span class="truncate">{{ player.currentDisplayArtist }}</span>
+                <!-- 歌手名完整顯示：溢出跑馬燈，不截斷成 Tere… -->
+                <MarqueeTitle :text="player.currentDisplayArtist" />
               </button>
               <div class="flex items-center gap-1 shrink-0 -my-1">
                 <button
@@ -844,17 +846,6 @@ onUnmounted(() => {
             <div v-if="hasPurchaseBadge" class="text-white/85" data-landscape-badges>
               <AudioBadges :spec="player.displayAudioSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
             </div>
-            <button
-              v-if="currentSpecLabel"
-              type="button"
-              class="bg-transparent border-0 p-0 text-left text-[12px] font-medium text-white/55 tabular-nums leading-tight am-tap"
-              data-landscape-spec-label
-              aria-label="切換音質"
-              @click="emit('spec-tap')"
-            >
-              {{ currentSpecLabel }}
-            </button>
-
             <SpectrumBars
               v-if="settings.spectrumBarsEnabled"
               :active="active && mode === 'studio'"
@@ -876,6 +867,19 @@ onUnmounted(() => {
                 </div>
               </div>
               <span class="text-[11.5px] font-medium tabular-nums text-white/58 shrink-0">-{{ fmtTime(displayRemainingMs) }}</span>
+            </div>
+
+            <!-- 規格標籤各模式統一：進度條下置中膠囊（與直屏同款），一處顯示 -->
+            <div v-if="currentSpecLabel" class="flex justify-center">
+              <button
+                type="button"
+                class="np-capsule am-tap shrink-0"
+                data-landscape-spec-label
+                aria-label="切換音質"
+                @click="emit('spec-tap')"
+              >
+                <span class="tabular-nums">{{ currentSpecLabel }}</span>
+              </button>
             </div>
 
             <div class="ls-transport-row">
@@ -1314,6 +1318,8 @@ onUnmounted(() => {
 .ls-mini-btn {
   width: 38px;
   height: 38px;
+  flex: none;
+  aspect-ratio: 1;
   border-radius: 50%;
   border: 0;
   background: transparent;
@@ -1325,6 +1331,9 @@ onUnmounted(() => {
 .ls-play-btn {
   width: 48px;
   height: 48px;
+  /* flex 收縮會把圓鈕擠成橢圓（真機），固定不收縮 */
+  flex: none;
+  aspect-ratio: 1;
   border-radius: 50%;
   border: 0;
   background: rgba(255, 255, 255, 0.94);
@@ -1336,7 +1345,7 @@ onUnmounted(() => {
 }
 
 .ls-scrub-hit {
-  margin-top: 18px;
+  margin-top: 12px;
   padding: 6px 0;
   cursor: pointer;
   touch-action: none;
