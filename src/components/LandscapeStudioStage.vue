@@ -1336,7 +1336,7 @@ onUnmounted(() => {
 }
 
 .ls-scrub-hit {
-  margin-top: 10px;
+  margin-top: 18px;
   padding: 6px 0;
   cursor: pointer;
   touch-action: none;

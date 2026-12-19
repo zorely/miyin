@@ -4332,7 +4332,7 @@ onUnmounted(() => {
 .scrub-hit {
   position: relative;
   z-index: 30;
-  margin-top: 10px;
+  margin-top: 18px;
   padding: 10px 0 6px;
   cursor: pointer;
   touch-action: none;

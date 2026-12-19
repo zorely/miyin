@@ -53,8 +53,8 @@ describe('橫屏 Duo 效果', () => {
     expect(ls).toContain('data-landscape-spec-label');
   });
   it('進度條下移各模式統一', () => {
-    expect(np).toContain('.scrub-hit {\n  position: relative;\n  z-index: 30;\n  margin-top: 10px;');
-    expect(ls).toContain('.ls-scrub-hit {\n  margin-top: 10px;');
+    expect(np).toContain('.scrub-hit {\n  position: relative;\n  z-index: 30;\n  margin-top: 18px;');
+    expect(ls).toContain('.ls-scrub-hit {\n  margin-top: 18px;');
   });
 });
 
