@@ -18,9 +18,15 @@ describe('真機截圖五項修正', () => {
     expect(scrim).not.toContain('backdrop-filter: blur');
     expect(scrim).not.toContain('mask-image');
   });
-  it('規格標籤統一在歌手下方，無進度列膠囊', () => {
-    expect(np).not.toContain('data-np-spec-pill');
-    expect(np).toContain('data-np-meta-line');
+  it('規格膠囊與跳轉副歌同尺寸、整排下移，一處顯示', () => {
+    expect(np).toContain('data-np-spec-pill');
+    expect(np).toContain('data-np-chorus-pill');
+    expect(np).toContain('.np-capsule {');
+    expect(np).not.toContain('data-np-meta-line');
+  });
+  it('即時歌詞 2-3 行：上下行淡、當前行高亮', () => {
+    expect(np).toContain('data-np-live-lyric-prev');
+    expect(np).toContain('data-np-live-lyric-next');
   });
   it('meta 行與徽章在封面/scrim 之上完整可見', () => {
     expect(np).toContain('z-index: 30');

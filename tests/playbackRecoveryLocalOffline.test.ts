@@ -354,7 +354,7 @@ describe('album meta line format flags', () => {
     expect(line).toContain('data-meta-lossless');
     expect(read('src/components/AudioBadges.vue')).not.toContain('audio-badge-hires-sub');
     expect(read('src/views/AlbumDetailView.vue')).toContain('AlbumMetaLine');
-    expect(read('src/components/NowPlayingSheet.vue')).toContain('data-np-meta-line');
+    expect(read('src/components/NowPlayingSheet.vue')).toContain('data-np-spec-pill');
   });
 });
 

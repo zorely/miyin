@@ -1944,6 +1944,8 @@ const liveLyricLine = computed(() => {
     words !== null &&
     words.map((w) => w.text).join('').replace(/\s+/g, '') === line.text.replace(/\s+/g, '');
   return {
+    prev: lines[idx - 1]?.text || '',
+    next: lines[idx + 1]?.text || '',
     text: line.text,
     words: wordsMatch
       ? words.map((w) => ({ text: w.text, sung: tMs >= w.startMs }))
@@ -2981,21 +2983,6 @@ onUnmounted(() => {
                 <div v-if="metaBadgesVisible" class="mt-1.5 text-white/85" data-np-meta-badges>
                   <AudioBadges :spec="currentBadgeSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
                 </div>
-                <div
-                  v-if="currentSpecLabel"
-                  class="mt-1 text-[12px] font-medium text-white/60 tabular-nums"
-                  data-np-meta-line
-                >
-                  <button
-                    type="button"
-                    class="bg-transparent border-0 p-0 text-inherit font-inherit am-tap tabular-nums"
-                    data-np-spec-label
-                    aria-label="切換音質"
-                    @click.stop="onSpecLabelTap"
-                  >
-                    {{ currentSpecLabel }}
-                  </button>
-                </div>
               </div>
               <div class="flex items-center gap-2 shrink-0 pt-1">
                 <button
@@ -3194,7 +3181,7 @@ onUnmounted(() => {
               </div>
             </div>
             <div
-              class="flex items-center justify-between text-[12px] font-medium tabular-nums mt-0.5 transition-colors gap-2"
+              class="flex items-center justify-between text-[12px] font-medium tabular-nums mt-2.5 transition-colors gap-2"
               :class="scrubbing ? 'text-white' : 'text-white/58'"
             >
               <span>{{ fmtTime(displayElapsedMs) }}</span>
@@ -3231,9 +3218,21 @@ onUnmounted(() => {
                   </span>
                 </span>
                 <button
+                  v-if="currentSpecLabel && !player.specialSourceTag"
+                  type="button"
+                  class="np-capsule am-tap shrink-0"
+                  data-np-spec-pill
+                  data-np-spec-label
+                  aria-label="切換音質"
+                  @click.stop="onSpecLabelTap"
+                >
+                  <span class="tabular-nums">{{ currentSpecLabel }}</span>
+                </button>
+                <button
                   v-if="showChorusJump"
                   type="button"
-                  class="px-2 py-0.5 rounded-[6px] bg-white/18 text-white/95 text-[10px] font-semibold tracking-wide border-0 inline-flex items-center gap-0.5 am-tap shrink-0"
+                  class="np-capsule am-tap shrink-0"
+                  data-np-chorus-pill
                   @click.stop="jumpToChorus"
                 >
                   <Icon :icon="iconSparkles" class="w-2.5 h-2.5" />
@@ -3319,6 +3318,7 @@ onUnmounted(() => {
             data-np-live-lyric
             @click="toggleMode('lyrics')"
           >
+            <span v-if="liveLyricLine?.prev" class="np-live-lyric-neighbor" data-np-live-lyric-prev>{{ liveLyricLine.prev }}</span>
             <span v-if="liveLyricLine?.words" class="np-live-lyric-text">
               <span
                 v-for="(word, wi) in liveLyricLine.words"
@@ -3327,6 +3327,7 @@ onUnmounted(() => {
               >{{ word.text }}</span>
             </span>
             <span v-else-if="liveLyricLine" class="np-live-lyric-text is-sung">{{ liveLyricLine.text }}</span>
+            <span v-if="liveLyricLine?.next" class="np-live-lyric-neighbor" data-np-live-lyric-next>{{ liveLyricLine.next }}</span>
             <span
               v-if="liveLyricLine?.romanization"
               class="np-live-lyric-sub"
@@ -5184,6 +5185,35 @@ onUnmounted(() => {
    與封面 150px 重疊融合，間距呼吸感一致。 */
 .np-content.is-immersive .np-pane-cover.is-active {
   min-height: var(--np-controls-height-percent);
+}
+</style>
+
+<style>
+.np-capsule {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.np-live-lyric-neighbor {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.45);
 }
 </style>
 
