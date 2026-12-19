@@ -63,6 +63,8 @@ import { fetchLyricsForSong } from '@/services/playback/krcParser';
 import { convertNameText, convertToTraditional, ensureZhConvertLoaded, isZhConvertReady, zhConvertVersion } from '@/utils/zhConvert';
 import { DEFAULT_APPLE_PALETTE, extractPaletteFromCoverUrl, resolveAccentForeground } from '@/services/playback/coverPalette';
 import { getTrackKey } from '@/services/playback/trackUtils';
+import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
+import { getItunesMetaOverride } from '@/services/itunes/itunesMeta';
 import { pluginRuntime } from '@/services/plugins/pluginRuntime';
 import {
   prependSongsToPlaylistSnapshot,
@@ -447,7 +449,15 @@ export const usePlayerStore = defineStore('player', () => {
     return convertNameText(text || '', resolveEffectiveLocale(settingsStore.locale));
   };
   const currentDisplayTitle = computed(() => displayTextOf(currentSong.value?.title));
-  const currentDisplayArtist = computed(() => displayTextOf(currentSong.value?.artist));
+  // iTunes 跨區合併：台區中文名＋美區英文名「中文名 (英文名)」，
+  // 查不到英文不編（formatArtistDisplayName 守衛）。
+  const currentDisplayArtist = computed(() =>
+    formatArtistDisplayName(
+      displayTextOf(currentSong.value?.artist),
+      currentSong.value?.artistEnglishName ||
+        (currentSong.value ? getItunesMetaOverride(currentSong.value)?.artistEnglishName : undefined),
+    ),
+  );
   const currentDisplayAlbum = computed(() => displayTextOf(currentSong.value?.album));
 
   // Actual-spec display: file metadata (song.codec/bitDepth/sampleRate/
