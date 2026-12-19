@@ -105,7 +105,7 @@ describe('v2.6.3 aspect-fit artwork + blurred extension', () => {
     expect(np).toContain('data-np-tablet-art-blur-fill');
     expect(np).toContain('art-layer w-full h-full object-contain');
     expect(np).not.toContain('art-layer w-full h-full object-cover');
-    expect(np).toContain('filter: blur(28px) saturate(160%) brightness(0.72)');
+    expect(np).toContain('filter: blur(72px) saturate(135%) brightness(0.58)');
   });
 
   it('landscape cover card + coverflow centre + album header/hero', () => {

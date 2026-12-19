@@ -298,10 +298,10 @@ describe('Hi-Res / purchase badges', () => {
   });
 
   it('ADM wording requires ADM evidence; purchase alone stays iTunes 購買', () => {
-    expect(purchaseBadgeLabel({ isAppleDigitalMaster: true, isItunesPurchase: true })).toBe(
+    expect(purchaseBadgeLabel({ isAppleDigitalMaster: true, isItunesPurchase: true }, { codec: 'AAC' })).toBe(
       'Apple Digital Master',
     );
-    expect(purchaseBadgeLabel({ isItunesPurchase: true })).toBe('iTunes 購買');
+    expect(purchaseBadgeLabel({ isItunesPurchase: true }, { codec: 'AAC' })).toBe('iTunes 購買');
     expect(purchaseBadgeLabel({})).toBeNull();
     expect(purchaseBadgeLabel(null)).toBeNull();
   });

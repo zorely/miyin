@@ -577,7 +577,7 @@ const currentIsAtmos = computed(() =>
 );
 const hasPurchaseBadge = computed(
   () =>
-    Boolean(purchaseBadgeLabel(player.currentSong)) &&
+    Boolean(purchaseBadgeLabel(player.currentSong, player.displayAudioSpec)) &&
     !hasAppleDigitalMasterEvidence(player.currentSong),
 );
 // v2.6.2: badges only, no spec text on playback surfaces. Special
@@ -1188,8 +1188,8 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: blur(28px) saturate(160%) brightness(0.72);
-  transform: scale(1.18);
+  filter: blur(72px) saturate(135%) brightness(0.58);
+  transform: scale(1.4);
   pointer-events: none;
 }
 
@@ -1356,6 +1356,7 @@ onUnmounted(() => {
 }
 
 .ls-scrub-hit {
+  margin-top: 10px;
   padding: 6px 0;
   cursor: pointer;
   touch-action: none;

@@ -248,7 +248,7 @@ const currentIsAtmos = computed(() =>
 // title slot) render only when present, so no empty row is left behind.
 const metaBadgesVisible = computed(
   () =>
-    Boolean(purchaseBadgeLabel(player.currentSong)) &&
+    Boolean(purchaseBadgeLabel(player.currentSong, currentBadgeSpec.value)) &&
     !hasAppleDigitalMasterEvidence(player.currentSong),
 );
 
@@ -2704,7 +2704,7 @@ onUnmounted(() => {
                 class="np-cover-badges"
                 data-np-cover-badges
               >
-                <AudioBadges :spec="currentBadgeSpec" :song="player.currentSong" size="md" hide-hi-res hide-atmos hide-markers />
+                <AudioBadges :spec="currentBadgeSpec" :song="player.currentSong" size="md" hide-hi-res hide-atmos hide-markers hide-purchase />
               </div>
 
               <Transition name="heart-pop">
@@ -2982,7 +2982,7 @@ onUnmounted(() => {
                   <AudioBadges :spec="currentBadgeSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
                 </div>
                 <div
-                  v-if="currentSpecLabel && !(immersiveCover && ui.nowPlayingMode === 'cover')"
+                  v-if="currentSpecLabel"
                   class="mt-1 text-[12px] font-medium text-white/60 tabular-nums"
                   data-np-meta-line
                 >
@@ -3208,21 +3208,6 @@ onUnmounted(() => {
                 >
                   <Icon :icon="iconAdjustments" class="w-3 h-3 shrink-0 opacity-85" />
                   <span class="truncate">{{ player.specialSourceTag }}</span>
-                </button>
-                <button
-                  v-if="
-                    immersiveCover &&
-                    ui.nowPlayingMode === 'cover' &&
-                    currentSpecLabel &&
-                    !player.specialSourceTag
-                  "
-                  type="button"
-                  class="np-spec-pill am-tap"
-                  data-np-spec-pill
-                  aria-label="切換音質"
-                  @click.stop="onSpecLabelTap"
-                >
-                  <span class="tabular-nums">{{ currentSpecLabel }}</span>
                 </button>
                 <span
                   v-if="
@@ -4231,8 +4216,8 @@ onUnmounted(() => {
    fills the letterbox area with the cover's own colours. */
 .art-blur-fill {
   object-fit: cover;
-  filter: blur(28px) saturate(160%) brightness(0.72);
-  transform: scale(1.18);
+  filter: blur(72px) saturate(135%) brightness(0.58);
+  transform: scale(1.4);
   pointer-events: none;
 }
 
@@ -4379,6 +4364,7 @@ onUnmounted(() => {
 .scrub-hit {
   position: relative;
   z-index: 30;
+  margin-top: 10px;
   padding: 10px 0 6px;
   cursor: pointer;
   touch-action: none;
@@ -4631,10 +4617,7 @@ onUnmounted(() => {
     rgba(8, 8, 12, 0.66) 74%,
     rgba(8, 8, 12, 0.92) 100%
   );
-  -webkit-backdrop-filter: blur(30px) saturate(160%);
-  backdrop-filter: blur(30px) saturate(160%);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 42%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 42%);
+  /* 純漸層融合：backdrop-blur＋mask 會在臉部留水平硬邊接縫，禁用。 */
   animation: np-scrim-in 320ms ease-out;
 }
 
@@ -4730,6 +4713,8 @@ onUnmounted(() => {
 }
 
 .np-content.is-immersive .np-meta-row {
+  position: relative;
+  z-index: 30;
   margin-top: 2px;
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
 }
@@ -5199,5 +5184,14 @@ onUnmounted(() => {
    與封面 150px 重疊融合，間距呼吸感一致。 */
 .np-content.is-immersive .np-pane-cover.is-active {
   min-height: var(--np-controls-height-percent);
+}
+</style>
+
+<style>
+/* 徽章完整可見：不被封面/scrim 壓住半遮（真機截圖修正） */
+.np-meta-row .title-badge-row > :not(.title-badge-row__title) {
+  position: relative;
+  z-index: 2;
+  overflow: visible;
 }
 </style>

@@ -70,7 +70,7 @@ describe('v2.4 HR badge wiring', () => {
     expect(np.split('data-np-title-hr-badge').length - 1).toBe(2);
     expect(np).not.toContain('data-np-hr-badge');
     // Cover corner and meta row suppress theirs: exactly one HR per screen.
-    expect(np).toContain('size="md" hide-hi-res hide-atmos hide-markers />');
+    expect(np).toContain('size="md" hide-hi-res hide-atmos hide-markers hide-purchase />');
     expect(np).not.toContain('show-spec hide-hi-res />');
   });
 

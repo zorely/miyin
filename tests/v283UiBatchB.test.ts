@@ -73,10 +73,10 @@ describe('第 5 條：移除拖曳把手、全屏鈕對齊頂部列', () => {
 describe('第 6 條：規格小標籤只留規格', () => {
   it('中央標籤無保真壓縮圖標／文字，只剩規格字串', () => {
     const src = np();
-    expect(src).toContain('data-np-spec-pill');
+    expect(src).toContain('data-np-spec-label');
     expect(src).not.toContain('kind="lossless"');
     expect(src).not.toContain('currentIsLossless');
-    const pillIdx = src.indexOf('data-np-spec-pill');
+    const pillIdx = src.indexOf('data-np-spec-label');
     expect(src.slice(pillIdx, pillIdx + 220)).toContain('{{ currentSpecLabel }}');
     expect(src.slice(pillIdx, pillIdx + 220)).not.toContain('HrBadge');
   });

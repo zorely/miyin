@@ -40,6 +40,8 @@ const props = withDefaults(
     specLine?: boolean;
     /** Suppress [E]/[C] marker badges (same screen shows them after the title). */
     hideMarkers?: boolean;
+    /** Suppress purchase text (same screen shows it in the meta row). */
+    hidePurchase?: boolean;
   }>(),
   {
     spec: null,
@@ -50,6 +52,7 @@ const props = withDefaults(
     hideAtmos: false,
     specLine: false,
     hideMarkers: false,
+    hidePurchase: false,
   },
 );
 
@@ -64,7 +67,9 @@ const qualityKind = computed(() =>
 // Purchase text only for a plain iTunes purchase; ADM is carried by
 // its title-slot badge above, so the two never duplicate.
 const purchaseLabel = computed(() =>
-  hasAppleDigitalMasterEvidence(props.song) ? null : purchaseBadgeLabel(props.song),
+  props.hidePurchase || hasAppleDigitalMasterEvidence(props.song)
+    ? null
+    : purchaseBadgeLabel(props.song, props.spec),
 );
 const atmosLabel = computed(() => (props.hideAtmos ? null : atmosBadgeLabel(props.song, props.spec)));
 // v2.6.1: no "E-AC-3 JOC" text beside the Atmos badge (the badge says

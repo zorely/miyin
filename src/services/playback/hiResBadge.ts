@@ -199,8 +199,13 @@ export interface PurchaseEvidenceLike {
  * ADM wording requires ADM evidence; purchase evidence alone must never
  * be upgraded to an Apple Digital Master claim.
  */
-export function purchaseBadgeLabel(song?: PurchaseEvidenceLike | null): string | null {
+export function purchaseBadgeLabel(
+  song?: PurchaseEvidenceLike | null,
+  spec?: AudioSpecLike | null,
+): string | null {
   if (!song) return null;
+  // 只有 iTunes AAC 才顯示購買標籤；ALAC 等其他格式不顯示。
+  if (!isAacCodec(spec?.codec)) return null;
   if (song.isAppleDigitalMaster) return 'Apple Digital Master';
   if (song.isItunesPurchase) return 'iTunes 購買';
   return null;

@@ -41,8 +41,8 @@ describe('v2.8.1 title badge slot', () => {
     expect(titleBadgeKind(aac, { isAppleDigitalMaster: true })).toBe('adm');
     expect(titleBadgeKind(aac, { isItunesPurchase: true })).toBe('aac');
     expect(hasAppleDigitalMasterEvidence({ isItunesPurchase: true })).toBe(false);
-    expect(purchaseBadgeLabel({ isItunesPurchase: true })).toBeTruthy();
-    expect(purchaseBadgeLabel({ isItunesPurchase: true, isAppleDigitalMaster: true })).toBe(
+    expect(purchaseBadgeLabel({ isItunesPurchase: true }, aac)).toBeTruthy();
+    expect(purchaseBadgeLabel({ isItunesPurchase: true, isAppleDigitalMaster: true }, aac)).toBe(
       'Apple Digital Master',
     );
   });

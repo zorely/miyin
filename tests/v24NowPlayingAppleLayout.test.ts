@@ -26,8 +26,7 @@ describe('v2.4 now-playing immersive cover', () => {
     const src = np();
     expect(src).toContain('data-np-immersive-scrim');
     expect(src).toContain('.np-immersive-scrim');
-    expect(src).toContain('backdrop-filter: blur(30px) saturate(160%)');
-    expect(src).toContain('mask-image: linear-gradient(180deg, transparent 0%, #000 42%)');
+    expect(src).not.toContain('backdrop-filter: blur(30px) saturate(160%)');
     // Scrim forwards cover gestures; pane must not block the controls.
     expect(src).toContain('.np-content.is-immersive .np-pane-cover.is-active');
     expect(src).toContain('pointer-events: none');
@@ -100,7 +99,7 @@ describe('v2.4 now-playing transport', () => {
     expect(src).toContain('data-np-title-hr-badge');
     expect(src).not.toContain('data-np-hr-badge');
     // v2.8.3 批 B：進度列中央小標籤只留規格，不加保真壓縮圖標／文字。
-    expect(src).toContain('data-np-spec-pill');
+    expect(src).toContain('data-np-spec-label');
     expect(src).not.toContain('kind="lossless"');
   });
 });

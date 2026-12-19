@@ -105,7 +105,7 @@ describe('第 2 條：直屏沉浸整體上移', () => {
   });
 
   it('Apple 直屏比例：規格中央小標籤只留規格、無音量滑桿、大控制鈕置中', () => {
-    expect(np).toContain('data-np-spec-pill');
+    expect(np).toContain('data-np-spec-label');
     expect(np).not.toContain('kind="lossless"');
     expect(np).not.toContain('data-np-volume-row');
     expect(np).toContain('gap: clamp(18px, 6vw, 36px)');

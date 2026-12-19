@@ -84,7 +84,7 @@ describe('播放介面統一設計語言', () => {
   it('沉浸／方形／橫屏／歌詞 mini／平板規格標籤皆可點、徽章緊跟歌名', () => {
     const np = read('src/components/NowPlayingSheet.vue');
     for (const marker of [
-      'data-np-spec-pill',
+      'data-np-spec-label',
       'data-np-spec-label',
       'data-np-mini-spec-label',
       'data-np-tablet-spec-label',
