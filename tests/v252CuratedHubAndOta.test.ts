@@ -195,7 +195,7 @@ describe('v2.5.2 Independent Plugin OTA, Consumer/Dev Dual Modes, Curated 5 Plug
     const upgradedStore = usePluginsStore();
     await upgradedStore.hydrate('2.6.0');
     expect(upgradedStore.developerMode).toBe(true);
-    expect(upgradedStore.installed).toHaveLength(1);
+    expect(upgradedStore.installed).toHaveLength(3); // ota-ext + 內建封面視界/歌詞淨化
     expect(
       upgradedStore.installed.find((p) => p.manifest.id === 'ota-ext')?.manifest.version,
     ).toBe('1.0.0');
