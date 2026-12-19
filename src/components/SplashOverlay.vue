@@ -17,7 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const ui = useUiStore();
-const { t, effectiveLocale } = useI18n();
+const { t } = useI18n();
 const visible = ref(!props.skipInitial);
 const revealed = ref(false);
 let revealTimer: ReturnType<typeof setTimeout> | null = null;
@@ -126,34 +126,20 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <!-- Center Moonlit Emblem & Poetic Brand Copy -->
-      <div class="flex flex-col items-center text-center relative z-10 -mt-6 max-w-[330px]">
+      <!-- 迷音 Mein 啟動頁：月亮音符品牌圖（與系統 splash 同圖）
+           ＋品牌名＋tagline，深藍星空、優雅留白。 -->
+      <div class="flex flex-col items-center text-center relative z-10 -mt-6 max-w-[340px]">
         <div class="ml-brand-copy" :class="{ 'is-on': revealed }">
-          <div class="text-[24px] font-bold tracking-[0.14em] text-white">
+          <svg class="ml-emblem" viewBox="0 0 108 108" aria-hidden="true">
+            <path fill="#ffffff" d="M53.16,54.41 L53.16,30.16 C53.16,26.58 56.11,24.05 59.70,24.79 C67.93,26.47 75.31,31.01 79.32,37.44 C81.00,40.18 80.05,43.77 77.21,45.14 C74.78,46.30 71.93,45.46 70.35,43.35 C67.61,39.66 64.34,37.44 61.17,36.49 L61.17,67.92 A15.40,15.40 0 1,1 30.39,67.36 A11.18,11.18 0 1,0 44.55,52.57 A15.40,15.40 0 0,1 53.16,54.41 Z" />
+          </svg>
+          <div class="mt-5 text-[30px] font-bold tracking-[0.18em] text-white">
             {{ t('app.fullName') }}
           </div>
-
-          <!-- Centerpiece Dual-Line Poetic Manifesto -->
-          <div class="mt-4.5 space-y-1.5">
-            <p class="text-[16px] font-semibold tracking-[0.09em] text-white/95 leading-[1.65] m-0">
-              {{ t('splash.line1') }}
-            </p>
-            <p class="text-[16px] font-semibold tracking-[0.09em] text-white/95 leading-[1.65] m-0">
-              {{ t('splash.line2') }}
-            </p>
-          </div>
-
-          <!-- Delicate Moonlit Hairline & Echo Whisper -->
           <div class="ml-brand-sub mt-4" :class="{ 'is-on': revealed }">
-            <div class="w-8 h-[1px] bg-white/22 mx-auto mb-3" />
-            <p class="text-[12px] font-normal tracking-[0.10em] text-[#cfe2ff]/72 leading-relaxed m-0">
-              {{ t('splash.headline') }}
-            </p>
-            <p
-              v-if="effectiveLocale !== 'en'"
-              class="mt-2.5 text-[9.5px] font-medium tracking-[0.20em] uppercase text-[#a6c2f5]/46 m-0"
-            >
-              {{ t('app.sloganEn') }}
+            <div class="w-8 h-[1px] bg-white/25 mx-auto mb-3.5" />
+            <p class="text-[13px] font-normal tracking-[0.14em] text-[#cfe2ff]/80 leading-relaxed m-0">
+              me in music — 戴上耳機 進入我的音樂世界
             </p>
           </div>
         </div>
@@ -161,7 +147,7 @@ onUnmounted(() => {
 
       <!-- Bottom Subtle Signature -->
       <div class="pb-[calc(var(--safe-bottom)+26px)] text-[11px] tracking-[0.08em] text-white/45 relative z-10">
-        me in music — 戴上耳機，進入我的音樂世界
+        v1.0.1
       </div>
     </div>
   </Transition>
@@ -205,6 +191,12 @@ onUnmounted(() => {
   opacity: 1;
 }
 
+.ml-emblem {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto;
+  filter: drop-shadow(0 10px 34px rgba(145, 192, 255, 0.35));
+}
 .ml-brand-copy {
   opacity: 0;
   transform: translate3d(0, 12px, 0);
