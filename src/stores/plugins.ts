@@ -32,6 +32,7 @@ import {
   removeBuiltinLocalMusicRecord,
 } from '@/services/plugins/builtin/builtinLocalMusic';
 import { LOCAL_MUSIC_ROUTE } from '@/services/localMusic/localLibrary';
+import { ensureBuiltinPlugins } from '@/services/plugins/builtin/builtinPlugins';
 import { withStoreTimeout } from '@/services/plugins/storeCatalog';
 import {
   DEFAULT_PLUGIN_REGISTRY_ID,
@@ -951,6 +952,10 @@ export const usePluginsStore = defineStore('plugins', () => {
     // 本地音樂：內建曲庫頁是原生固定入口，原套件恢復商店取得／開啟。
     // 只移除上一版強制註冊的內建偽紀錄，商店安裝的版本原樣保留。
     if (removeBuiltinLocalMusicRecord(installed.value)) {
+      await echoSystem.kvSetJson(INSTALLED_KEY, installed.value);
+    }
+    // 封面視界、歌詞淨化內建固定：開箱可用，原套件商店並存。
+    if (ensureBuiltinPlugins(installed.value)) {
       await echoSystem.kvSetJson(INSTALLED_KEY, installed.value);
     }
     libraryDismissedIds.value = nextLibDismissed;
