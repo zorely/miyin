@@ -34,8 +34,8 @@ describe('迴歸 1：靜態封面墊底門控（心跳＋錯誤退回）', () =>
 
   it('NowPlayingSheet：ready 只記心跳、看門狗逾時退回、error 立即退回', () => {
     const np = read('src/components/NowPlayingSheet.vue');
-    expect(np).toContain('@ready="onMotionBackdropReady"');
-    expect(np).toContain('@error="onMotionBackdropError"');
+    expect(np).toContain('@ready="onMotionCenterReady"');
+    expect(np).toContain('@error="onMotionCenterError"');
     expect(np).toContain('isMotionBackdropHeartbeatStale(motionBackdropHeartbeatAt, Date.now())');
     expect(np).toContain('motionBackdropReady.value = false;');
     // 舊版一次性就緒寫法不得回來。
@@ -95,13 +95,10 @@ describe('迴歸 2：tall 影片下方延伸無空帶', () => {
   it('CSS 與版面公式一致：鏡像延伸到底緣、tall 模糊層只在框下淡入', () => {
     const np = read('src/components/NowPlayingSheet.vue');
     expect(np).toContain("'is-motion-backdrop-tall': motionBackdropReady && motionCoverIsTall");
-    expect(np).toContain('.np-content.is-motion-backdrop-tall .np-shared-artwork .art-blur-fill');
-    expect(np).toContain('transparent calc(100vw * 4 / 3 - 160px)');
-    expect(np).toContain('#000 calc(100vw * 4 / 3 + 24px)');
-    // 鏡像層：頂邊公式不變（定版），高度延伸到底緣、150px 處不透明。
-    expect(np).toContain('top: calc(100vw * 4 / 3 - 150px)');
-    expect(np).toContain('height: max(220px, calc(100% - (100vw * 4 / 3 - 150px)))');
-    expect(np).toContain('#000 150px');
+    // 模糊延伸/鏡像層已移除（邊柱與硬邊根治），只剩同框靜幀+漸層。
+    expect(np).not.toContain('art-blur-fill');
+    expect(np).not.toContain('art-mirror');
+    expect(np).toContain('is-square-variant');
     // 舊空帶公式不得回來。
     expect(np).not.toContain('height: 62dvh');
     expect(np).not.toContain('#000 34%');

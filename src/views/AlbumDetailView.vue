@@ -349,14 +349,6 @@ watch(albumId, () => void loadAlbum());
         <img
           v-if="displayCover"
           :src="displayCover"
-          alt=""
-          aria-hidden="true"
-          class="album-art-blur-fill"
-          data-album-art-blur-fill
-        />
-        <img
-          v-if="displayCover"
-          :src="displayCover"
           :alt="displayTitle"
           class="absolute inset-0 w-full h-full object-contain album-motion-poster"
           referrerpolicy="no-referrer"
@@ -401,14 +393,6 @@ watch(albumId, () => void loadAlbum());
             v-if="false"
             class="detail-cover-enter relative album-square-cover overflow-hidden bg-[var(--bg-subtle)] flex items-center justify-center shrink-0"
           >
-            <img
-              v-if="displayCover"
-              :src="displayCover"
-              alt=""
-              aria-hidden="true"
-              class="album-art-blur-fill"
-              data-album-hero-blur-fill
-            />
             <img v-if="displayCover" :src="displayCover" :alt="displayTitle" class="relative w-full h-full object-contain" />
             <Icon v-else :icon="iconDisc" class="w-14 h-14 text-[var(--text-tertiary)]" />
           </div>
@@ -677,16 +661,6 @@ watch(albumId, () => void loadAlbum());
   justify-content: center;
 }
 /* Blurred cover extension behind the aspect-fit artwork (v2.6.3). */
-.album-art-blur-fill {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(28px) saturate(160%) brightness(0.72);
-  transform: scale(1.18);
-  pointer-events: none;
-}
 
 /* v2.8.4 Craft 專輯頁：uber 比例 3.2 參考（非 tall 動態封面
    頂部全幅高約寬/1.47 與 3:4 tall 協調）、底部漸層 150px、

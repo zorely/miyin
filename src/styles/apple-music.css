@@ -1099,12 +1099,17 @@ textarea::placeholder {
   min-width: 0;
 }
 .title-badge-row > .title-badge-row__title {
+  /* 跑馬燈只在徽章左側範圍捲動：歌名占滿剩餘寬並裁切，
+     徽章固定不被歌名文字壓住（真機重疊修正）。 */
   flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
 }
 .title-badge-row > :not(.title-badge-row__title) {
   flex: none;
+  position: relative;
+  z-index: 1;
 }
 /* 置中表面（CoverFlow）：整列置中，徽章仍緊跟歌名。 */
 .title-badge-row.is-centered {

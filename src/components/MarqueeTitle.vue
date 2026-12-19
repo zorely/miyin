@@ -91,8 +91,11 @@ onUnmounted(() => {
 <style scoped>
 .marquee-title {
   display: block;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
+  contain: inline-size;
   white-space: nowrap;
   /* 捲動時左右淡出，避免文字硬切在邊緣 */
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6px, #000 calc(100% - 18px), transparent 100%);

@@ -101,20 +101,20 @@ describe('v2.6.3 aspect-fit artwork + blurred extension', () => {
   const mc = read('src/components/MotionCover.vue');
 
   it('portrait immersive/square + tablet: contain over blurred fill', () => {
-    expect(np).toContain('data-np-art-blur-fill');
-    expect(np).toContain('data-np-tablet-art-blur-fill');
+    expect(np).not.toContain('data-np-art-blur-fill');
+    expect(np).not.toContain('data-np-tablet-art-blur-fill');
     expect(np).toContain('art-layer w-full h-full object-contain');
     expect(np).not.toContain('art-layer w-full h-full object-cover');
-    expect(np).toContain('filter: blur(72px) saturate(135%) brightness(0.58)');
+    expect(np).not.toContain('blur(72px)');
   });
 
   it('landscape cover card + coverflow centre + album header/hero', () => {
-    expect(ls).toContain('data-landscape-art-blur-fill');
+    expect(ls).not.toContain('data-landscape-art-blur-fill');
     expect(ls).toContain('absolute inset-0 w-full h-full object-contain');
-    expect(cf).toContain('data-coverflow-art-blur-fill');
+    expect(cf).not.toContain('data-coverflow-art-blur-fill');
     expect(cf).toContain('object-fit: contain');
-    expect(album).toContain('data-album-art-blur-fill');
-    expect(album).toContain('data-album-hero-blur-fill');
+    expect(album).not.toContain('data-album-art-blur-fill');
+    expect(album).not.toContain('data-album-hero-blur-fill');
     expect(album).toContain('object-contain');
     expect(album).not.toContain('object-cover');
   });

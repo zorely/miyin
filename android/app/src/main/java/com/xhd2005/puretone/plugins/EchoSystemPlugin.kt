@@ -2877,7 +2877,7 @@ class EchoSystemPlugin : Plugin() {
                         }
                     }
                     if (dirMotionCandidates.isNotEmpty()) {
-                        MotionCover.choose(dirMotionCandidates)?.let { chosen ->
+                        MotionCover.choose(dirMotionCandidates, curRelPath)?.let { chosen ->
                             motionCoverByFolder[curRelPath] = chosen.uri
                         }
                     }
@@ -3019,7 +3019,7 @@ class EchoSystemPlugin : Plugin() {
         if (candidatesByFolder.isEmpty()) return
         val uriByFolder = HashMap<String, String>()
         for ((folder, candidates) in candidatesByFolder) {
-            val chosen = MotionCover.choose(candidates) ?: continue
+            val chosen = MotionCover.choose(candidates, folder) ?: continue
             uriByFolder[folder] = chosen.uri
         }
         if (uriByFolder.isEmpty()) return

@@ -724,16 +724,6 @@ onUnmounted(() => {
                   class="ls-cover-card"
                   :class="{ 'is-paused': !player.isPlaying }"
                 >
-                  <!-- v2.6.3 aspect-fit + blurred extension fill -->
-                  <img
-                    v-if="displayedCoverUrl"
-                    :src="displayedCoverUrl"
-                    decoding="async"
-                    alt=""
-                    aria-hidden="true"
-                    class="ls-art-blur-fill"
-                    data-landscape-art-blur-fill
-                  />
                   <img
                     v-if="displayedCoverUrl"
                     :src="displayedCoverUrl"
@@ -1182,16 +1172,6 @@ onUnmounted(() => {
   transform: scale(0.92);
 }
 
-.ls-art-blur-fill {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(72px) saturate(135%) brightness(0.58);
-  transform: scale(1.4);
-  pointer-events: none;
-}
 
 .ls-art-style-btn {
   position: absolute;

@@ -86,9 +86,31 @@ object MotionCover {
      * mov beats webm (container support in Media3 extractors), then
      * name order so the choice is stable across scans.
      */
-    fun choose(candidates: List<Candidate>): Candidate? =
+    /**
+     * 專輯對應檢查（真機串圖修正）：資料夾內任意影片不再自動
+     * 當封面（樓梯照片誤抓）。只有明確封面命名、解析度命名
+     * （Apple 下載的 486/1080/1440/2160 等）或檔名含專輯
+     * 資料夾名才合格；其餘一律不用，退回靜態封面。
+     */
+    fun isAlbumMatchedCover(displayName: String, folderName: String = ""): Boolean {
+        if (isCoverNamed(displayName)) return true
+        val base = displayName.substringBeforeLast('.').trim().lowercase()
+        if (base in setOf("486", "720", "1080", "1440", "2160", "square", "tall", "1x1", "3x4")) {
+            return true
+        }
+        val folder = folderName.substringAfterLast('/').trim().lowercase()
+        val generic = setOf(
+            "music", "download", "downloads", "dcim", "movies", "movie",
+            "video", "videos", "camera", "pictures", "根目錄",
+        )
+        if (folder.length >= 2 && folder !in generic && base.contains(folder)) return true
+        return false
+    }
+
+    fun choose(candidates: List<Candidate>, folderName: String = ""): Candidate? =
         candidates
             .filter { isMotionCoverCandidate(it.displayName, it.sizeBytes) }
+            .filter { isAlbumMatchedCover(it.displayName, folderName) }
             .minWithOrNull(
                 compareBy<Candidate>(
                     { if (isCoverNamed(it.displayName)) 0 else 1 },

@@ -672,20 +672,6 @@ onUnmounted(() => {
           class="cf-tilt"
           :style="{ background: slot.fallbackColor }"
         >
-          <!-- v2.6.3: centre card gets a blurred extension fill behind
-               the aspect-fit artwork; side cards letterbox on their
-               fallback colour. Artwork is never cropped. -->
-          <img
-            v-if="slot.song.coverUrl && slot.index === centerIndex"
-            :src="slot.song.coverUrl"
-            alt=""
-            aria-hidden="true"
-            decoding="async"
-            referrerpolicy="no-referrer"
-            draggable="false"
-            class="cf-card-blur-fill"
-            data-coverflow-art-blur-fill
-          />
           <img
             v-if="slot.song.coverUrl"
             :src="slot.song.coverUrl"
@@ -902,16 +888,6 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-.cf-card-blur-fill {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(28px) saturate(160%) brightness(0.72);
-  transform: scale(1.18);
-  pointer-events: none;
-}
 
 .cf-card-fallback {
   width: 100%;

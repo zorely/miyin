@@ -378,6 +378,7 @@ function onPlayClick() {
 // Ready only after the native first frame, so the static cover + fluid
 // background stay up as the poster until video is really showing.
 const motionBackdropReady = ref(false);
+const motionCenterReady = ref(false);
 const motionBackdropWanted = computed(
   () =>
     immersiveCover.value &&
@@ -435,6 +436,7 @@ let motionBackdropHeartbeatAt = 0;
 
 watch([motionCoverCenterSrc, motionBackdropWanted, () => ui.nowPlayingOpen], () => {
   motionBackdropReady.value = false;
+  motionCenterReady.value = false;
   motionBackdropHeartbeatAt = 0;
   if (!ui.nowPlayingOpen) motionDiagOpen.value = false;
 });
@@ -456,6 +458,17 @@ function onMotionBackdropReady() {
 function onMotionBackdropError() {
   motionBackdropHeartbeatAt = 0;
   motionBackdropReady.value = false;
+}
+
+// 方形框影片就緒後靜態層退場：影片長寬比與方形框不同時，
+// 兩側只剩背景色，不再露出靜態封面形成重複邊柱（同框同尺寸）。
+function onMotionCenterReady() {
+  motionCenterReady.value = true;
+  onMotionBackdropReady();
+}
+function onMotionCenterError() {
+  motionCenterReady.value = false;
+  onMotionBackdropError();
 }
 
 function stopMotionBackdropWatchdog() {
@@ -2445,15 +2458,6 @@ onUnmounted(() => {
       :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape }"
       :style="[overlayDragStyle, lyricPaletteStyle]"
     >
-      <!-- Blurred cover extension (v2.5 Duo landscape): the artwork's
-           own colours bleed across the whole screen behind both columns. -->
-      <div
-        v-if="displayedCoverUrl && renderedLandscape && activeLandscapeMode === 'studio'"
-        class="np-cover-blur-bg"
-        :style="{ backgroundImage: `url(${displayedCoverUrl})` }"
-        data-np-cover-blur-bg
-        aria-hidden="true"
-      />
       <!-- 靜態封面獨立墊底層（v2.8.4）：不依賴環形槽位量測／
            slotUrls，沉浸模式影片未就緒時一定顯示本地封面
            （全寬 3:4 貼頂完整不裁＋模糊延伸填滿下半部），
@@ -2461,18 +2465,11 @@ onUnmounted(() => {
       <div
         v-if="immersiveCover && ui.nowPlayingMode === 'cover' && !renderedLandscape"
         class="np-static-poster"
-        :class="{ 'is-video-ready': motionBackdropReady }"
+        :class="{ 'is-video-ready': motionBackdropReady, 'is-square-variant': motionBackdropSquare }"
         data-np-static-poster
         aria-hidden="true"
       >
         <template v-if="posterCoverUrl && !posterExhausted">
-          <img
-            :src="posterCoverUrl"
-            alt=""
-            class="np-static-poster-blur"
-            decoding="async"
-            referrerpolicy="no-referrer"
-          />
           <img
             :src="posterCoverUrl"
             alt=""
@@ -2566,7 +2563,7 @@ onUnmounted(() => {
           :class="{
             'is-immersive': immersiveCover,
             'is-motion-backdrop': motionBackdropReady,
-            'is-motion-backdrop-square': motionBackdropReady && motionBackdropSquare,
+            'is-motion-backdrop-square': motionBackdropSquare,
             'is-motion-backdrop-tall': motionBackdropReady && motionCoverIsTall,
             'is-hud-hidden': immersiveHudHidden,
             'has-spectrum': settings.spectrumBarsEnabled,
@@ -2643,6 +2640,7 @@ onUnmounted(() => {
                 'is-center-slot': slotId === centerSlotId,
                 'is-ring-locked': ringGestureLocked || ringPostCommitFreeze,
                 'is-paused-depth': slotId === centerSlotId && !player.isPlaying,
+                'is-motion-ready': slotId === centerSlotId && motionCenterReady,
               }"
               @click="onSharedArtworkClick(slotId)"
               @touchstart.passive="onCoverTouchStart"
@@ -2658,15 +2656,6 @@ onUnmounted(() => {
                 v-if="slotUrls[slotId]"
                 :src="slotUrls[slotId]"
                 decoding="async"
-                alt=""
-                aria-hidden="true"
-                class="art-layer art-blur-fill w-full h-full"
-                data-np-art-blur-fill
-              />
-              <img
-                v-if="slotUrls[slotId]"
-                :src="slotUrls[slotId]"
-                decoding="async"
                 :alt="slotId === centerSlotId ? player.currentDisplayTitle : ''"
                 class="art-layer w-full h-full object-contain"
               />
@@ -2676,18 +2665,6 @@ onUnmounted(() => {
               >
                 <Icon :icon="iconMusic" class="w-20 h-20" />
               </div>
-
-              <!-- 直式封面下半部：鏡像翻轉模糊層（自封面底邊上方
-                   150px 起重疊融合）＋漸層融進深色，主體不裁 -->
-              <img
-                v-if="slotId === centerSlotId && immersiveCover && slotUrls[slotId]"
-                :src="slotUrls[slotId]"
-                decoding="async"
-                alt=""
-                aria-hidden="true"
-                class="art-mirror"
-                data-np-art-mirror
-              />
               <MotionCover
                 v-if="slotId === centerSlotId && motionCoverCenterSrc"
                 :src="motionCoverCenterSrc"
@@ -2697,8 +2674,8 @@ onUnmounted(() => {
                 :backdrop="motionBackdropWanted"
                 :backdrop-colors="player.palette.fluidColors"
                 :tall-frame="motionCoverIsTall"
-                @ready="onMotionBackdropReady"
-                @error="onMotionBackdropError"
+                @ready="onMotionCenterReady"
+                @error="onMotionCenterError"
               />
 
               <div
@@ -3445,15 +3422,6 @@ onUnmounted(() => {
               <!-- Intrinsic 1:1 Cover Artwork (Chromium 80+ safe padding-top square, zero aspect-ratio) -->
               <div class="np-tablet-art-shell" @click="onTabletCoverTap">
                 <div class="np-tablet-art-box">
-                  <img
-                    v-if="displayedCoverUrl"
-                    :src="displayedCoverUrl"
-                    decoding="async"
-                    alt=""
-                    aria-hidden="true"
-                    class="art-layer art-blur-fill w-full h-full"
-                    data-np-tablet-art-blur-fill
-                  />
                   <img
                     v-if="displayedCoverUrl"
                     :src="displayedCoverUrl"
@@ -4215,11 +4183,10 @@ onUnmounted(() => {
 
 /* Blurred cover extension behind the aspect-fit artwork (v2.6.3):
    fills the letterbox area with the cover's own colours. */
-.art-blur-fill {
-  object-fit: cover;
-  filter: blur(72px) saturate(135%) brightness(0.58);
-  transform: scale(1.4);
-  pointer-events: none;
+/* 模糊延伸層已移除：底層不得比上層寬、不露封面內容，
+   留白只顯示背景色（真機邊柱根治）。 */
+.np-shared-artwork.is-motion-ready .art-layer {
+  opacity: 0;
 }
 
 .np-cover-lyrics {
@@ -4613,10 +4580,13 @@ onUnmounted(() => {
   background: linear-gradient(
     180deg,
     rgba(8, 8, 12, 0) 0%,
-    rgba(8, 8, 12, 0.1) 30%,
-    rgba(8, 8, 12, 0.34) 52%,
-    rgba(8, 8, 12, 0.66) 74%,
-    rgba(8, 8, 12, 0.92) 100%
+    rgba(8, 8, 12, 0.04) 18%,
+    rgba(8, 8, 12, 0.1) 32%,
+    rgba(8, 8, 12, 0.2) 46%,
+    rgba(8, 8, 12, 0.36) 60%,
+    rgba(8, 8, 12, 0.56) 74%,
+    rgba(8, 8, 12, 0.78) 88%,
+    rgba(8, 8, 12, 0.94) 100%
   );
   /* 純漸層融合：backdrop-blur＋mask 會在臉部留水平硬邊接縫，禁用。 */
   animation: np-scrim-in 320ms ease-out;
@@ -4857,16 +4827,6 @@ onUnmounted(() => {
 
 /* ==================== v2.5 IMMERSIVE CHROME / BACKDROP / DUO ==================== */
 /* Blurred cover colours bleed across the landscape screen (Duo). */
-.np-cover-blur-bg {
-  position: absolute;
-  inset: -12%;
-  z-index: 0;
-  background-size: cover;
-  background-position: center;
-  filter: blur(64px) saturate(170%) brightness(0.72);
-  opacity: 0.85;
-  pointer-events: none;
-}
 
 /* Corner chrome auto-hide: fade + slide, taps pass through while hidden
    (the cover tap that reveals them lands on the artwork). */
@@ -4901,50 +4861,6 @@ onUnmounted(() => {
 .np-content.is-motion-backdrop .np-shared-artwork .art-layer {
   opacity: 0;
 }
-/* 無直式版、方形版完整顯示時：模糊延伸只露上下留白區，
-   中間透出原生方形影片（下半部再由 scrim 漸層融進深色）。 */
-.np-content.is-motion-backdrop-square .np-shared-artwork .art-blur-fill {
-  opacity: 1;
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    #000 0,
-    #000 var(--np-motion-square-top, 18%),
-    transparent calc(var(--np-motion-square-top, 18%) + 6%),
-    transparent calc(100% - var(--np-motion-square-top, 18%) - 6%),
-    #000 calc(100% - var(--np-motion-square-top, 18%)),
-    #000 100%
-  );
-  mask-image: linear-gradient(
-    180deg,
-    #000 0,
-    #000 var(--np-motion-square-top, 18%),
-    transparent calc(var(--np-motion-square-top, 18%) + 6%),
-    transparent calc(100% - var(--np-motion-square-top, 18%) - 6%),
-    #000 calc(100% - var(--np-motion-square-top, 18%)),
-    #000 100%
-  );
-}
-/* 直式 tall 版就緒後：影片只占全寬 3:4 貼頂框，框底邊以下不能只剩
-   原生調色盤漸層（深色空帶迴歸）。模糊延伸層保留，只在影片框底邊
-   前後淡入、以下全程不透明，與鏡像層＋漸層 scrim 連續填滿到螢幕
-   底緣，任何螢幕高度都無空帶。公式與 tallCoverExtensionLayout 一致。 */
-.np-content.is-motion-backdrop-tall .np-shared-artwork .art-blur-fill {
-  opacity: 1;
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    transparent 0,
-    transparent calc(100vw * 4 / 3 - 160px),
-    #000 calc(100vw * 4 / 3 + 24px),
-    #000 100%
-  );
-  mask-image: linear-gradient(
-    180deg,
-    transparent 0,
-    transparent calc(100vw * 4 / 3 - 160px),
-    #000 calc(100vw * 4 / 3 + 24px),
-    #000 100%
-  );
-}
 .np-content.is-motion-backdrop .np-immersive-scrim {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -4953,9 +4869,12 @@ onUnmounted(() => {
   background: linear-gradient(
     180deg,
     rgba(8, 8, 12, 0) 0%,
-    rgba(8, 8, 12, 0.12) 34%,
-    rgba(8, 8, 12, 0.55) 68%,
-    rgba(8, 8, 12, 0.88) 100%
+    rgba(8, 8, 12, 0.05) 22%,
+    rgba(8, 8, 12, 0.14) 40%,
+    rgba(8, 8, 12, 0.3) 58%,
+    rgba(8, 8, 12, 0.52) 76%,
+    rgba(8, 8, 12, 0.76) 90%,
+    rgba(8, 8, 12, 0.92) 100%
   );
 }
 /* 長按封面診斷 sheet：下半部卡片，可捲動，封面主體仍看得到。 */
@@ -5031,48 +4950,12 @@ onUnmounted(() => {
 /* ==================== v2.8.1 沉浸封面上移 + 底部漸層融入 ==================== */
 /* 直式封面定版：全寬 3:4 貼頂（靜幀墊在影片下同尺寸，就緒才露
    影片、不黑屏）；方形靜幀在框內完整顯示、不裁主體。 */
-.np-content.is-immersive .np-shared-artwork .art-layer:not(.art-blur-fill) {
+.np-content.is-immersive .np-shared-artwork .art-layer {
   top: 0;
   bottom: auto;
   height: min(calc(100vw * 4 / 3), 100%);
   object-fit: contain;
   object-position: center top;
-}
-/* 鏡像翻轉模糊層：自封面底邊上方 150px 起重疊，到封面底邊時已
-   完全不透明，高度一路延伸到槽位（螢幕）底緣，底端才淡出融進
-   深色。舊版固定 62dvh 高＋34% 才不透明，影片底邊到歌名之間
-   留下一條深色空帶（v2.8.3 空帶修正；公式見 tallCoverExtensionLayout）。 */
-.art-mirror {
-  display: none;
-}
-.np-content.is-immersive .art-mirror {
-  display: block;
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100vw * 4 / 3 - 150px);
-  width: 100%;
-  height: max(220px, calc(100% - (100vw * 4 / 3 - 150px)));
-  object-fit: cover;
-  object-position: center bottom;
-  transform: scaleY(-1);
-  filter: blur(56px) saturate(150%) brightness(0.62);
-  opacity: 0.85;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    transparent 0,
-    #000 150px,
-    #000 calc(100% - 96px),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    180deg,
-    transparent 0,
-    #000 150px,
-    #000 calc(100% - 96px),
-    transparent 100%
-  );
 }
 /* 靜態墊底與影片之間的退場／退回都走淡入淡出，不硬切、不閃空白 */
 .np-content.is-immersive .np-shared-artwork .art-layer {
@@ -5150,15 +5033,6 @@ onUnmounted(() => {
   font-size: 12px;
   color: var(--text-secondary);
 }
-.np-static-poster-blur {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(56px) saturate(150%) brightness(0.62);
-  transform: scale(1.18);
-}
 .np-static-poster-art {
   position: absolute;
   top: 0;
@@ -5167,17 +5041,26 @@ onUnmounted(() => {
   height: min(calc(100vw * 4 / 3), 100%);
   object-fit: contain;
   object-position: center top;
-  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 150px), transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 150px), transparent 100%);
+}
+/* 方形影片版：靜幀與影片同為全寬方形置中同框，
+   不再直式靜幀壓方形影片造成臉部水平硬邊。 */
+.np-static-poster.is-square-variant .np-static-poster-art {
+  top: 50%;
+  height: 100vw;
+  transform: translateY(-50%);
+  object-position: center center;
 }
 /* 沉浸 scrim 四階漸層：頂部近乎透明露出封面，底部深至 0.94
    承托歌名與控制，150px 重疊區完成融合不留硬邊。 */
 .np-content.is-motion-backdrop .np-immersive-scrim {
   background: linear-gradient(
     180deg,
-    rgba(8, 8, 12, 0.08) 0%,
-    rgba(8, 8, 12, 0.18) 42%,
-    rgba(8, 8, 12, 0.45) 68%,
+    rgba(8, 8, 12, 0) 0%,
+    rgba(8, 8, 12, 0.05) 22%,
+    rgba(8, 8, 12, 0.14) 40%,
+    rgba(8, 8, 12, 0.3) 58%,
+    rgba(8, 8, 12, 0.52) 76%,
+    rgba(8, 8, 12, 0.76) 90%,
     rgba(8, 8, 12, 0.94) 100%
   );
 }
@@ -5223,5 +5106,15 @@ onUnmounted(() => {
   position: relative;
   z-index: 2;
   overflow: visible;
+}
+</style>
+
+<style>
+/* 方形影片版沉浸：槽位靜幀與原生方形影片同框置中 */
+.np-content.is-immersive.is-motion-backdrop-square .np-shared-artwork .art-layer {
+  top: 50%;
+  height: 100vw;
+  transform: translateY(-50%);
+  object-position: center center;
 }
 </style>

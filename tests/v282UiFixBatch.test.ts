@@ -112,9 +112,9 @@ describe('第 2 條：直屏沉浸整體上移', () => {
   });
 
   it('定版參數：直式 3:4 貼頂＋鏡像模糊、進度 6／thumb 14-36、底部圖標 28', () => {
-    expect(np).toContain('data-np-art-mirror');
-    expect(np).toContain('top: calc(100vw * 4 / 3 - 150px)');
-    expect(np).toContain('transform: scaleY(-1)');
+    expect(np).not.toContain('data-np-art-mirror');
+    expect(np).not.toContain('art-mirror');
+    expect(np).toContain('is-square-variant');
     expect(np).toContain(':tall-frame="motionCoverIsTall"');
     expect(np).toContain('height: 6px');
     expect(np).toContain('width: 36px');

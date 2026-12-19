@@ -28,13 +28,19 @@ class MotionCoverTest {
     }
 
     @Test
-    fun otherwiseFirstByExtensionRankThenName() {
-        val chosen = MotionCover.choose(
-            listOf(candidate("b.mov"), candidate("a.webm"), candidate("c.mp4")),
+    fun arbitraryFolderVideoIsNotACover() {
+        // 真機串圖：資料夾內任意影片（樓梯照片）不得當封面。
+        assertNull(
+            MotionCover.choose(
+                listOf(candidate("b.mov"), candidate("a.webm"), candidate("c.mp4")),
+            ),
         )
-        assertEquals("c.mp4", chosen?.displayName)
-        val byName = MotionCover.choose(listOf(candidate("b.mp4"), candidate("a.mp4")))
-        assertEquals("a.mp4", byName?.displayName)
+        assertNull(MotionCover.choose(listOf(candidate("IMG_2026.mp4"))))
+        // 檔名含專輯資料夾名才合格。
+        val matched = MotionCover.choose(
+            listOf(candidate("聲音的隱喻.mp4")), "Music/聲音的隱喻",
+        )
+        assertEquals("聲音的隱喻.mp4", matched?.displayName)
     }
 
     @Test
