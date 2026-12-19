@@ -112,7 +112,7 @@ describe('啟動畫面無人物圖', () => {
     ]) {
       const styles = read(f);
       expect(styles).toContain('windowSplashScreenAnimatedIcon">@drawable/ic_splash_brand');
-      expect(styles).toContain('windowSplashScreenBackground">#0B1336');
+      expect(styles).toContain('windowSplashScreenBackground">#1B0B3D');
       expect(styles).not.toContain('ic_splash_melune');
     }
     expect(existsSync('android/app/src/main/res/drawable/ic_splash_brand.xml')).toBe(true);
