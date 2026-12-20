@@ -1399,7 +1399,7 @@ onUnmounted(() => {
   align-items: center;
   /* 播放鍵居中對齊左欄中心 */
   justify-content: center;
-  gap: clamp(16px, 3vw, 28px);
+  gap: clamp(12px, 3vw, 28px);
   width: 100%;
   /* 與直屏一致：進度列→播放鍵呼吸間距 */
   margin-top: 10px;
