@@ -93,3 +93,13 @@ describe('1.0.9 橫屏 Duo：左封面鋪滿、右純歌詞、底部浮條', () 
     expect(tail).toContain('124px');
   });
 });
+
+describe('1.0.9 方形封面置中', () => {
+  it('左右 padding 對稱且量測框 margin auto 置中', () => {
+    const tail = np.slice(np.indexOf('1.0.9 方形封面置中'));
+    expect(tail).toContain('padding-left: 28px');
+    expect(tail).toContain('padding-right: 28px');
+    expect(tail).toContain('margin-left: auto');
+    expect(tail).toContain('justify-content: center');
+  });
+});

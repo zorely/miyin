@@ -213,7 +213,7 @@ function clearHudTimer() {
 
 function scheduleHudAutoHide() {
   clearHudTimer();
-  // 1.0.9 橫屏右上按鈕列一律 3 秒自動隱藏，點按喚出。
+  // 1.0.9 橫屏右上按鈕列一律自動隱藏，3 秒隱藏，點按喚出。
   // 根因：舊版以 props.active／queue／offset 為守衛，active
   // 依賴 orientationPhase==='idle'，階段未回 idle 時計時器
   // 永遠不排，按鈕列常駐不隱藏。本元件只在橫屏渲染，

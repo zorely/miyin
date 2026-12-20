@@ -5540,3 +5540,23 @@ onUnmounted(() => {
   flex: 0 0 auto;
 }
 </style>
+
+<style>
+/* 1.0.9 方形封面置中：舞台左右 padding 對稱、量測框 margin auto、
+   容器 flex 置中三重保證，封面水平中心與螢幕中心重合。 */
+.np-content:not(.is-immersive) .np-cover-stage {
+  padding-left: 28px;
+  padding-right: 28px;
+}
+.np-content:not(.is-immersive) .np-artwork-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.np-content:not(.is-immersive) .np-artwork-slot {
+  margin-left: auto;
+  margin-right: auto;
+  flex: none;
+}
+</style>
