@@ -143,7 +143,7 @@ describe('v2.8.2 動態封面鏈接線', () => {
     expect(np).toContain('motionBackdropVariant');
     expect(np).toContain('is-motion-backdrop-square');
     // 靜態 preview 墊底：首幀 ready 前流體背景與靜態封面不退場，不黑屏。
-    expect(np).toContain('v-if="!motionBackdropReady"');
+    expect(np).toContain('v-if="!motionBackdropReady &&');
     expect(np).toContain('.np-content.is-motion-backdrop .np-shared-artwork .art-layer');
     const album = read('src/views/AlbumDetailView.vue');
     expect(album).toContain("pickMotionCoverSrc(albumMotionCoverPair.value, 'tall')");

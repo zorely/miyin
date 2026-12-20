@@ -41,7 +41,7 @@ describe('迴歸 1：靜態封面墊底門控（心跳＋錯誤退回）', () =>
     // 舊版一次性就緒寫法不得回來。
     expect(np).not.toContain('@ready="motionBackdropReady = motionBackdropWanted"');
     // 靜態墊底三件套仍以就緒旗標為門：未就緒時流體背景與靜態封面都在。
-    expect(np).toContain('v-if="!motionBackdropReady"');
+    expect(np).toContain('v-if="!motionBackdropReady &&');
     expect(np).toContain("'is-motion-backdrop': motionBackdropReady");
   });
 
