@@ -5958,10 +5958,12 @@ class EchoPlaybackService : MediaLibraryService() {
         serviceScope.launch {
             airPlayCastController.start(
                 name, host, port, model, title, artist, album, durationMs,
-                onStreaming = { callback(null) },
-                onError = { message ->
-                    airPlayTapActive = false
-                    callback(message)
+                object : AirPlayCastController.Callback {
+                    override fun onStreaming() = callback(null)
+                    override fun onError(message: String) {
+                        airPlayTapActive = false
+                        callback(message)
+                    }
                 },
             )
         }

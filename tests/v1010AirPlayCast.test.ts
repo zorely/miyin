@@ -48,7 +48,7 @@ describe('1.0.10 AirPlay 音訊投送', () => {
     expect(svc).toContain('airPlayCastController.onProcessedPcm');
     expect(svc).toContain('fun startAirPlayCast');
     const ctl = read(
-      'android/app/src/main/java/com/xhd2005/puretone/player/AirPlayCastController.kt',
+      'android/app/src/main/java/com/xhd2005/puretone/player/AirPlayCastController.java',
     );
     expect(ctl).toContain('ReceiverSession(');
     expect(ctl).toContain('44100');
