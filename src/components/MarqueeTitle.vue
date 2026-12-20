@@ -20,6 +20,7 @@ const rootRef = ref<HTMLElement | null>(null);
 const textRef = ref<HTMLElement | null>(null);
 const overflowing = ref(false);
 const distancePx = ref(0);
+const effectiveGapPx = ref(48);
 const reducedMotion = ref(false);
 
 let resizeObserver: ResizeObserver | null = null;
@@ -33,7 +34,10 @@ function measure() {
   const boxWidth = root.clientWidth;
   const next = shouldMarquee(textWidth, boxWidth) && !reducedMotion.value;
   overflowing.value = next;
-  distancePx.value = next ? Math.round(textWidth + props.gapPx) : 0;
+  // 間距至少一個容器寬：第一份完全捲出後第二份才進場，
+  // 不再兩份同時可見重疊（真機長歌名重複顯示修正）。
+  effectiveGapPx.value = Math.max(props.gapPx, boxWidth);
+  distancePx.value = next ? Math.round(textWidth + effectiveGapPx.value) : 0;
 }
 
 function onMotionChange() {
@@ -46,7 +50,7 @@ const trackStyle = computed(() =>
     ? {
         '--mq-distance': `${distancePx.value}px`,
         '--mq-duration': `${marqueeDurationMs(distancePx.value)}ms`,
-        '--mq-gap': `${props.gapPx}px`,
+        '--mq-gap': `${effectiveGapPx.value}px`,
       }
     : undefined,
 );

@@ -950,28 +950,10 @@ onUnmounted(() => {
 
         <!-- Right Column (58%): Full-Height 120Hz Canvas Lyrics OR Queue -->
         <div class="ls-right-col">
-          <!-- Apple 參考排版（獨立實作）：右上歌名歌手＋星號⋯ -->
+          <!-- Duo 排版：左大封面＋左欄歌名歌手（只一處），右欄純歌詞；
+               右上只留星號與選單，不再重複歌名歌手。 -->
           <div class="ls-right-header" data-landscape-right-header @click.stop>
-            <div class="min-w-0 flex-1">
-              <div class="title-badge-row text-white" data-title-badge-row="landscape-header">
-                <MarqueeTitle
-                  :text="player.currentDisplayTitle"
-                  class="title-badge-row__title text-[20px] font-bold text-white leading-tight"
-                  data-landscape-header-title
-                />
-                <DolbyAtmosBadge v-if="currentIsAtmos" class="shrink-0" />
-                <HrBadge v-if="currentTitleBadge" class="shrink-0" :kind="currentTitleBadge" data-landscape-header-quality />
-                <TitleMarkerBadges :song="player.currentSong" />
-              </div>
-              <button
-                type="button"
-                class="mt-0.5 max-w-full bg-transparent border-0 p-0 text-[15px] text-white/65 active:text-white text-left"
-                data-landscape-header-artist
-                @click="openCurrentArtist"
-              >
-                <MarqueeTitle :text="player.currentDisplayArtist" />
-              </button>
-            </div>
+            <div class="min-w-0 flex-1" />
             <button
               type="button"
               class="ls-header-btn am-tap"

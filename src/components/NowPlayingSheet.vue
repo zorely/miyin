@@ -5193,7 +5193,7 @@ onUnmounted(() => {
 </style>
 
 <style>
-/* ===== 1.0.4 各介面各自佈局（不共用錯誤預留）=====
+/* ===== 1.0.5 各介面各自佈局（不共用錯誤預留）=====
    根因：控制區 absolute 貼底＋各 pane 用猜測 padding-bottom 預留
    （210/238/348px＋頻譜），控制區實際高度一變（長歌名、頻譜、
    即時歌詞）就重疊或留空白帶。改法：直屏控制區入流（flex-none），
@@ -5263,5 +5263,33 @@ onUnmounted(() => {
 .np-content.is-immersive .np-shared-artwork .art-layer {
   -webkit-mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+}
+</style>
+<style>
+/* ===== 1.0.5 沉浸獨立佈局（真機截圖修正）=====
+   歌名歌手浮在封面中段：meta 列改 absolute 貼舞台底部，
+   緊貼控制區上方，不受 flex 預留/量測影響。
+   封面下硬邊空白帶：靜幀高度改自然比例（方形=100vw、
+   直式 3:4=133vw），mask 淡出對齊圖片實際下緣，
+   不再固定 4/3 框 contain 留 letterbox 硬邊。 */
+.np-content.is-immersive .np-pane-cover .np-meta-row {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 6px;
+  margin-top: 0;
+}
+.np-static-poster-art {
+  height: auto;
+  max-height: 68dvh;
+  object-fit: contain;
+  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+}
+.np-static-poster.is-square-variant .np-static-poster-art {
+  top: 0;
+  height: auto;
+  transform: none;
+  object-position: center top;
 }
 </style>

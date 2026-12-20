@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
-describe('1.0.4 各介面各自佈局', () => {
-  it('版號 1.0.4 / versionCode 5', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.4');
+describe('1.0.5 各介面各自佈局', () => {
+  it('版號 1.0.5 / versionCode 6', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.5');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.4"');
-    expect(g).toContain('versionCode 5');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.4');
+    expect(g).toContain('versionName "1.0.5"');
+    expect(g).toContain('versionCode 6');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.5');
   });
   it('控制區入流、HUD 隱藏退出流，不共用猜測預留', () => {
     const np = read('src/components/NowPlayingSheet.vue');
-    expect(np).toContain('1.0.4 各介面各自佈局');
+    expect(np).toContain('1.0.5 各介面各自佈局');
     expect(np).toContain('.np-content .np-controls {\n  position: relative;');
     expect(np).toContain('.np-content .np-controls.is-immersive-hidden {\n  position: absolute;');
   });
