@@ -151,7 +151,7 @@ describe('第 3 條：橫屏重新排版', () => {
   const ls = read('src/components/LandscapeStudioStage.vue');
 
   it('左欄寬度由高度反推、封面與控制區同寬一欄', () => {
-    expect(ls).toContain('--ls-col-w: min(42vw, calc(100dvh');
+    expect(ls).toContain('--ls-col-w: min(46vw, calc(100dvh');
     expect(ls).toContain('grid-template-columns: var(--ls-col-w) minmax(0, 1fr)');
     expect(ls).toContain('.ls-compact-deck');
     expect(ls).toContain('width: 100%');
