@@ -60,3 +60,36 @@ describe('1.0.9 動態封面單播放器不逾時', () => {
     expect(plugin).toContain('exo.playWhenReady = !lifecyclePaused');
   });
 });
+
+describe('1.0.9 橫屏右上按鈕列自動隱藏', () => {
+  const ls = readFileSync('src/components/LandscapeStudioStage.vue', 'utf8');
+  it('計時器不被 active/queue/offset 守衛擋住', () => {
+    const fn = ls.slice(ls.indexOf('function scheduleHudAutoHide'), ls.indexOf('function revealHud'));
+    expect(fn).toContain('3000');
+    expect(fn).not.toContain('!props.active');
+    expect(fn).not.toContain("rightPane.value === 'queue'");
+    expect(fn).toContain('hudVisible.value = false');
+  });
+  it('播放狀態切換不再重置隱藏計時', () => {
+    expect(ls).not.toContain('[props.active, player.isPlaying]');
+  });
+});
+
+describe('1.0.9 橫屏 Duo：左封面鋪滿、右純歌詞、底部浮條', () => {
+  const ls = readFileSync('src/components/LandscapeStudioStage.vue', 'utf8');
+  const tail = ls.slice(ls.indexOf('1.0.9 橫屏 Duo 全改'));
+  it('左半封面鋪滿全高漸層融右', () => {
+    expect(tail).toContain('grid-template-columns: 50% 50%');
+    expect(tail).toContain('object-fit: cover');
+    expect(tail).toContain('linear-gradient(90deg, transparent 58%');
+  });
+  it('控制全部移到底部浮條', () => {
+    expect(tail).toContain('.ls-compact-deck');
+    expect(tail).toContain('position: absolute');
+    expect(tail).toContain('backdrop-filter: blur(22px)');
+    expect(tail).toContain('grid-column: 3');
+  });
+  it('右欄底部留浮條高度，歌詞不被壓', () => {
+    expect(tail).toContain('124px');
+  });
+});

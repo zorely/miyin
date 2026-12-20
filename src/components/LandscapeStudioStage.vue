@@ -213,21 +213,14 @@ function clearHudTimer() {
 
 function scheduleHudAutoHide() {
   clearHudTimer();
-  // 1.0.7 橫屏照 Duo：右上按鈕列一律自動隱藏（不限模式/播放中），點按喚出
-  if (
-    !props.active ||
-    scrubbing.value ||
-    showOffsetBar.value ||
-    rightPane.value === 'queue'
-  ) {
-    return;
-  }
+  // 1.0.9 橫屏右上按鈕列一律 3 秒自動隱藏，點按喚出。
+  // 根因：舊版以 props.active／queue／offset 為守衛，active
+  // 依賴 orientationPhase==='idle'，階段未回 idle 時計時器
+  // 永遠不排，按鈕列常駐不隱藏。本元件只在橫屏渲染，
+  // 不需 active 守衛；只在拖進度時暫緩。
+  if (scrubbing.value) return;
   hudHideTimer = setTimeout(() => {
-    if (
-      props.active &&
-      !scrubbing.value &&
-      rightPane.value !== 'queue'
-    ) {
+    if (!scrubbing.value) {
       hudVisible.value = false;
     }
   }, 3000);
@@ -275,8 +268,8 @@ function exitLandscape() {
 }
 
 watch(
-  () => [props.active, player.isPlaying],
-  ([isAct, playing]) => {
+  () => props.active,
+  (isAct) => {
     if (!isAct) {
       clearHudTimer();
       hudVisible.value = true;
@@ -1625,4 +1618,45 @@ onUnmounted(() => {
   width: clamp(40px, 11vw, 48px);
   height: auto;
 }
+
+/* ===== 1.0.9 橫屏 Duo 全改 =====
+   左邊全部去掉：左半封面鋪滿全高、右緣與下緣漸層融進右欄；
+   右欄純歌詞；歌名/歌手/進度/規格/傳輸全部移到底部浮條。 */
+.ls-split-grid { grid-template-columns: 50% 50%; gap: 0; padding: 0; }
+.ls-left-col { position: relative; height: 100%; min-height: 0; }
+.ls-art-stage { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; margin: 0; }
+.ls-art-holder { width: 100%; height: 100%; }
+.ls-cover-card { border-radius: 0; border: 0; box-shadow: none; }
+.ls-cover-media,
+.ls-cover-card :deep(.motion-cover-anchor),
+.ls-cover-card :deep(.motion-cover-video) { object-fit: cover; object-position: center center; }
+.ls-cover-card::after {
+  background:
+    linear-gradient(90deg, transparent 58%, color-mix(in srgb, var(--fluid-3, #160f0b) 72%, transparent) 88%, var(--fluid-3, #160f0b) 100%),
+    linear-gradient(0deg, color-mix(in srgb, var(--fluid-3, #160f0b) 82%, transparent) 0%, transparent 34%);
+}
+.ls-disc-ring { width: min(72%, 72dvh); aspect-ratio: 1; margin: auto; }
+.ls-right-col { padding: calc(max(var(--safe-top), 10px) + 44px) clamp(20px, 3.5vw, 44px) 124px clamp(8px, 2vw, 28px); }
+.ls-root.is-hud-hidden .ls-right-col { padding-top: clamp(14px, 3dvh, 28px); }
+.ls-compact-deck {
+  position: absolute; left: 50%; bottom: max(var(--safe-bottom), 14px);
+  transform: translateX(-50%); z-index: 40;
+  width: min(880px, calc(100vw - 32px)); margin: 0;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(180px, 1.6fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: clamp(14px, 2.5vw, 30px); row-gap: 2px; align-items: center;
+  padding: 12px 20px; border-radius: 26px;
+  background: rgba(22, 20, 24, 0.58);
+  border: 0.5px solid rgba(255, 255, 255, 0.20);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+.ls-compact-deck .title-badge-row { grid-column: 1; grid-row: 1; min-width: 0; }
+.ls-compact-deck > div:nth-of-type(2) { grid-column: 1; grid-row: 2; min-width: 0; }
+.ls-compact-deck .ls-scrub-block { grid-column: 2; grid-row: 1; }
+.ls-compact-deck > div:has(> .np-capsule) { grid-column: 2; grid-row: 2; }
+.ls-compact-deck .ls-transport-row { grid-column: 3; grid-row: 1 / span 2; width: auto; margin-top: 0; justify-content: flex-end; gap: clamp(4px, 1.2vw, 16px); }
+.ls-compact-deck .spectrum-bars { display: none; }
 </style>
