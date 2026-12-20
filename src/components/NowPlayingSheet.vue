@@ -2488,7 +2488,9 @@ onUnmounted(() => {
             :src="posterCoverUrl"
             alt=""
             class="np-static-poster-art"
-            decoding="async"
+            decoding="sync"
+            fetchpriority="high"
+            loading="eager"
             referrerpolicy="no-referrer"
             @error="onPosterCoverError"
           />
@@ -2499,7 +2501,7 @@ onUnmounted(() => {
         </div>
       </div>
       <FluidCoverBackground
-        v-if="!motionBackdropReady"
+        v-if="!motionBackdropReady && !(immersiveCover && ui.nowPlayingMode === 'cover' && posterCoverUrl)"
         :active="fluidBgActive && !(renderedLandscape && activeLandscapeOpaque)"
         :colors="player.palette.fluidColors"
         :static-mode="renderedLandscape && activeLandscapeMode !== 'studio'"
@@ -5292,4 +5294,10 @@ onUnmounted(() => {
   transform: none;
   object-position: center top;
 }
+</style>
+
+<style>
+/* 1.0.5 沉浸封面即時顯示：靜幀墊底層在流體背景之上，
+   有封面來源時不渲染藍色流體空白等圖載入。 */
+.np-static-poster { z-index: 1; }
 </style>

@@ -14,6 +14,8 @@ describe('1.0.5 真機截圖修正', () => {
     expect(np).toContain('1.0.5 沉浸獨立佈局');
     expect(np).toContain('.np-content.is-immersive .np-pane-cover .np-meta-row');
     expect(np).toContain('max-height: 68dvh');
+    expect(np).toContain('fetchpriority="high"');
+    expect(np).toContain('posterCoverUrl)"');
   });
   it('跑馬燈兩份不同時可見', () => {
     const mq = read('src/components/MarqueeTitle.vue');
