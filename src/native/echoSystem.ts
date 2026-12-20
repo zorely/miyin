@@ -805,16 +805,16 @@ export const echoSystem = {
         openNowPlaying: false,
         pendingDeepLink: '',
         versionName: '2.8.3',
-        versionCode: 74,
+        versionCode: 84,
       }));
     }
     if (Capacitor.isNativePlatform()) {
       return EchoSystemNative.getLaunchFlags();
     }
     if (isDesktopUiMode()) {
-      return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.6', versionCode: 7 };
+      return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.7', versionCode: 8 };
     }
-    return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.6', versionCode: 7 };
+    return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.7', versionCode: 8 };
   },
 
   async checkNotificationPermission(): Promise<{ granted: boolean; systemEnabled: boolean; runtimeGranted: boolean }> {

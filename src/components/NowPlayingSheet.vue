@@ -5315,7 +5315,7 @@ onUnmounted(() => {
 </style>
 
 <style>
-/* ===== 1.0.6 圖層根治（照 Apple code 結構，獨立實作）=====
+/* ===== 1.0.7 圖層根治（照 Apple code 結構，獨立實作）=====
    EditorialVideo：靜幀 previewFrame 與影片同框同尺寸、單層；
    單容器 sheet：np-overlay 全屏不透明單容器承載全部介面；
    封面延伸全屏：模糊延伸層鋪滿＋下半漸層融進控制。（真機截圖：全部疊在一起透視）=====
@@ -5372,7 +5372,7 @@ onUnmounted(() => {
 </style>
 
 <style>
-/* 1.0.6 封面延伸整個畫面：模糊延伸層全屏鋪滿，銳利封面
+/* 1.0.7 封面延伸整個畫面：模糊延伸層全屏鋪滿，銳利封面
    mask 淡出融進延伸，控制區 scrim 再壓暗融合 */
 .np-static-poster-ext {
   position: absolute;
@@ -5389,9 +5389,54 @@ onUnmounted(() => {
 }
 </style>
 <style>
-/* 1.0.6 即時歌詞下移一點：貼近底部圖標列上方，適中不擠底欄 */
+/* 1.0.7 即時歌詞下移一點：貼近底部圖標列上方，適中不擠底欄 */
 .np-content.is-immersive .np-live-lyric {
   margin-top: 8px;
   margin-bottom: clamp(4px, 1dvh, 8px);
+}
+</style>
+
+<style>
+/* ===== 1.0.7 去陰影帶＋整體下移（照 Apple code，獨立實作）=====
+   根因：scrim 只到舞台底部、底部 alpha 0.97，在控制區上緣
+   硬切成黑色長帶（歌名歌手區陰影）。Apple legibility gradient
+   是全屏連續漸層。修：scrim 延伸覆蓋控制區到螢幕底部，
+   alpha 平滑遞增無硬邊，封面延伸層自然融合。
+   歌名歌手下移到進度條位置：頻譜壓矮、控制區間距收緊，
+   舞台變高，meta/進度/控制/歌詞整體下移。 */
+.np-content.is-immersive .np-immersive-scrim {
+  height: calc(100% + 480px);
+  bottom: -480px;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 8, 12, 0) 0%,
+    rgba(8, 8, 12, 0.04) 34%,
+    rgba(8, 8, 12, 0.14) 48%,
+    rgba(8, 8, 12, 0.28) 60%,
+    rgba(8, 8, 12, 0.44) 72%,
+    rgba(8, 8, 12, 0.6) 84%,
+    rgba(8, 8, 12, 0.74) 100%
+  );
+}
+.np-content.is-immersive .np-pane-cover .np-meta-row {
+  bottom: 2px;
+}
+.np-content.is-immersive .np-controls {
+  padding-top: 2px;
+}
+.np-content.is-immersive .spectrum-bars {
+  height: 26px !important;
+  margin-bottom: 6px;
+}
+.np-content.is-immersive .np-transport {
+  margin: 8px 0 2px;
+}
+.np-content.is-immersive .np-live-lyric {
+  min-height: clamp(56px, 8.5dvh, 76px);
+  margin-top: 14px;
+  margin-bottom: 2px;
+}
+.np-content.is-immersive .np-footer-bar {
+  min-height: 36px;
 }
 </style>

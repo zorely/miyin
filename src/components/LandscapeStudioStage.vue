@@ -214,10 +214,9 @@ function clearHudTimer() {
 
 function scheduleHudAutoHide() {
   clearHudTimer();
+  // 1.0.7 橫屏照 Duo：右上按鈕列一律自動隱藏（不限模式/播放中），點按喚出
   if (
     !props.active ||
-    mode.value !== 'studio' ||
-    !player.isPlaying ||
     scrubbing.value ||
     showOffsetBar.value ||
     rightPane.value === 'queue'
@@ -227,14 +226,12 @@ function scheduleHudAutoHide() {
   hudHideTimer = setTimeout(() => {
     if (
       props.active &&
-      mode.value === 'studio' &&
-      player.isPlaying &&
       !scrubbing.value &&
       rightPane.value !== 'queue'
     ) {
       hudVisible.value = false;
     }
-  }, 3500);
+  }, 3000);
 }
 
 function revealHud(autoHide = true) {
@@ -244,7 +241,6 @@ function revealHud(autoHide = true) {
 }
 
 function toggleHud() {
-  if (mode.value !== 'studio') return;
   if (hudVisible.value) {
     clearHudTimer();
     hudVisible.value = false;
@@ -290,8 +286,7 @@ watch(
       return;
     }
     syncRequestedOrDefaultStage();
-    if (!playing) revealHud(false);
-    else scheduleHudAutoHide();
+    revealHud(true);
   },
   { immediate: true },
 );
@@ -642,11 +637,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="player.currentSong" class="ls-root" :class="{ 'is-hud-hidden': !hudVisible && mode === 'studio' }" data-landscape-studio @click="revealHud(true)">
+  <div v-if="player.currentSong" class="ls-root" :class="{ 'is-hud-hidden': !hudVisible }" data-landscape-studio @click="revealHud(true)">
     <!-- Minimal Auto-Hiding Corner Capsule HUD (ZERO center top-bar occlusion!) -->
     <div
       class="ls-corner-hud"
-      :class="{ 'is-hidden': !hudVisible && mode === 'studio' }"
+      :class="{ 'is-hidden': !hudVisible }"
       @click.stop
     >
       <template v-if="mode === 'studio'">
@@ -1213,7 +1208,8 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: var(--ls-col-w) minmax(0, 1fr);
   gap: clamp(18px, 3.5vw, 44px);
-  padding: var(--ls-pad-y) max(var(--safe-right), 20px) var(--ls-pad-y) max(var(--safe-left), 20px);
+  /* 1.0.7 橫屏左側欄右移一點，適中 */
+  padding: var(--ls-pad-y) max(var(--safe-right), 20px) var(--ls-pad-y) max(var(--safe-left), clamp(32px, 5vw, 48px));
   overflow: hidden;
 }
 
@@ -1224,7 +1220,8 @@ onUnmounted(() => {
 .ls-left-col {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  /* 1.0.7 左欄欄寬置中：封面/歌名/進度/播放鍵同欄寬居中對齊 */
+  align-items: center;
   justify-content: center;
   gap: clamp(10px, 2.5dvh, 18px);
   min-height: 0;
@@ -1234,7 +1231,8 @@ onUnmounted(() => {
 
 .ls-art-stage {
   position: relative;
-  width: 100%;
+  width: min(100%, var(--ls-col-w));
+  margin-inline: auto;
   aspect-ratio: 1;
   flex-shrink: 1;
   min-height: 0;
@@ -1387,8 +1385,9 @@ onUnmounted(() => {
 }
 
 .ls-compact-deck {
-  /* 與封面同寬一欄：歌名／歌手／規格／進度／控制左右緣對齊 */
-  width: 100%;
+  /* 與封面同寬一欄：歌名／歌手／規格／進度／控制左右緣對齊，欄寬置中 */
+  width: min(100%, var(--ls-col-w));
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   gap: clamp(4px, 1.2dvh, 8px);
@@ -1398,8 +1397,9 @@ onUnmounted(() => {
 .ls-transport-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: clamp(12px, 3vw, 28px);
+  /* 播放鍵居中對齊左欄中心 */
+  justify-content: center;
+  gap: clamp(16px, 3vw, 28px);
   width: 100%;
   /* 與直屏一致：進度列→播放鍵呼吸間距 */
   margin-top: 10px;
