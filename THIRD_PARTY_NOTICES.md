@@ -61,4 +61,20 @@ This project incorporates and builds upon the following open-source libraries, f
 
 ---
 
+## 4. AirPlay 投送（XiangTou，Apache-2.0）
+
+迷音 Mein 的 AirPlay 投送功能以 [XiangTou](https://github.com/zorely/XiangTou)
+（上游 [luowodeshijie/XiangTou](https://github.com/luowodeshijie/XiangTou)，
+Apache License 2.0）為整合來源與參考。整合其程式碼時，依 Apache-2.0
+保留其 `NOTICE` 與授權聲明，並標示修改。
+
+目前狀態（1.0.8）：App 內僅有自行實作的 AirPlay 裝置發現
+（mDNS `_airplay._tcp` / `_raop._tcp`）與投送選單骨架，
+尚未納入 XiangTou 的程式碼，AirPlay 音訊投送尚不能使用。
+
+AirPlay、HomePod、Apple TV、Mac 為 Apple Inc. 的商標；
+迷音 Mein 與 Apple Inc. 無隸屬或背書關係。
+
+---
+
 If any copyright holder or open-source author believes an attribution or license notice is missing or inaccurate, please open an issue at https://github.com/HaydenXue/puretone/issues and we will update it promptly.

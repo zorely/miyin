@@ -231,6 +231,10 @@ export interface LoudnessStatsEvent {
   appliedGainDb: number;
   integratedLufs: number;
   levelingEnabled: boolean;
+  /** 累積樣本峰值 dBFS（邊播邊算；桌面舊橋接缺失時 undefined）。 */
+  peakDbfs?: number;
+  /** 已累積分析 gated 音訊長度 ms（整合響度進度）。 */
+  analyzedMs?: number;
 }
 
 export interface OutputDeviceChangedEvent {

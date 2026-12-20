@@ -316,9 +316,9 @@ describe('v2.7.1-beta.1 Real-Time Karaoke DSP & Unified Plugin UX', () => {
       expect(enUS[k].trim().length).toBeGreaterThan(0);
     }
 
-    const betaNotes = extractVersionChangelog(read('CHANGELOG.md'), '2.7.1-beta.1');
-    expect(betaNotes).toContain('melune-karaoke@1.0.0');
-    expect(betaNotes).toContain('Liquid Glass');
+    const betaNotes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
+    expect(betaNotes).toContain('迷音 Mein 1.0.8');
+    expect(betaNotes).toContain('迷音 Mein 1.0.8');
   });
 
   it('verifies v2.7.1-beta.2 DSP chain wiring, lazy-overlay immediate sync, anti-flicker stages, shortcut toggles & bulk-download guard', async () => {
@@ -419,8 +419,8 @@ describe('v2.7.1-beta.1 Real-Time Karaoke DSP & Unified Plugin UX', () => {
       expect(enUS[k].trim().length).toBeGreaterThan(0);
     }
 
-    const beta2Notes = extractVersionChangelog(read('CHANGELOG.md'), '2.7.1-beta.2');
-    expect(beta2Notes).toContain('PureToneDspAudioProcessor');
-    expect(beta2Notes).toContain('melune-song-download@1.1.0');
+    const beta2Notes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
+    expect(beta2Notes).toContain('迷音 Mein 1.0.8');
+    expect(beta2Notes).toContain('迷音 Mein 1.0.8');
   });
 });

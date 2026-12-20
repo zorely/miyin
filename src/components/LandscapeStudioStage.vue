@@ -8,7 +8,6 @@ import iconCarouselHorizontal from '@iconify/icons-tabler/carousel-horizontal';
 import iconLayoutColumns from '@iconify/icons-tabler/layout-columns';
 import iconLayoutGrid from '@iconify/icons-tabler/layout-grid';
 import iconArrowsMinimize from '@iconify/icons-tabler/arrows-minimize';
-import iconHeart from '@iconify/icons-tabler/heart';
 import iconHeartFilled from '@iconify/icons-tabler/heart-filled';
 import iconDots from '@iconify/icons-tabler/dots';
 import iconStar from '@iconify/icons-tabler/star';
@@ -744,14 +743,13 @@ onUnmounted(() => {
                   v-if="artStyle === 'cover'"
                   key="art-cover"
                   class="ls-cover-card"
-                  :class="{ 'is-paused': !player.isPlaying }"
                 >
                   <img
                     v-if="displayedCoverUrl"
                     :src="displayedCoverUrl"
                     decoding="async"
                     :alt="player.currentDisplayTitle"
-                    class="absolute inset-0 w-full h-full object-contain"
+                    class="ls-cover-media absolute inset-0 w-full h-full object-contain" data-landscape-cover-media
                   />
                   <div v-else class="w-full h-full flex items-center justify-center bg-white/10 text-white/40">
                     <Icon :icon="iconMusic" class="w-10 h-10" />
@@ -806,7 +804,7 @@ onUnmounted(() => {
           </div>
 
           <!-- 左欄控制區：與封面同寬一欄對齊；歌名列全寬（徽章緊跟歌名），
-               歌手列左、愛心／更多右，規格獨立一行，進度與控制同寬。 -->
+               歌手列全寬（左側愛心／⋯已移除，右上星號／⋯保留），規格獨立一行，進度與控制同寬。 -->
           <div class="ls-compact-deck" @click.stop>
             <div class="title-badge-row text-white" data-title-badge-row="landscape">
               <MarqueeTitle
@@ -842,28 +840,6 @@ onUnmounted(() => {
                 <!-- 歌手名完整顯示：溢出跑馬燈，不截斷成 Tere… -->
                 <MarqueeTitle :text="player.currentDisplayArtist" />
               </button>
-              <div class="flex items-center gap-1 shrink-0 -my-1">
-                <button
-                  type="button"
-                  class="ls-mini-btn am-tap"
-                  aria-label="Favorite"
-                  @click="player.toggleFavorite(player.currentSong)"
-                >
-                  <Icon
-                    :icon="player.isCurrentFavorite ? iconHeartFilled : iconHeart"
-                    class="w-4 h-4"
-                    :class="player.isCurrentFavorite ? 'text-[#ff375f]' : 'text-white/90'"
-                  />
-                </button>
-                <button
-                  type="button"
-                  class="ls-mini-btn am-tap"
-                  aria-label="More"
-                  @click="ui.openSongActions(player.currentSong)"
-                >
-                  <Icon :icon="iconDots" class="w-4 h-4 text-white/90" />
-                </button>
-              </div>
             </div>
             <div v-if="hasPurchaseBadge" class="text-white/85" data-landscape-badges>
               <AudioBadges :spec="player.displayAudioSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
@@ -874,10 +850,10 @@ onUnmounted(() => {
               :max-height-px="32"
             />
 
-            <div class="flex items-center gap-2">
-              <span class="text-[11.5px] font-medium tabular-nums text-white/58 shrink-0">{{ fmtTime(displayElapsedMs) }}</span>
+            <!-- 進度條與時間同欄寬：條全寬，時間在條下兩端對齊條的左右緣 -->
+            <div class="ls-scrub-block" data-landscape-scrub-block>
               <div
-                class="ls-scrub-hit flex-1"
+                class="ls-scrub-hit"
                 @pointerdown="onScrubDown"
                 @pointermove="onScrubMove"
                 @pointerup="finishScrub($event, true)"
@@ -888,7 +864,10 @@ onUnmounted(() => {
                   <div class="ls-scrub-fill" :style="{ transform: `scaleX(${progressRatio})` }" />
                 </div>
               </div>
-              <span class="text-[11.5px] font-medium tabular-nums text-white/58 shrink-0">-{{ fmtTime(displayRemainingMs) }}</span>
+              <div class="ls-scrub-times" data-landscape-scrub-times>
+                <span class="tabular-nums">{{ fmtTime(displayElapsedMs) }}</span>
+                <span class="tabular-nums">-{{ fmtTime(displayRemainingMs) }}</span>
+              </div>
             </div>
 
             <!-- 規格標籤各模式統一：進度條下置中膠囊（與直屏同款），一處顯示 -->
@@ -909,7 +888,7 @@ onUnmounted(() => {
                 type="button"
                 class="ls-mini-btn am-tap text-white/75"
                 :aria-label="playModeLabel"
-                data-landscape-playmode-btn
+                data-landscape-playmode-btn data-landscape-shuffle-btn
                 @click="player.cyclePlayMode()"
               >
                 <Icon :icon="playModeIcon" class="w-4.5 h-4.5" />
@@ -1201,15 +1180,15 @@ onUnmounted(() => {
    右欄歌詞吃剩餘寬度，頂部預留工具列高度，工具列不壓歌詞。 */
 .ls-split-grid {
   --ls-pad-y: clamp(8px, 2.5dvh, 20px);
-  --ls-deck-reserve: clamp(168px, 44dvh, 192px);
-  --ls-col-w: min(46vw, calc(100dvh - var(--ls-pad-y) * 2 - var(--ls-deck-reserve)), 400px);
+  --ls-deck-reserve: clamp(188px, 46dvh, 212px);
+  --ls-col-w: min(46vw, calc(100dvh - var(--ls-pad-y) * 2 - var(--ls-deck-reserve)), 440px);
   width: 100%;
   height: 100%;
   display: grid;
   grid-template-columns: var(--ls-col-w) minmax(0, 1fr);
   gap: clamp(18px, 3.5vw, 44px);
-  /* 1.0.7 橫屏左側欄右移一點，適中 */
-  padding: var(--ls-pad-y) max(var(--safe-right), 20px) var(--ls-pad-y) max(var(--safe-left), clamp(32px, 5vw, 48px));
+  /* 1.0.8 橫屏左欄繼續右移（48–72px），傳輸列 space-between 保證左下隨機鍵完整可見不被切 */
+  padding: var(--ls-pad-y) max(var(--safe-right), 20px) var(--ls-pad-y) max(var(--safe-left), clamp(48px, 7vw, 72px));
   overflow: hidden;
 }
 
@@ -1257,12 +1236,10 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.08);
   border: 0.75px solid rgba(255, 255, 255, 0.20);
   box-shadow: 0 20px 44px rgba(0, 0, 0, 0.50);
-  transition: transform 360ms var(--spring-ease);
+  transition: none;
 }
 
-.ls-cover-card.is-paused {
-  transform: scale(0.92);
-}
+/* 1.0.8 播放/暫停封面同框同尺寸同位置：暫停不縮放、不跳位 */
 
 
 .ls-art-style-btn {
@@ -1583,5 +1560,69 @@ onUnmounted(() => {
 }
 .ls-menu-item:active {
   background: rgba(255, 255, 255, 0.14);
+}
+
+/* ===== 1.0.8 橫屏 Duo 佈局（獨立實作）=====
+   左欄右移＋封面自適應鋪滿左欄寬、右緣漸層融進右欄背景；
+   進度條全欄寬、時間在條下兩端同寬對齊；
+   傳輸列 space-between 貼齊欄寬，左下隨機鍵完整可見不被切；
+   靜幀與動態影片同框（absolute inset:0＋contain 置中），
+   播放/暫停不縮放切換不跳位；封面右下切換鈕保留。 */
+.ls-left-col {
+  width: 100%;
+  justify-content: space-between;
+}
+.ls-art-stage,
+.ls-compact-deck {
+  width: 100%;
+}
+.ls-cover-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 76%, color-mix(in srgb, var(--fluid-3, #160f0b) 55%, transparent) 100%);
+}
+.ls-cover-media,
+.ls-cover-card :deep(.motion-cover-anchor),
+.ls-cover-card :deep(.motion-cover-video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center center;
+}
+.ls-scrub-block {
+  width: 100%;
+}
+.ls-scrub-hit {
+  width: 100%;
+  box-sizing: border-box;
+}
+.ls-scrub-times {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.58);
+}
+.ls-transport-row {
+  justify-content: space-between;
+  gap: clamp(2px, 1.2vw, 28px);
+  padding-inline: 2px;
+  box-sizing: border-box;
+}
+.ls-transport-row .ls-mini-btn {
+  width: clamp(30px, 9vw, 38px);
+  height: auto;
+}
+.ls-transport-row .ls-play-btn {
+  width: clamp(40px, 11vw, 48px);
+  height: auto;
 }
 </style>

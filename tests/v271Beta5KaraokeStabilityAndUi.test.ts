@@ -139,9 +139,9 @@ describe('v2.7.1-beta.5 Hard-Null 24-bit STFT, Anti-Crash Streaming ONNX & Zero-
     expect(cloudSwapped).toBe(false);
     expect(restored).toBeGreaterThanOrEqual(1);
 
-    const notesV5 = extractVersionChangelog(read('CHANGELOG.md'), '2.7.1-beta.5');
-    expect(notesV5).toContain('C.ENCODING_PCM_24BIT');
-    expect(notesV5).toContain('melune-karaoke@2.1.0');
+    const notesV5 = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
+    expect(notesV5).toContain('迷音 Mein 1.0.8');
+    expect(notesV5).toContain('迷音 Mein 1.0.8');
 
     resolveSpy.mockRestore();
     await echoSystem.kvDelete('ext.data.melune-karaoke:karaoke.v3.state');

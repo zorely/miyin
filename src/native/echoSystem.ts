@@ -6,6 +6,14 @@ import {
   type DeviceFormFactor,
 } from '@/platform/runtime';
 import { tauriSystemBridge } from '@/platform/tauriBridges';
+import {
+  AIRPLAY_NOT_IMPLEMENTED_CODE,
+  normalizeAirPlayDevices,
+  type AirPlayCastResult,
+  type AirPlayDiscoverResult,
+} from '@/services/cast/airPlay';
+
+export type { AirPlayCastResult, AirPlayDevice, AirPlayDiscoverResult } from '@/services/cast/airPlay';
 
 export interface SafeAreaInsets {
   top: number;
@@ -382,6 +390,9 @@ export interface EchoSystemPluginInterface {
   discoverDlnaRenderers(options: { timeoutMs: number }): Promise<DlnaDiscoverResult>;
   castDlna(options: DlnaCastOptions): Promise<DlnaCastResult>;
   controlDlna(options: { action: DlnaControlAction; positionMs?: number }): Promise<DlnaControlResult>;
+  discoverAirPlayDevices(options: { timeoutMs: number }): Promise<AirPlayDiscoverResult>;
+  startAirPlayCast(options: { deviceId: string }): Promise<AirPlayCastResult>;
+  stopAirPlayCast(): Promise<AirPlayCastResult>;
   openExternalTagEditor(options: { uri: string; mimeType?: string }): Promise<ExternalTagEditorResult>;
   readLocalLyrics(options: { uri: string }): Promise<LocalLyricsResult>;
   extractLocalCover(options: { uri: string; sizeBytes?: number; format?: string }): Promise<{ coverFilePath: string; coverThumbFilePath: string }>;
@@ -812,9 +823,9 @@ export const echoSystem = {
       return EchoSystemNative.getLaunchFlags();
     }
     if (isDesktopUiMode()) {
-      return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.7', versionCode: 8 };
+      return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.8', versionCode: 9 };
     }
-    return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.7', versionCode: 8 };
+    return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.8', versionCode: 9 };
   },
 
   async checkNotificationPermission(): Promise<{ granted: boolean; systemEnabled: boolean; runtimeGranted: boolean }> {
@@ -1720,6 +1731,47 @@ export const echoSystem = {
     }).catch((err: any) => ({ ok: false, error: err?.message || '投放控制失敗' }));
   },
 
+  // ---- 1.0.8 AirPlay：裝置發現已接原生 mDNS；音訊投送尚未完成，如實回報 ----
+
+  async discoverAirPlayDevices(timeoutMs = 4000): Promise<AirPlayDiscoverResult> {
+    if (!Capacitor.isNativePlatform()) {
+      return { ok: false, devices: [], error: 'AirPlay 裝置發現僅支援 Android 原生環境' };
+    }
+    const cleanTimeout = Math.max(1000, Math.min(10000, Math.round(Number(timeoutMs) || 4000)));
+    const res = await EchoSystemNative.discoverAirPlayDevices({ timeoutMs: cleanTimeout }).catch(
+      (err: any) => ({ ok: false, devices: [], error: err?.message || '搜尋 AirPlay 裝置失敗' }),
+    );
+    return {
+      ok: Boolean(res?.ok),
+      devices: normalizeAirPlayDevices(res?.devices),
+      error: res?.error,
+    };
+  },
+
+  async startAirPlayCast(deviceId: string): Promise<AirPlayCastResult> {
+    if (!Capacitor.isNativePlatform()) {
+      return {
+        ok: false,
+        casting: false,
+        deviceId,
+        code: AIRPLAY_NOT_IMPLEMENTED_CODE,
+        error: 'AirPlay 投送僅支援 Android 原生環境，且音訊投送仍在開發中',
+      };
+    }
+    return EchoSystemNative.startAirPlayCast({ deviceId }).catch((err: any) => ({
+      ok: false,
+      casting: false,
+      deviceId,
+      code: AIRPLAY_NOT_IMPLEMENTED_CODE,
+      error: err?.message || 'AirPlay 音訊投送仍在開發中，尚不能投送',
+    }));
+  },
+
+  async stopAirPlayCast(): Promise<AirPlayCastResult> {
+    if (!Capacitor.isNativePlatform()) return { ok: true, casting: false };
+    return EchoSystemNative.stopAirPlayCast().catch(() => ({ ok: true, casting: false }));
+  },
+
   async openExternalTagEditor(uri: string, mimeType?: string): Promise<ExternalTagEditorResult> {
     if (!Capacitor.isNativePlatform()) {
       return { ok: false, error: '外部標籤編輯器僅支援 Android 原生環境' };
@@ -1868,6 +1920,10 @@ interface MotionCoverPluginInterface {
   }): Promise<{ path: string; bytes: number }>;
   clearArtworkCache(): Promise<{ cleared: boolean; files: number }>;
   getArtworkCacheStats(): Promise<{ files: number; bytes: number }>;
+  /** 快取目錄實際檔案清單：來源判定以磁碟為準（有對應檔就認來源）。 */
+  listArtworkCache(): Promise<{
+    files: Array<{ fileName: string; path: string; bytes: number }>;
+  }>;
   addListener(
     eventName: 'motionCoverError',
     listener: (ev: MotionCoverErrorEvent) => void,
@@ -2007,6 +2063,25 @@ export const motionCoverNative = {
     const res = await MotionCoverNative.getArtworkCacheStats().catch(() => null);
     if (!res) return null;
     return { files: Number(res.files || 0), bytes: Number(res.bytes || 0) };
+  },
+
+  /**
+   * 快取目錄實際存在的 aa-… 檔清單；非原生回 null（呼叫端不拿
+   * 空清單否定 mapping）。來源判定統一以磁碟檔案為準。
+   */
+  async listArtworkCache(): Promise<
+    Array<{ fileName: string; path: string; bytes: number }> | null
+  > {
+    if (!isNativeMotionCoverSupported()) return null;
+    const res = await MotionCoverNative.listArtworkCache().catch(() => null);
+    if (!res || !Array.isArray(res.files)) return null;
+    return res.files
+      .map((f) => ({
+        fileName: String(f?.fileName || ''),
+        path: String(f?.path || ''),
+        bytes: Number(f?.bytes || 0),
+      }))
+      .filter((f) => f.fileName && f.path);
   },
 
   async onError(cb: (ev: MotionCoverErrorEvent) => void): Promise<() => void> {

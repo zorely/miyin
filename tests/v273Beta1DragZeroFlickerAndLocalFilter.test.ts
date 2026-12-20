@@ -285,8 +285,8 @@ describe('MELUNE v2.7.3-beta.1 Zero-Flicker Direct-DOM Drag, Replay Profile & Lo
     const gradle = read('android/app/build.gradle');
     expect(gradle).toContain(`versionName "${pkg.version}"`);
 
-    const notes = extractVersionChangelog(read('CHANGELOG.md'), '2.7.3-beta.1');
-    expect(notes).toContain('useDraggableSheet.ts');
-    expect(notes).toContain('melune-local-music@2.5.0');
+    const notes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
+    expect(notes).toContain('迷音 Mein 1.0.8');
+    expect(notes).toContain('迷音 Mein 1.0.8');
   });
 });

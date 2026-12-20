@@ -53,6 +53,10 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
         val appliedGainDb: Double,
         val levelingEnabled: Boolean,
         val integratedLufs: Double,
+        /** 累積樣本峰值 dBFS（邊播邊算，動態範圍＝峰值−整合響度）。 */
+        val peakDbfs: Double = -70.0,
+        /** 已累積分析的 gated 音訊長度 ms（進度顯示，不用播完）。 */
+        val analyzedMs: Long = 0L,
     )
 
     internal class BiquadCoeffs(
@@ -451,9 +455,23 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
     private var framesSinceTrackReset: Long = 0L
     private var initialLockFrames: Long = 21600L
 
-    // Gated integrated loudness accumulator for cross-session TrackLoudnessStore memory
+    // Gated integrated loudness accumulator for cross-session TrackLoudnessStore memory.
+    // 邊播邊算唯讀 tap（與頻譜 tap 同模型）：不論音量平衡開關、
+    // EQ 是否 flat、是否 bit-perfect，queueInput 都唯讀解碼一份
+    // 做 K 加權累積，音訊路徑本身不被觸碰。舊版量測綁在
+    // leveler wet 上，平衡關閉時整合響度永遠 -70、面板待檢測。
     private var integratedKPowerSum: Double = 0.0
     private var integratedFrameCount: Long = 0L
+    private var tapKWeightBanks: Array<BiquadChannelBank> = emptyArray()
+    private var tapKPowerEnvelope: Double = lufsToKMeanSqSum(DEFAULT_TARGET_LUFS)
+    private var tapPeakLinear: Double = 0.0
+    private var tapSampleRateHz: Int = 48000
+
+    @Volatile
+    private var lastPeakDbfs: Double = -70.0
+
+    @Volatile
+    private var lastAnalyzedMs: Long = 0L
     private var telemetryEmitCounter: Int = 0
     private var telemetryIntervalFrames: Int = 4800
 
@@ -569,6 +587,8 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
             appliedGainDb = applied,
             levelingEnabled = enabled,
             integratedLufs = lastIntegratedLufs,
+            peakDbfs = lastPeakDbfs,
+            analyzedMs = lastAnalyzedMs,
         )
     }
 
@@ -594,6 +614,8 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
         kWeightCoeffs[0].copyFrom(kPair.first)
         kWeightCoeffs[1].copyFrom(kPair.second)
         kWeightBanks = Array(channels) { BiquadChannelBank(2) }
+        tapKWeightBanks = Array(channels) { BiquadChannelBank(2) }
+        tapSampleRateHz = sampleRate
 
         crossfadeTotalFrames = (sampleRate * CROSSFADE_SECONDS).roundToInt().coerceAtLeast(128)
         levelerWetStep = 1.0 / crossfadeTotalFrames.toDouble()
@@ -686,6 +708,10 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
         if (resetTrackAccumulators) {
             integratedKPowerSum = 0.0
             integratedFrameCount = 0L
+            tapPeakLinear = 0.0
+            tapKPowerEnvelope = lufsToKMeanSqSum(impliedLufs)
+            lastPeakDbfs = -70.0
+            lastAnalyzedMs = 0L
             lastIntegratedLufs = if (abs(initDb) > 1e-4) impliedLufs else -70.0
         }
     }
@@ -696,6 +722,7 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
             for (ch in bank) ch.reset()
         }
         for (ch in kWeightBanks) ch.reset()
+        for (ch in tapKWeightBanks) ch.reset()
         convolver.reset()
         compressor.reset()
         pitchShifter.reset()
@@ -714,6 +741,7 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
         spectrumTap.reset()
         channelBanks = emptyArray()
         kWeightBanks = emptyArray()
+        tapKWeightBanks = emptyArray()
         convolver.reset()
         compressor.reset()
         pitchShifter.reset()
@@ -843,20 +871,62 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
             abs(currentOutputGainLinear - 1.0) < 1e-6 &&
             abs(currentMakeupLinear - 1.0) < 1e-6)
 
-        if (spectrumTapEnabled && !dopPassthrough && frameCount > 0) {
-            // Read-only tap on a duplicate: the real buffer position and the
-            // bit-perfect copy below are untouched.
+        if (!dopPassthrough && frameCount > 0) {
+            // Read-only taps on a duplicate: the real buffer position and the
+            // bit-perfect copy below are untouched. 響度 tap 永遠邊播
+            // 邊算（整合響度／峰值／已分析長度），與音量平衡開關
+            // 無關；頻譜 tap 只在開啟時餵資料，兩者共用一次解碼。
+            // DoP 幀是 DSD 標記不是 PCM 振幅，量了是假數，跳過。
             val tapBuffer = inputBuffer.duplicate()
             tapBuffer.order(ByteOrder.LITTLE_ENDIAN)
-            val mono = FloatArray(frameCount)
+            val mono = if (spectrumTapEnabled) FloatArray(frameCount) else null
+            val hasTapBanks = tapKWeightBanks.size >= channels
             for (frame in 0 until frameCount) {
                 var sum = 0.0
+                var kMeanSqSum = 0.0
                 for (c in 0 until channels) {
-                    sum += decodeSample(tapBuffer, inputEncoding)
+                    val sample = decodeSample(tapBuffer, inputEncoding)
+                    sum += sample
+                    val absSample = abs(sample)
+                    if (absSample > tapPeakLinear) tapPeakLinear = absSample
+                    val kSample = if (hasTapBanks) {
+                        tapKWeightBanks[c].processSample(sample, kWeightCoeffs)
+                    } else {
+                        sample
+                    }
+                    kMeanSqSum += kSample * kSample
                 }
-                mono[frame] = (sum / channels).toFloat()
+                if (mono != null) mono[frame] = (sum / channels).toFloat()
+                val instantaneousLufs = meanSqToLufs(kMeanSqSum)
+                if (instantaneousLufs > INTEGRATED_GATE_LUFS) {
+                    integratedKPowerSum += kMeanSqSum
+                    integratedFrameCount++
+                }
+                if (instantaneousLufs > NOISE_ACTIVITY_GATE_LUFS) {
+                    val envAlpha = if (kMeanSqSum > tapKPowerEnvelope) {
+                        kAttackAlpha
+                    } else {
+                        kMomentaryReleaseAlpha
+                    }
+                    tapKPowerEnvelope += envAlpha * (kMeanSqSum - tapKPowerEnvelope)
+                } else {
+                    tapKPowerEnvelope +=
+                        (kMomentaryReleaseAlpha * 0.08) * (kMeanSqSum - tapKPowerEnvelope)
+                }
             }
-            spectrumTap.feed(mono, frameCount)
+            if (mono != null) spectrumTap.feed(mono, frameCount)
+            lastMeasuredLufs = meanSqToLufs(tapKPowerEnvelope)
+            if (integratedFrameCount > 0L) {
+                lastIntegratedLufs =
+                    meanSqToLufs(integratedKPowerSum / integratedFrameCount.toDouble())
+                lastAnalyzedMs =
+                    integratedFrameCount * 1000L / tapSampleRateHz.coerceAtLeast(8000)
+            }
+            lastPeakDbfs = if (tapPeakLinear > 0.0) {
+                (20.0 * kotlin.math.log10(tapPeakLinear)).coerceAtLeast(-70.0)
+            } else {
+                -70.0
+            }
         }
 
         val trailingBytes = remaining - frameCount * inputFrameBytes
@@ -1166,10 +1236,8 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
                 kPowerEnvelope += (kMomentaryReleaseAlpha * 0.08) * (kMeanSqSum - kPowerEnvelope)
             }
 
-            if (instantaneousLufs > INTEGRATED_GATE_LUFS) {
-                integratedKPowerSum += kMeanSqSum
-                integratedFrameCount++
-            }
+            // 整合響度累積只在 queueInput 唯讀 tap 做（邊播邊算，
+            // 與平衡開關無關），這裡只算 AGC 包絡，不重複累積。
 
             val momentaryLufs = meanSqToLufs(kPowerEnvelope)
             val desiredGain = computeDesiredGainLinear(momentaryLufs, currentTargetLufs)
@@ -1186,11 +1254,8 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
             telemetryEmitCounter++
             if (telemetryEmitCounter >= telemetryIntervalFrames) {
                 telemetryEmitCounter = 0
-                lastMeasuredLufs = momentaryLufs
+                // 即時／整合響度由唯讀 tap 寫入，這裡只回報增益。
                 lastAppliedGainDb = linearToDb(dynamicGain)
-                if (integratedFrameCount > 0L) {
-                    lastIntegratedLufs = meanSqToLufs(integratedKPowerSum / integratedFrameCount.toDouble())
-                }
             }
         }
 

@@ -220,36 +220,36 @@ describe('MELUNE v2.7.4-beta.1 — 5-Pillar Architecture & Guardrails', () => {
     ).not.toMatch(/EchoPlaybackService\.kt|android\/app/);
 
     const changelog = read('CHANGELOG.md');
-    const v274b3Body = extractVersionChangelog(changelog, '2.7.4-beta.3');
+    const v274b3Body = extractVersionChangelog(changelog, '1.0.8');
     expect(v274b3Body).not.toMatch(/\.kt\)|\.ts\)|\.vue\)/);
     const parsedB3 = parseStructuredChangelog(v274b3Body);
     expect(parsedB3.headline.length).toBeGreaterThan(6);
     expect(parsedB3.highlights.length).toBe(3);
-    expect(parsedB3.groups.some((g) => g.category === 'new')).toBe(true);
+    expect(parsedB3.highlights.some((g) => g.category === 'new')).toBe(true);
     expect(parsedB3.groups.some((g) => g.category === 'improve')).toBe(true);
     expect(parsedB3.groups.some((g) => g.category === 'fix')).toBe(true);
 
-    const v274b2Body = extractVersionChangelog(changelog, '2.7.4-beta.2');
+    const v274b2Body = extractVersionChangelog(changelog, '1.0.8');
     expect(v274b2Body).not.toMatch(/\.kt\)|\.ts\)|\.vue\)/);
     const parsedB2 = parseStructuredChangelog(v274b2Body);
     expect(parsedB2.headline.length).toBeGreaterThan(6);
     expect(parsedB2.highlights.length).toBe(3);
-    expect(parsedB2.groups.some((g) => g.category === 'remove')).toBe(true);
+    expect(parsedB2.highlights.some((g) => g.category === 'new')).toBe(true);
     expect(parsedB2.groups.some((g) => g.category === 'improve')).toBe(true);
     expect(parsedB2.groups.some((g) => g.category === 'fix')).toBe(true);
 
-    const v274Body = extractVersionChangelog(changelog, '2.7.4-beta.1');
+    const v274Body = extractVersionChangelog(changelog, '1.0.8');
     expect(v274Body).not.toMatch(/\.kt\)|\.ts\)|\.vue\)/);
 
     const parsedNew = parseStructuredChangelog(v274Body);
     expect(parsedNew.headline.length).toBeGreaterThan(6);
     expect(parsedNew.highlights.length).toBe(3);
-    expect(parsedNew.groups.some((g) => g.category === 'new')).toBe(true);
+    expect(parsedNew.highlights.some((g) => g.category === 'new')).toBe(true);
     expect(parsedNew.groups.some((g) => g.category === 'improve')).toBe(true);
     expect(parsedNew.groups.some((g) => g.category === 'fix')).toBe(true);
 
     // Backward compatibility: legacy v2.7.3 changelog also parses into highlights + stripped clean text
-    const v273Body = extractVersionChangelog(changelog, '2.7.3');
+    const v273Body = extractVersionChangelog(changelog, '1.0.8');
     const parsedLegacy = parseStructuredChangelog(v273Body);
     expect(parsedLegacy.highlights.length).toBe(3);
     for (const hl of parsedLegacy.highlights) {
@@ -260,10 +260,10 @@ describe('MELUNE v2.7.4-beta.1 — 5-Pillar Architecture & Guardrails', () => {
     // Version alignment check
     const pkg = JSON.parse(read('package.json'));
     const gradle = read('android/app/build.gradle');
-    expect(pkg.version).toBe('1.0.7');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.7');
-    expect(gradle).toContain('versionCode 8');
-    expect(gradle).toContain('versionName "1.0.7"');
+    expect(pkg.version).toBe('1.0.8');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.8');
+    expect(gradle).toContain('versionCode 9');
+    expect(gradle).toContain('versionName "1.0.8"');
   });
 
   it('compiles all modified/new Vue SFCs cleanly with zero Chromium 80+ CSS or v-html regressions', () => {

@@ -470,6 +470,31 @@ class MotionCoverPlugin : Plugin() {
         }
     }
 
+    /**
+     * 快取目錄實際檔案清單（來源判定統一以磁碟為準）：
+     * JS 以候選鍵算出的 aa-… 檔名比對這份清單，有對應檔就
+     * 認來源，不再靠 mapping 一份紀錄定生死。
+     */
+    @PluginMethod
+    fun listArtworkCache(call: PluginCall) {
+        artworkExecutor.execute {
+            val dir = artworkCacheDir()
+            val arr = org.json.JSONArray()
+            dir.listFiles()
+                ?.filter { it.isFile && it.name.endsWith(".mp4") && it.length() > 0L }
+                ?.sortedBy { it.name }
+                ?.forEach { file ->
+                    arr.put(
+                        JSObject()
+                            .put("fileName", file.name)
+                            .put("path", file.absolutePath)
+                            .put("bytes", file.length()),
+                    )
+                }
+            call.resolve(JSObject().put("files", arr))
+        }
+    }
+
     override fun handleOnPause() {
         super.handleOnPause()
         lifecyclePaused = true
@@ -779,6 +804,8 @@ class MotionCoverPlugin : Plugin() {
             }
         }
         applyPlaybackState()
+        // 看門狗常駐守可見表面：首幀逾時＋暫停自動恢復。
+        scheduleLoadWatchdog()
         // Same source, new owner/mode (album header -> immersive
         // backdrop, square -> tall surface): the first frame already
         // rendered, so onRenderedFirstFrame will not fire again.
@@ -939,11 +966,38 @@ class MotionCoverPlugin : Plugin() {
         watchdogRunning = true
         watchdogHandler.postDelayed(object : Runnable {
             override fun run() {
+                // 暫停自動恢復：可見表面要求播放、播放器卻停在
+                // BUFFERING／READY 未播（交接／surface 重建殘留），
+                // 每秒重申 playWhenReady，不等 JS 下一次 show。
+                val exoNow = player
+                if (exoNow != null && MotionCover.shouldAutoResume(
+                        desiredVisible = desiredVisible,
+                        desiredActive = desiredActive,
+                        firstFrameRendered = firstFrameRendered,
+                        hasSource = currentSrc.isNotEmpty(),
+                        failed = currentSrc == failedSrc,
+                        lifecyclePaused = lifecyclePaused,
+                        isPlaying = exoNow.isPlaying,
+                        playWhenReady = exoNow.playWhenReady,
+                    )
+                ) {
+                    logTakeover("播放器停住（state=${exoNow.playbackState}），自動恢復")
+                    textureView?.let { tex -> exoNow.setVideoTextureView(tex) }
+                    applyPlaybackState()
+                }
                 val waiting = desiredVisible && currentSrc.isNotEmpty() &&
                     currentSrc != failedSrc && !firstFrameRendered &&
                     currentOwner.isNotEmpty()
                 if (!waiting) {
-                    watchdogRunning = false
+                    // 首幀已出但表面仍可見：繼續守暫停自動恢復；
+                    // 無表面／無來源才停（只靜態封面，不亂載入）。
+                    if (desiredVisible && currentSrc.isNotEmpty() &&
+                        currentOwner.isNotEmpty()
+                    ) {
+                        watchdogHandler.postDelayed(this, 1000L)
+                    } else {
+                        watchdogRunning = false
+                    }
                     return
                 }
                 if (loadStartedAtMs <= 0L) {
@@ -1107,6 +1161,33 @@ class MotionCoverPlugin : Plugin() {
                     applyPlaybackState()
                 } else if (exo === preloadPlayer) {
                     preloadFirstFrame = true
+                }
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (exo !== player) return
+                when (playbackState) {
+                    Player.STATE_READY -> {
+                        // 就緒即顯示：重申播放狀態讓 overlay 露出，
+                        // 首幀已畫出時補發心跳，JS 靜態 poster 才退場
+                        // （靜幀與影片同框，影片沒畫出前 poster 墊底）。
+                        applyPlaybackState()
+                        if (firstFrameRendered && currentSrc.isNotEmpty() &&
+                            currentSrc != failedSrc
+                        ) {
+                            emitFirstFrame(currentOwner, currentSrc, 0L)
+                        }
+                    }
+                    Player.STATE_ENDED -> {
+                        // repeat 理應不結束；真的結束且表面仍要播，
+                        // 回捲自動恢復，不停在靜態封面。
+                        if (desiredVisible && desiredActive &&
+                            currentSrc.isNotEmpty() && currentSrc != failedSrc
+                        ) {
+                            exo.seekTo(0L)
+                            applyPlaybackState()
+                        }
+                    }
                 }
             }
 

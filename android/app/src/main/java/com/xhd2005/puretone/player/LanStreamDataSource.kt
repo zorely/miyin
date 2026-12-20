@@ -58,7 +58,7 @@ class LanStreamDataSource : BaseDataSource(/* isNetwork = */ true) {
         val req = StringBuilder()
         req.append("GET ").append(pathAndQuery).append(" HTTP/1.1\r\n")
         req.append("Host: ").append(host).append(':').append(port).append("\r\n")
-        req.append("User-Agent: MELUNE-Android-NAS/2.8\r\n")
+        req.append("User-Agent: Mein-Android-NAS/1.0\r\n")
         req.append("Accept: */*\r\n")
         if (startPos > 0L || reqLen != C.LENGTH_UNSET.toLong()) {
             req.append("Range: bytes=").append(startPos).append('-')

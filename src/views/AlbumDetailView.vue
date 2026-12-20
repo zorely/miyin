@@ -9,11 +9,17 @@ import iconDisc from '@iconify/icons-tabler/disc';
 import iconChevronRight from '@iconify/icons-tabler/chevron-right';
 import iconPlaylistAdd from '@iconify/icons-tabler/playlist-add';
 import iconMovie from '@iconify/icons-tabler/movie';
+import iconDownload from '@iconify/icons-tabler/download';
 import type { AlbumDetail, Song } from '@/types/music';
 import { kugouApi } from '@/services/kugou/kugouEngine';
 import { navigateToArtistRef } from '@/services/playback/artistNavigation';
 import { usePlayerStore } from '@/stores/player';
 import { useUiStore } from '@/stores/ui';
+import { usePluginsStore } from '@/stores/plugins';
+import HrBadge from '@/components/HrBadge.vue';
+import DolbyAtmosBadge from '@/components/DolbyAtmosBadge.vue';
+import { albumIsDolbyAtmos, albumIsHiFi, albumIsHr } from '@/utils/albumBadges';
+import { hasAppleDigitalMasterEvidence } from '@/services/playback/hiResBadge';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import { isDesktopUiMode } from '@/platform/runtime';
@@ -34,9 +40,8 @@ import { useAnimatedArtworkFetch } from '@/composables/useAnimatedArtworkFetch';
 import {
   animatedArtworkVersion,
   ensureAnimatedArtworkLoaded,
-  getAnimatedArtworkRecord,
+  motionCoverSourceForSong,
   pickMotionCoverSrc,
-  resolveMotionCoverPair,
 } from '@/services/animatedArtwork/animatedArtwork';
 import { convertToTraditional, convertToTraditionalChars, ensureZhConvertLoaded, zhConvertVersion } from '@/utils/zhConvert';
 const DesktopPlaylistHero = defineAsyncComponent(() => import('@/desktop/DesktopPlaylistHero.vue'));
@@ -47,6 +52,7 @@ const router = useRouter();
 const player = usePlayerStore();
 const ui = useUiStore();
 const settings = useSettingsStore();
+const plugins = usePluginsStore();
 const { t } = useI18n();
 const isDesktop = computed(() => isDesktopUiMode());
 
@@ -158,17 +164,20 @@ const albumHasLocalSongs = computed(() => songs.value.some((s) => isLocalSong(s)
 const albumLocalMotionCover = computed(
   () => songs.value.find((s) => s.motionCover && isLocalSong(s))?.motionCover || '',
 );
-const albumArtworkRecord = computed(() => {
+// 統一來源判定（與播放介面／診斷同一份）：本地明確封面影片
+// 優先，快取有對應檔就認來源，無來源只靜態不亂載入。
+const albumMotionSource = computed(() => {
   void animatedArtworkVersion.value;
-  if (!settings.animatedArtworkEnabled) return null;
-  return getAnimatedArtworkRecord(albumQueryArtist.value, albumQueryName.value);
+  return motionCoverSourceForSong(
+    {
+      motionCover: albumLocalMotionCover.value,
+      artist: albumQueryArtist.value,
+      album: albumQueryName.value,
+    },
+    settings.animatedArtworkEnabled,
+  );
 });
-const albumMotionCoverPair = computed(() =>
-  resolveMotionCoverPair(
-    { localMotionCover: albumLocalMotionCover.value },
-    albumArtworkRecord.value,
-  ),
-);
+const albumMotionCoverPair = computed(() => albumMotionSource.value.pair);
 const showFetchArtwork = computed(
   () =>
     !isDesktop.value &&
@@ -179,7 +188,7 @@ const showFetchArtwork = computed(
 const fetchArtworkLabel = computed(() =>
   fetchingArtwork.value
     ? t('animatedArtwork.fetching')
-    : albumLocalMotionCover.value || albumArtworkRecord.value
+    : albumMotionSource.value.kind !== 'none'
       ? t('animatedArtwork.refetch')
       : t('animatedArtwork.fetch'),
 );
@@ -252,6 +261,48 @@ function shufflePlay() {
   const idx = Math.floor(Math.random() * songs.value.length);
   void player.playQueue(songs.value, idx, 'shuffle');
   expandToNowPlaying();
+}
+
+// 1.0.8 專輯徽章：Digital Master 有證據才顯示（多數曲目檔案標記），
+// Lossless/Hi-Res/Atmos 由 AlbumMetaLine 依實際規格多數判定。
+const albumIsAdm = computed(
+  () =>
+    songs.value.length > 0 &&
+    songs.value.filter((song) => hasAppleDigitalMasterEvidence(song)).length * 2 >
+      songs.value.length,
+);
+// 音質全列：專輯有什麼顯示什麼，依曲目實際規格彙總（多數判定、
+// 有證據才標）：Atmos / 保真壓縮 / HR 或 HiFi / Apple Digital Master。
+const albumQuality = computed(() => {
+  const atmos = albumIsDolbyAtmos(songs.value);
+  const hr = albumIsHr(songs.value);
+  const hifi = !hr && albumIsHiFi(songs.value);
+  return {
+    atmos,
+    lossless: hr || hifi,
+    hr,
+    hifi,
+    adm: albumIsAdm.value,
+    any: atmos || hr || hifi || albumIsAdm.value,
+  };
+});
+// 底部發行資訊：發行日期/公司/曲數總時長，有資料才顯示不編造。
+const albumCompany = computed(() => album.value?.company?.trim() || '');
+const albumTotalDurationText = computed(() => {
+  const totalSec = songs.value.reduce((sum, song) => sum + (Number(song.duration) || 0), 0);
+  if (!totalSec) return '';
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.round((totalSec % 3600) / 60);
+  return h > 0 ? `${h} 小時 ${m} 分鐘` : `${m} 分鐘`;
+});
+async function downloadAlbum() {
+  if (!songs.value.length) return;
+  echoSystem.haptic('light');
+  if (plugins.hasMediaDownloader) {
+    await plugins.enqueueMediaDownload(songs.value, displayTitle.value);
+  } else {
+    ui.openSongActions(songs.value[0]);
+  }
 }
 
 function playSong(song: Song) {
@@ -415,9 +466,22 @@ watch(albumId, () => void loadAlbum());
                 <Icon :icon="iconChevronRight" class="w-4 h-4 opacity-70" />
               </button>
               <div class="album-hero-meta text-[11px] flex items-center justify-center md:justify-start gap-1.5 flex-wrap">
-                <AlbumMetaLine :genre="displayGenre" :year="displayReleaseDate" :songs="songs" />
+                <AlbumMetaLine :genre="displayGenre" :year="displayReleaseDate" :songs="songs" hide-badges />
                 <template v-if="songs.length"><span class="opacity-55">·</span><span class="tabular-nums">{{ t('common.songsCount', { count: songs.length }) }}</span></template>
               </div>
+            </div>
+
+            <!-- 音質全列：置中資訊區下方一列，單色 logo+字樣式 -->
+            <div
+              v-if="albumQuality.any"
+              class="album-quality-row"
+              data-album-quality-row
+            >
+              <DolbyAtmosBadge v-if="albumQuality.atmos" data-album-quality-atmos />
+              <HrBadge v-if="albumQuality.lossless" kind="lossless" data-album-quality-lossless />
+              <HrBadge v-if="albumQuality.hr" kind="hr" data-album-quality-hr />
+              <HrBadge v-if="albumQuality.hifi" kind="hifi" data-album-quality-hifi />
+              <HrBadge v-if="albumQuality.adm" kind="adm" data-album-adm-badge />
             </div>
 
             <!-- 播放／隨機等寬藥丸＋加入圓鈕（定版：高 44、圓角 30、
@@ -440,6 +504,16 @@ watch(albumId, () => void loadAlbum());
               >
                 <Icon :icon="iconPlayerPlayFilled" class="w-5 h-5" />
                 <span>{{ t('common.play') }}</span>
+              </button>
+              <button
+                type="button"
+                class="album-add-btn am-tap"
+                :disabled="!songs.length"
+                :aria-label="t('song.download')"
+                data-album-download-btn
+                @click="downloadAlbum"
+              >
+                <Icon :icon="iconDownload" class="w-5 h-5" />
               </button>
               <button
                 type="button"
@@ -538,6 +612,19 @@ watch(albumId, () => void loadAlbum());
           />
         </div>
       </section>
+
+      <!-- 底部發行資訊（照 Apple 結構，獨立實作）：日期/公司/曲數總時長 -->
+      <footer
+        v-if="!isDesktop && songs.length"
+        class="album-release-info"
+        data-album-release-info
+      >
+        <div v-if="displayReleaseDate" data-album-release-date>{{ displayReleaseDate }}</div>
+        <div v-if="albumCompany" data-album-release-company>{{ albumCompany }}</div>
+        <div class="tabular-nums" data-album-release-count>
+          {{ t('common.songsCount', { count: songs.length }) }}<template v-if="albumTotalDurationText"> · {{ albumTotalDurationText }}</template>
+        </div>
+      </footer>
     </div>
   </div>
 </template>
@@ -735,6 +822,51 @@ watch(albumId, () => void loadAlbum());
     min-height: 0;
     overflow-y: auto;
     padding-bottom: 16px;
+  }
+}
+
+/* ===== 1.0.8 專輯頁（照 Apple/Duo 結構，獨立實作不抄素材）=====
+   全幅動態封面下半漸層融進內容（漸層佔 header 下半、hero 疊其上，
+   專輯名/歌手/類型年份徽章置中）；隨機/播放/下載鈕；
+   底部發行資訊；橫屏 Duo Unfolded 左封面資訊、右曲目。 */
+.album-motion-gradient {
+  height: 50%;
+  min-height: 180px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--bg-canvas) 38%, transparent) 42%,
+    color-mix(in srgb, var(--bg-canvas) 78%, transparent) 74%,
+    var(--bg-canvas) 100%
+  );
+}
+.album-quality-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  color: #ffffff;
+}
+.album-release-info {
+  padding: 20px 20px 8px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  text-align: left;
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .album-release-info {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 8px 4px 16px;
+  }
+  .album-tracklist {
+    grid-row: 1;
+  }
+  .album-quality-row {
+    justify-content: flex-start;
   }
 }
 </style>

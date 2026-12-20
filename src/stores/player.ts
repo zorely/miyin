@@ -289,6 +289,8 @@ export const usePlayerStore = defineStore('player', () => {
     appliedGainDb: 0,
     integratedLufs: -70,
     levelingEnabled: false,
+    peakDbfs: -70,
+    analyzedMs: 0,
   });
 
   // Honest real-time Symphonia decoded audio stream specification (codec, sampleRate, bitDepth, bitrateKbps)

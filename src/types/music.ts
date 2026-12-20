@@ -388,6 +388,8 @@ export interface AlbumSummary {
   /** 發行日期 YYYY-MM-DD（v2.8.1 iTunes 補齊；顯示到年月日）。 */
   releaseDate?: string;
   genre?: string;
+  /** 發行公司（有來源證據才填，專輯頁底部發行資訊顯示）。 */
+  company?: string;
   songCount?: number;
   language?: string;
   intro?: string;

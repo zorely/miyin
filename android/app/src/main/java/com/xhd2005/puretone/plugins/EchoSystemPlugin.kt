@@ -67,6 +67,7 @@ import com.xhd2005.puretone.audio.AudioMatchRecorder
 import com.xhd2005.puretone.overlay.DesktopLyricsOverlayManager
 import com.xhd2005.puretone.player.CueSheet
 import com.xhd2005.puretone.player.DeviceRom
+import com.xhd2005.puretone.player.AirPlayDiscovery
 import com.xhd2005.puretone.player.DlnaController
 import com.xhd2005.puretone.player.DlnaProtocol
 import com.xhd2005.puretone.player.format.AsfWmaProbe
@@ -251,6 +252,8 @@ class EchoSystemPlugin : Plugin() {
     private val dlnaRenderers = ConcurrentHashMap<String, DlnaController.Renderer>()
     @Volatile private var activeDlnaStreamUrl: String = ""
     private val dlnaExecutor = Executors.newFixedThreadPool(2)
+    private val airPlayDiscovery by lazy { AirPlayDiscovery(context.applicationContext) }
+    private val airPlayDevices = ConcurrentHashMap<String, AirPlayDiscovery.Device>()
     private val safCueUrisByKey = ConcurrentHashMap<String, String>()
     private val coverBackfillQueue = java.util.concurrent.ConcurrentLinkedQueue<CoverBackfillItem>()
     private val coverBackfillQueuedKeys = ConcurrentHashMap.newKeySet<String>()
@@ -2223,6 +2226,49 @@ class EchoSystemPlugin : Plugin() {
         }
     }
 
+    /**
+     * AirPlay 裝置發現（1.0.8）：mDNS 搜尋 HomePod / Apple TV / Mac。
+     * 音訊投送尚未實作，[startAirPlayCast] 如實回傳未完成，不假裝能投。
+     */
+    @PluginMethod
+    fun discoverAirPlayDevices(call: PluginCall) {
+        val timeoutMs = (call.getInt("timeoutMs") ?: 4000).coerceIn(1000, 10000).toLong()
+        dlnaExecutor.execute {
+            val found = runCatching { airPlayDiscovery.discover(timeoutMs) }
+                .getOrDefault(emptyList())
+            airPlayDevices.clear()
+            val arr = JSArray()
+            for (device in found) {
+                airPlayDevices[device.id] = device
+                arr.put(
+                    JSObject().put("id", device.id).put("name", device.name)
+                        .put("kind", device.kind).put("host", device.host)
+                        .put("port", device.port).put("model", device.model)
+                        .put("supportsRaop", device.supportsRaop),
+                )
+            }
+            call.resolve(JSObject().put("ok", true).put("devices", arr))
+        }
+    }
+
+    @PluginMethod
+    fun startAirPlayCast(call: PluginCall) {
+        val deviceId = call.getString("deviceId")?.trim().orEmpty()
+        val device = airPlayDevices[deviceId]
+        call.resolve(
+            JSObject().put("ok", false).put("casting", false)
+                .put("deviceId", deviceId)
+                .put("deviceName", device?.name ?: "")
+                .put("code", "airplay_not_implemented")
+                .put("error", "AirPlay 音訊投送仍在開發中，目前只能發現裝置，尚不能投送"),
+        )
+    }
+
+    @PluginMethod
+    fun stopAirPlayCast(call: PluginCall) {
+        call.resolve(JSObject().put("ok", true).put("casting", false))
+    }
+
     @PluginMethod
     fun openExternalTagEditor(call: PluginCall) {
         val rawUri = (call.getString("uri") ?: call.getString("contentUri") ?: call.getString("path") ?: "").trim()
@@ -3722,7 +3768,7 @@ class EchoSystemPlugin : Plugin() {
                     try {
                         val req = Request.Builder()
                             .url(targetUrl)
-                            .header("User-Agent", "MELUNE-Android/${BuildConfig.VERSION_NAME}")
+                            .header("User-Agent", "Mein-Android/${BuildConfig.VERSION_NAME}")
                             .header("Accept-Encoding", "identity")
                             .build()
                         val httpCall = updateHttpClient.newCall(req)

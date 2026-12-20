@@ -250,6 +250,38 @@ export function matchAnimatedArtworkRecord(
   return best;
 }
 
+/**
+ * 對應快取檔的候選鍵：抓取時以當下輸入的歌手／專輯名算雜湊，
+ * 播放標籤常差在 feat.、版次尾綴或英文名。把這些等價寫法都
+ * 列成候選鍵，檔名只要命中任一候選，就是這張專輯的對應檔——
+ * mapping 紀錄遺失／對不上時，有對應影片檔就認來源，
+ * 不再出現「診斷來源無、aa-…-square.mp4 卻在」的矛盾。
+ */
+export function animatedArtworkCandidateKeys(
+  artist: string,
+  album: string,
+  artistEnglishName?: string | null,
+): string[] {
+  const artistForms = new Set<string>();
+  for (const raw of [artist, artistEnglishName || '']) {
+    if (!String(raw || '').trim()) continue;
+    const normalized = normalizeArtworkName(raw);
+    if (normalized) artistForms.add(normalized);
+    const primary = primaryArtworkArtist(raw);
+    if (primary) artistForms.add(primary);
+  }
+  const albumForms = new Set<string>();
+  const normalizedAlbum = normalizeArtworkName(album);
+  if (normalizedAlbum) albumForms.add(normalizedAlbum);
+  const albumCore = artworkAlbumCore(album);
+  if (albumCore) albumForms.add(albumCore);
+  const keys: string[] = [];
+  for (const a of artistForms) {
+    for (const b of albumForms) keys.push(`${a}|${b}`);
+  }
+  return keys;
+}
+
 /** 快取檔名：雙雜湊避免歌手／專輯名的特殊字元與碰撞。 */
 export function animatedArtworkFileName(key: string, variant: 'square' | 'tall'): string {
   let djb2 = 5381;
@@ -455,6 +487,104 @@ export function resolveMotionCoverPair(
   return { square: '', tall: '', fromCache: false };
 }
 
+/** 原生快取目錄裡實際存在的動態封面檔（listArtworkCache 回報）。 */
+export interface AnimatedArtworkCacheFile {
+  fileName: string;
+  path: string;
+  bytes: number;
+}
+
+export type MotionCoverSourceKind = 'local' | 'cache' | 'none';
+
+/**
+ * 統一動態封面來源（Apple EditorialVideo 模型：靜幀 poster 與
+ * 影片同框同模型，來源判定只有一處）。播放介面、專輯頁、迷你
+ * 播放器與診斷面板都讀這份結果，不再各自推導而互相矛盾：
+ * kind=none 就是只顯示靜態封面，絕不亂載入任何影片。
+ */
+export interface MotionCoverSource {
+  pair: MotionCoverPair;
+  kind: MotionCoverSourceKind;
+  /** 代表檔名（tall 優先，其次 square；無來源為空字串）。 */
+  fileName: string;
+  /** 來源是靠快取目錄裡的對應檔認出（mapping 缺失／對不上）。 */
+  fromCacheFile: boolean;
+}
+
+export function motionCoverFileNameOf(raw: string): string {
+  const last = String(raw || '').split('/').pop() || '';
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+}
+
+/**
+ * 只憑快取目錄檔案清單認來源：候選鍵算出的檔名實際存在，
+ * 就是這張專輯的方形／直式動態封面。mapping 遺失、歌手名
+ * 寫法不同（feat.／版次／英文名）都靠這裡補回。
+ */
+export function pairFromCacheFiles(
+  artist: string,
+  album: string,
+  artistEnglishName: string | null | undefined,
+  files: readonly AnimatedArtworkCacheFile[],
+): MotionCoverPair {
+  const byName = new Map(files.map((f) => [f.fileName, f.path]));
+  const keys = animatedArtworkCandidateKeys(artist, album, artistEnglishName);
+  const find = (variant: 'square' | 'tall'): string => {
+    for (const key of keys) {
+      const path = byName.get(animatedArtworkFileName(key, variant));
+      if (path) return path;
+    }
+    return '';
+  };
+  const square = find('square');
+  const tall = find('tall');
+  if (!square && !tall) return { square: '', tall: '', fromCache: false };
+  return { square, tall, fromCache: true };
+}
+
+/**
+ * 原生播放器目前載著的檔是否屬於這首歌的來源。切歌後播放器
+ * 保溫殘留上一首的 aa-… 檔時回 false，診斷據此標「殘留、
+ * 非目前歌曲」，不把殘留檔誤認成目前來源、也不誤報來源無
+ * 卻有檔案的矛盾。
+ */
+export function isNativeMotionCoverFileForSong(
+  nativeFileName: string,
+  song:
+    | {
+        motionCover?: string | null;
+        artist?: string | null;
+        album?: string | null;
+        artistEnglishName?: string | null;
+      }
+    | null
+    | undefined,
+  pair: MotionCoverPair,
+): boolean {
+  const name = motionCoverFileNameOf(nativeFileName);
+  if (!name || !song) return false;
+  if (
+    name === motionCoverFileNameOf(pair.square) ||
+    name === motionCoverFileNameOf(pair.tall)
+  ) {
+    return true;
+  }
+  const keys = animatedArtworkCandidateKeys(
+    song.artist || '',
+    song.album || '',
+    song.artistEnglishName,
+  );
+  return keys.some(
+    (key) =>
+      name === animatedArtworkFileName(key, 'square') ||
+      name === animatedArtworkFileName(key, 'tall'),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Mapping 持久化（echoSystem kv，與 iTunes 覆寫紀錄同一模式）
 // ---------------------------------------------------------------------------
@@ -468,6 +598,22 @@ export const animatedArtworkVersion = ref(0);
 let records: AnimatedArtworkRecord[] = [];
 let loaded = false;
 let loadPromise: Promise<void> | null = null;
+// 快取目錄實際檔案（原生 listArtworkCache）。loaded 旗標分開記：
+// 桌面／非原生拿不到清單時不拿空清單去否定 mapping 紀錄。
+let cacheFiles: AnimatedArtworkCacheFile[] = [];
+let cacheFilesLoaded = false;
+
+/**
+ * 重新讀原生快取目錄清單（診斷重新偵測、抓取／清除後呼叫）。
+ * 清單是「有對應影片檔就認來源」的依據，必須與磁碟同步。
+ */
+export async function refreshAnimatedArtworkCacheFiles(): Promise<void> {
+  const files = await motionCoverNative.listArtworkCache().catch(() => null);
+  if (!files) return;
+  cacheFiles = files;
+  cacheFilesLoaded = true;
+  animatedArtworkVersion.value += 1;
+}
 
 function sanitizeRecord(raw: unknown): AnimatedArtworkRecord | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -508,12 +654,15 @@ export function ensureAnimatedArtworkLoaded(): Promise<void> {
       }
       return echoSystem.kvGetJson<unknown[]>(STORAGE_KEY, []);
     })()
-      .then((raw) => {
+      .then(async (raw) => {
         records = (Array.isArray(raw) ? raw : [])
           .map(sanitizeRecord)
           .filter((r): r is AnimatedArtworkRecord => Boolean(r));
         loaded = true;
         animatedArtworkVersion.value += 1;
+        // mapping 與磁碟檔案一起載入，來源判定才統一：
+        // 紀錄指向已刪檔不算來源，目錄裡的對應檔直接認來源。
+        await refreshAnimatedArtworkCacheFiles();
       })
       .catch(() => {
         records = [];
@@ -571,29 +720,102 @@ export function isExplicitLocalMotionCover(src: string, album: string): boolean 
   return false;
 }
 
-export function motionCoverPairForSong(
-  song:
-    | {
-        motionCover?: string | null;
-        artist?: string | null;
-        album?: string | null;
-        artistEnglishName?: string | null;
-      }
-    | null
-    | undefined,
+export type MotionCoverSongInput =
+  | {
+      motionCover?: string | null;
+      artist?: string | null;
+      album?: string | null;
+      artistEnglishName?: string | null;
+    }
+  | null
+  | undefined;
+
+/**
+ * 統一來源判定（所有表面共用）：本地明確封面影片優先；
+ * 其次抓取快取——mapping 紀錄與磁碟檔案互相校驗，紀錄指向
+ * 已不存在的檔不算來源（不載入死檔卡 BUFFERING），目錄裡
+ * 有對應 aa-… 檔就直接認來源（mapping 遺失也救得回）。
+ * 都沒有就是 kind=none，只顯示靜態封面、不亂載入。
+ * files 參數供測試注入；省略時用已載入的原生快取清單。
+ */
+export function motionCoverSourceForSong(
+  song: MotionCoverSongInput,
   animatedArtworkEnabled: boolean,
-): MotionCoverPair {
+  files?: readonly AnimatedArtworkCacheFile[],
+): MotionCoverSource {
   void animatedArtworkVersion.value;
-  if (!song) return { square: '', tall: '', fromCache: false };
+  const none: MotionCoverSource = {
+    pair: { square: '', tall: '', fromCache: false },
+    kind: 'none',
+    fileName: '',
+    fromCacheFile: false,
+  };
+  if (!song) return none;
   const localOk = isExplicitLocalMotionCover(song.motionCover || '', song.album || '');
-  let record: AnimatedArtworkRecord | null = null;
-  if (animatedArtworkEnabled && !localOk) {
-    record = getAnimatedArtworkRecord(song.artist || '', song.album || '');
-    if (!record && song.artistEnglishName) {
-      record = getAnimatedArtworkRecord(song.artistEnglishName, song.album || '');
+  if (localOk && song.motionCover) {
+    const pair = resolveMotionCoverPair({ localMotionCover: song.motionCover }, null);
+    return {
+      pair,
+      kind: 'local',
+      fileName: motionCoverFileNameOf(pair.tall || pair.square),
+      fromCacheFile: false,
+    };
+  }
+  if (!animatedArtworkEnabled) return none;
+  const knownFiles = files ?? (cacheFilesLoaded ? cacheFiles : undefined);
+  let record = getAnimatedArtworkRecord(song.artist || '', song.album || '');
+  if (!record && song.artistEnglishName) {
+    record = getAnimatedArtworkRecord(song.artistEnglishName, song.album || '');
+  }
+  if (record && (record.squarePath || record.tallPath)) {
+    let pair = resolveMotionCoverPair({}, record);
+    if (knownFiles) {
+      // 與磁碟校驗：只保留實際存在的版本，兩版都沒了就退到
+      // 對應檔認來源，不把已刪檔送進播放器。
+      const existing = new Set(knownFiles.map((f) => f.fileName));
+      pair = {
+        square:
+          pair.square && existing.has(motionCoverFileNameOf(pair.square))
+            ? pair.square
+            : '',
+        tall:
+          pair.tall && existing.has(motionCoverFileNameOf(pair.tall)) ? pair.tall : '',
+        fromCache: true,
+      };
+    }
+    if (pair.square || pair.tall) {
+      return {
+        pair,
+        kind: 'cache',
+        fileName: motionCoverFileNameOf(pair.tall || pair.square),
+        fromCacheFile: false,
+      };
     }
   }
-  return resolveMotionCoverPair({ localMotionCover: localOk ? song.motionCover : '' }, record);
+  if (knownFiles?.length) {
+    const pair = pairFromCacheFiles(
+      song.artist || '',
+      song.album || '',
+      song.artistEnglishName,
+      knownFiles,
+    );
+    if (pair.square || pair.tall) {
+      return {
+        pair,
+        kind: 'cache',
+        fileName: motionCoverFileNameOf(pair.tall || pair.square),
+        fromCacheFile: true,
+      };
+    }
+  }
+  return none;
+}
+
+export function motionCoverPairForSong(
+  song: MotionCoverSongInput,
+  animatedArtworkEnabled: boolean,
+): MotionCoverPair {
+  return motionCoverSourceForSong(song, animatedArtworkEnabled).pair;
 }
 
 async function persistRecords(): Promise<void> {
@@ -755,6 +977,8 @@ export async function fetchAndCacheAnimatedArtwork(
     ),
   ];
   await persistRecords();
+  // 磁碟清單同步：新下載的檔立即成為可認來源。
+  await refreshAnimatedArtworkCacheFiles();
   return record;
 }
 
@@ -776,6 +1000,7 @@ export async function clearAnimatedArtworkCache(): Promise<void> {
     await motionCoverNative.clearArtworkCache().catch(() => undefined);
   }
   records = [];
+  cacheFiles = [];
   loaded = true;
   await echoSystem.kvDelete(STORAGE_KEY).catch(() => undefined);
   animatedArtworkVersion.value += 1;

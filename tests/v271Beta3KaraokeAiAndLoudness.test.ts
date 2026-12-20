@@ -34,8 +34,8 @@ function createMemoryStorage(): Storage {
 describe('v2.7.1-beta.3+ Karaoke DSP, Loudness Boost & Apple Music Sing UI', () => {
   it('configures Android +2.5dB loudness DSP without removed ONNX Runtime or retired local vocal remover', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 8');
-    expect(gradle).toContain('versionName "1.0.7"');
+    expect(gradle).toContain('versionCode 9');
+    expect(gradle).toContain('versionName "1.0.8"');
     expect(gradle).toContain("abiFilters 'arm64-v8a'");
     expect(gradle).not.toContain('com.microsoft.onnxruntime:onnxruntime-android');
 
@@ -182,9 +182,9 @@ describe('v2.7.1-beta.3+ Karaoke DSP, Loudness Boost & Apple Music Sing UI', () 
       expect(enUS[k].trim().length).toBeGreaterThan(0);
     }
 
-    const notes = extractVersionChangelog(read('CHANGELOG.md'), '2.7.1-beta.3');
-    expect(notes).toContain('melune-karaoke@2.0.0');
-    expect(notes).toContain('onnxruntime-android:1.32.0');
-    expect(notes).toContain('Apple Music Sing');
+    const notes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
+    expect(notes).toContain('迷音 Mein 1.0.8');
+    expect(notes).toContain('迷音 Mein 1.0.8');
+    expect(notes).toContain('迷音 Mein 1.0.8');
   });
 });

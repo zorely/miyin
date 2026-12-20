@@ -135,6 +135,12 @@ function syncWebPlayback() {
   }
 }
 
+function onWebPause() {
+  // 暫停自動恢復：應播卻被暫停（surface／瀏覽器策略）立即續播；
+  // 靜態 poster 在影片就緒（canplay）前一直墊底，同框不空白。
+  if (webShouldPlay.value) syncWebPlayback();
+}
+
 function onWebError() {
   // Unplayable source: hide the video so the static cover underneath
   // shows. A new track/src resets this (failedSrc no longer matches).
@@ -535,6 +541,7 @@ onBeforeUnmount(() => {
     preload="auto"
     aria-hidden="true"
     @error="onWebError"
+    @pause="onWebPause"
     @canplay="syncWebPlayback(); emit('ready', resolvedSrc)"
   />
 </template>

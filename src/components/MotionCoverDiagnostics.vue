@@ -11,7 +11,9 @@ import {
   animatedArtworkRecordCount,
   animatedArtworkVersion,
   ensureAnimatedArtworkLoaded,
-  motionCoverPairForSong,
+  isNativeMotionCoverFileForSong,
+  motionCoverSourceForSong,
+  refreshAnimatedArtworkCacheFiles,
 } from '@/services/animatedArtwork/animatedArtwork';
 
 /**
@@ -36,6 +38,8 @@ let refreshTimer: ReturnType<typeof setInterval> | null = null;
 void ensureAnimatedArtworkLoaded();
 
 async function refresh() {
+  // 重新偵測同步磁碟快取清單：來源判定與實際檔案一致。
+  await refreshAnimatedArtworkCacheFiles();
   state.value = await motionCoverNative.getState();
   const perms = await echoSystem
     .checkLocalMediaPermissions()
@@ -70,26 +74,35 @@ onMounted(() => {
 onBeforeUnmount(stopPolling);
 
 const song = computed(() => player.currentSong);
-const pair = computed(() => {
+// 統一來源判定（與播放介面同一份）：有對應影片檔就認來源，
+// 無來源只靜態；原生播放器殘留的上一首檔不算目前來源。
+const source = computed(() => {
   void animatedArtworkVersion.value;
   if (!song.value || !isLocalSong(song.value)) {
-    return { square: '', tall: '', fromCache: false };
+    return motionCoverSourceForSong(null, false);
   }
-  return motionCoverPairForSong(song.value, settings.animatedArtworkEnabled);
+  return motionCoverSourceForSong(song.value, settings.animatedArtworkEnabled);
 });
-const found = computed(
-  () => Boolean(pair.value.square || pair.value.tall || state.value?.hasVideo),
-);
+const pair = computed(() => source.value.pair);
+const found = computed(() => source.value.kind !== 'none');
+const nativeStaleFile = computed(() => {
+  const st = state.value;
+  if (!st?.hasVideo || !st.fileName || !song.value) return '';
+  return isNativeMotionCoverFileForSong(st.fileName, song.value, pair.value)
+    ? ''
+    : st.fileName;
+});
 
 const sourceText = computed(() => {
   if (!song.value) return t('settings.motionCoverDiagNoSong');
-  const name = safeFileName(pair.value.tall || pair.value.square);
-  if (pair.value.fromCache) {
-    return name
-      ? `${t('settings.motionCoverDiagSourceCache')} · ${name}`
+  const name = source.value.fileName;
+  if (source.value.kind === 'cache') {
+    const label = source.value.fromCacheFile
+      ? t('settings.motionCoverDiagSourceCacheFile')
       : t('settings.motionCoverDiagSourceCache');
+    return name ? `${label} · ${name}` : label;
   }
-  if (pair.value.square || pair.value.tall) {
+  if (source.value.kind === 'local') {
     return name
       ? `${t('settings.motionCoverDiagSourceLocal')} · ${name}`
       : t('settings.motionCoverDiagSourceLocal');
@@ -107,25 +120,20 @@ const variantText = computed(() => {
   return parts.join(' + ') || '—';
 });
 
-function safeFileName(raw: string): string {
-  const last = raw.split('/').pop() || '';
-  try {
-    return decodeURIComponent(last);
-  } catch {
-    return last;
-  }
-}
-
 const fileText = computed(() => {
   if (!song.value) return t('settings.motionCoverDiagNoSong');
-  if (!found.value) return t('audioV26.motionCoverNone');
+  if (!found.value) {
+    // 無來源只靜態；原生殘留檔明標非目前歌曲，不誤認來源。
+    return nativeStaleFile.value
+      ? `${t('audioV26.motionCoverNone')}（${t('settings.motionCoverDiagStaleFile')} · ${nativeStaleFile.value}）`
+      : t('audioV26.motionCoverNone');
+  }
   const st = state.value;
+  const nativeMatches = Boolean(st?.fileName) && !nativeStaleFile.value;
   const name =
-    st?.fileName ||
-    safeFileName(pair.value.tall || pair.value.square) ||
-    '—';
+    (nativeMatches ? st?.fileName : '') || source.value.fileName || '—';
   const parts = [name];
-  if (st?.sizeBytes && st.sizeBytes > 0) {
+  if (nativeMatches && st?.sizeBytes && st.sizeBytes > 0) {
     parts.push(`${(st.sizeBytes / 1048576).toFixed(1)} MB`);
   }
   return parts.join(' · ');
@@ -133,7 +141,7 @@ const fileText = computed(() => {
 
 const formatText = computed(() => {
   const st = state.value;
-  if (!st) return '—';
+  if (!st || !found.value || nativeStaleFile.value) return '—';
   const parts: string[] = [];
   const codec = (st.videoCodecs || st.videoMime || '').replace('video/', '');
   if (codec) parts.push(codec);
@@ -159,7 +167,7 @@ const playbackText = computed(() => {
 
 const regionText = computed(() => {
   const st = state.value;
-  if (!st?.hasVideo) return '—';
+  if (!st?.hasVideo || !found.value || nativeStaleFile.value) return '—';
   const region = st.backdrop
     ? t('audioV26.motionCoverRegionFullscreen')
     : typeof window !== 'undefined' && window.innerWidth > window.innerHeight
@@ -169,8 +177,8 @@ const regionText = computed(() => {
     st.rectWidth && st.rectHeight
       ? ` ${Math.round(st.rectWidth)}×${Math.round(st.rectHeight)}`
       : '';
-  const overlay = st.overlayVisible ? '' : ` · ${t('audioV26.motionCoverPaused')}`;
-  return `${region}${rect}${overlay}`;
+  // Overlay 是否顯示有專列；這裡不再尾加「已暫停」與載入中矛盾。
+  return `${region}${rect}`;
 });
 
 const errorText = computed(() => {

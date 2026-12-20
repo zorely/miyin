@@ -74,18 +74,18 @@ function detectSectionCategory(heading: string): ChangelogCategory | 'highlights
   // Long summary headlines (e.g. "后台不间断畅听 · 全机型灵动岛 · 全新版本日志") are NOT category dividers
   if (h.length > 18 || h.includes('·')) return null;
   if (/亮点|核心亮点|重点|highlights|what'?s new/i.test(h)) return 'highlights';
-  if (/修复|问题修复|bug|fix/i.test(h)) return 'fix';
+  if (/修复|修復|问题修复|問題修復|bug|fix/i.test(h)) return 'fix';
   if (/新增|全新|新功能|特性|new|feature/i.test(h)) return 'new';
-  if (/优化|体验|改进|升级|设计|polish|improve|enhanc/i.test(h)) return 'improve';
-  if (/移除|精简|调整|下线|remove|deprecat/i.test(h)) return 'remove';
+  if (/优化|最佳化|改善|体验|體驗|改进|改進|升级|升級|设计|設計|polish|improve|enhanc/i.test(h)) return 'improve';
+  if (/移除|精简|精簡|调整|調整|下线|下線|remove|deprecat/i.test(h)) return 'remove';
   return null;
 }
 
 function inferItemCategory(title: string, detail: string): ChangelogCategory {
   const text = `${title} ${detail}`.toLowerCase();
-  if (/移除|下线|精简|退役|remove|deprecat/.test(text)) return 'remove';
-  if (/修复|根治|解决|告别|闪烁|停止|中断|卡死|隐身|fix|crash|flicker/.test(text)) return 'fix';
-  if (/新增|全新|支持|推出|适配|灵动岛|随身听|手势|new|support|add/.test(text)) return 'new';
+  if (/移除|下线|下線|精简|精簡|退役|remove|deprecat/.test(text)) return 'remove';
+  if (/修复|修復|根治|解决|解決|告别|告別|闪烁|閃爍|停止|中断|中斷|卡死|隐身|隱身|fix|crash|flicker/.test(text)) return 'fix';
+  if (/新增|全新|支持|支援|推出|适配|適配|灵动岛|靈動島|随身听|隨身聽|手势|手勢|new|support|add/.test(text)) return 'new';
   return 'improve';
 }
 

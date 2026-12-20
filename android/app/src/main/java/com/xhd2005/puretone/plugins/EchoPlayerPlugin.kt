@@ -1678,7 +1678,9 @@ class EchoPlayerPlugin : Plugin(), PlayerBridgeListener {
                     .put("targetLufs", snap.targetLufs)
                     .put("appliedGainDb", snap.appliedGainDb)
                     .put("integratedLufs", snap.integratedLufs)
-                    .put("levelingEnabled", snap.levelingEnabled),
+                    .put("levelingEnabled", snap.levelingEnabled)
+                    .put("peakDbfs", snap.peakDbfs)
+                    .put("analyzedMs", snap.analyzedMs),
             )
         }
     }
@@ -1727,7 +1729,9 @@ class EchoPlayerPlugin : Plugin(), PlayerBridgeListener {
                     .put("targetLufs", snap.targetLufs)
                     .put("appliedGainDb", snap.appliedGainDb)
                     .put("integratedLufs", snap.integratedLufs)
-                    .put("levelingEnabled", snap.levelingEnabled),
+                    .put("levelingEnabled", snap.levelingEnabled)
+                    .put("peakDbfs", snap.peakDbfs)
+                    .put("analyzedMs", snap.analyzedMs),
             )
         }
     }
@@ -2114,6 +2118,8 @@ class EchoPlayerPlugin : Plugin(), PlayerBridgeListener {
         appliedGainDb: Double,
         integratedLufs: Double,
         levelingEnabled: Boolean,
+        peakDbfs: Double,
+        analyzedMs: Long,
     ) {
         notifyListeners(
             "loudnessStats",
@@ -2122,7 +2128,9 @@ class EchoPlayerPlugin : Plugin(), PlayerBridgeListener {
                 .put("targetLufs", targetLufs)
                 .put("appliedGainDb", appliedGainDb)
                 .put("integratedLufs", integratedLufs)
-                .put("levelingEnabled", levelingEnabled),
+                .put("levelingEnabled", levelingEnabled)
+                .put("peakDbfs", peakDbfs)
+                .put("analyzedMs", analyzedMs),
         )
     }
 

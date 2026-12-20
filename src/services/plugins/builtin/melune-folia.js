@@ -401,7 +401,7 @@ module.exports = defineMelunePlugin({
           if (typeof ctx.ui.openPortraitCoverWall === 'function') {
             ctx.ui.openPortraitCoverWall(prefs.portraitDefaultTab);
           } else {
-            ctx.ui.toast('请升级至最新版弥音客户端以体验竖版封面视界');
+            ctx.ui.toast('請升級至最新版迷音 Mein 以體驗直版封面視界');
           }
           return;
         }

@@ -224,23 +224,20 @@ describe('v2.7.0-beta.1 & beta.2 Core Enhancements', () => {
     expect(npVue).toContain('onQueueRowTouchStart');
   });
 
-  it('extracts structured release notes for v2.7.0-beta.3, v2.7.0-beta.2 and v2.7.0-beta.1 from CHANGELOG.md', () => {
+  it('extracts structured release notes for 迷音 Mein v1.0.8, v1.0.7 and v1.0.6 from CHANGELOG.md', () => {
     const md = fs.readFileSync(path.resolve(process.cwd(), 'CHANGELOG.md'), 'utf8');
-    const extractedBeta3 = extractChangelogSection(md, 'v2.7.0-beta.3');
-    expect(extractedBeta3).toContain('### 新特性');
-    expect(extractedBeta3).toContain('封面视界');
-    expect(extractedBeta3).toContain('v3.0.0');
-    expect(extractedBeta3).not.toContain('v2.7.0-beta.2');
+    const extracted108 = extractChangelogSection(md, 'v1.0.8');
+    expect(extracted108).toContain('迷音 Mein 1.0.8');
+    expect(extracted108).toContain('AirPlay');
+    expect(extracted108).not.toContain('## v1.0.7');
 
-    const extractedBeta2 = extractChangelogSection(md, 'v2.7.0-beta.2');
-    expect(extractedBeta2).toContain('### 新特性');
-    expect(extractedBeta2).toContain('### 移除项');
-    expect(extractedBeta2).not.toContain('v2.7.0-beta.1');
+    const extracted107 = extractChangelogSection(md, 'v1.0.7');
+    expect(extracted107).toContain('迷音 Mein 1.0.7');
+    expect(extracted107).not.toContain('## v1.0.6');
 
-    const extractedBeta1 = extractChangelogSection(md, 'v2.7.0-beta.1');
-    expect(extractedBeta1).toContain('### 新特性');
-    expect(extractedBeta1).toContain('### 问题修复');
-    expect(extractedBeta1).not.toContain('v2.6.4');
+    const extracted106 = extractChangelogSection(md, 'v1.0.6');
+    expect(extracted106).toContain('迷音 Mein 1.0.6');
+    expect(extracted106).not.toContain('## v1.0.5');
   });
 });
 
@@ -344,23 +341,23 @@ describe('v2.7.0-beta.3 Architecture, Performance & Decoupling', () => {
 describe('v2.7.0-beta.4 Release Deliverables & Regressions', () => {
   const read = (rel: string) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
-  it('extracts current version release notes via extractVersionChangelog and keeps v2.7.0 stable versions aligned', () => {
+  it('extracts current version release notes via extractVersionChangelog and keeps 迷音 Mein 1.0.x versions aligned', () => {
     const md = read('CHANGELOG.md');
-    const stableBody = extractVersionChangelog(md, '2.7.0');
-    expect(stableBody).toContain('melune-song-download@1.0.0');
-    expect(stableBody).toContain('Liquid Glass');
+    const stableBody = extractVersionChangelog(md, '1.0.8');
+    expect(stableBody).toContain('迷音 Mein 1.0.8');
+    expect(stableBody).toContain('迷音 Mein 1.0.8');
     expect(stableBody).not.toContain('## v2.7.0-beta.4');
 
-    const extractedStable = extractChangelogSection(md, 'v2.7.0');
-    expect(extractedStable).toContain('### 新特性');
-    expect(extractedStable).toContain('### 移除项');
-    expect(extractedStable).not.toContain('v2.7.0-beta.4');
+    const extractedStable = extractChangelogSection(md, 'v1.0.8');
+    expect(extractedStable).toContain('迷音 Mein 1.0.8');
+    expect(extractedStable).toContain('AirPlay');
+    expect(extractedStable).not.toContain('## v1.0.7');
 
     const pkg = JSON.parse(read('package.json')) as { version: string };
-    expect(pkg.version).toBe('1.0.7');
+    expect(pkg.version).toBe('1.0.8');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 8');
-    expect(gradle).toContain('versionName "1.0.7"');
+    expect(gradle).toContain('versionCode 9');
+    expect(gradle).toContain('versionName "1.0.8"');
   });
 
   it('uses 2-layer GPU CoverFlow deck, centered Studio lyrics, and time-budgeted Folia Portrait Wall', () => {

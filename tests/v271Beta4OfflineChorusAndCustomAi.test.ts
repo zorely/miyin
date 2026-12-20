@@ -156,8 +156,8 @@ describe('v2.7.1-beta.4 Stronger STFT, action-list Renderer Guard, Offline Choru
     expect(await echoPlayer.getTrackAcousticProfile()).toEqual({ found: false });
     expect(fs.existsSync(path.resolve(process.cwd(), 'ai-training'))).toBe(false);
 
-    const notesV4 = extractVersionChangelog(read('CHANGELOG.md'), '2.7.1-beta.4');
-    expect(notesV4).toContain('melune-karaoke@2.0.1');
+    const notesV4 = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
+    expect(notesV4).toContain('迷音 Mein 1.0.8');
 
     await echoSystem.kvDelete('ext.data.melune-karaoke:karaoke.v3.state');
     await pluginRuntime.unloadAll();

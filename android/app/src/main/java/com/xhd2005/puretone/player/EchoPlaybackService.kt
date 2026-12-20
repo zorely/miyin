@@ -204,6 +204,8 @@ interface PlayerBridgeListener {
         appliedGainDb: Double,
         integratedLufs: Double,
         levelingEnabled: Boolean,
+        peakDbfs: Double = -70.0,
+        analyzedMs: Long = 0L,
     )
     fun onSleepTimerEnded(mode: String) {}
     /** v1.0.1 per-output：輸出裝置切換（kind/name/nativeType/VID/PID）。 */
@@ -3811,6 +3813,8 @@ class EchoPlaybackService : MediaLibraryService() {
             appliedGainDb = snap.appliedGainDb,
             integratedLufs = snap.integratedLufs,
             levelingEnabled = snap.levelingEnabled,
+            peakDbfs = snap.peakDbfs,
+            analyzedMs = snap.analyzedMs,
         )
     }
 
@@ -7432,7 +7436,7 @@ class EchoPlaybackService : MediaLibraryService() {
                 else -> DEFAULT_MANUAL_CROSSFADE_MS
             }
         }
-        val DEFAULT_USER_AGENT = "MELUNE-Android/${BuildConfig.VERSION_NAME} (Linux; Android 16)"
+        val DEFAULT_USER_AGENT = "Mein-Android/${BuildConfig.VERSION_NAME} (Linux; Android 16)"
         const val RECOVERY_FALLBACK_TIMEOUT_MS = 6_000L
         const val SPECTRUM_EMIT_INTERVAL_MS = 66L
         const val TRIAL_RECOVERY_FALLBACK_TIMEOUT_MS = 3_500L

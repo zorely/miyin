@@ -237,6 +237,28 @@ export function motionCoverLoadAction(
 }
 
 /**
+ * 暫停自動恢復（鏡像 MotionCover.shouldAutoResume）：表面可見
+ * 且要求播放（或首幀未出）時播放器卻停住，就重新起播；
+ * 無來源只靜態、已失敗與生命週期暫停不恢復。
+ */
+export function shouldAutoResumeMotionCover(state: {
+  desiredVisible: boolean;
+  desiredActive: boolean;
+  firstFrameRendered: boolean;
+  hasSource: boolean;
+  failed: boolean;
+  lifecyclePaused: boolean;
+  isPlaying: boolean;
+  playWhenReady: boolean;
+}): boolean {
+  if (!state.desiredVisible || !state.hasSource || state.failed || state.lifecyclePaused) {
+    return false;
+  }
+  if (!state.desiredActive && state.firstFrameRendered) return false;
+  return !state.isPlaying && !state.playWhenReady;
+}
+
+/**
  * Craft Anything 分析參數（學版面參數獨立實作，v2.8.4 套用）：
  * 封面與控制區重疊融合 150dp、主色漸層四階 alpha、控制區佔屏高
  * 約 34.5%、歌詞 24sp／行距 32dp／非高亮縮放 0.98、徽章文字

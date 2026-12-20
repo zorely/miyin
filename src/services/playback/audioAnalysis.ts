@@ -59,6 +59,80 @@ export function formatLufs(value: number): string {
 }
 
 /**
+ * 邊播邊算的累積響度（整合響度／動態範圍）：原生唯讀 tap
+ * 播放中持續累積，顯示目前累積值＋已分析進度，不用播完、
+ * 不寫待檢測。動態範圍＝累積峰值 − 整合響度（peak-to-loudness）。
+ * analyzedMs 缺失（桌面舊橋接）時以播放位置估進度。
+ */
+export interface CumulativeLoudness {
+  integratedLufs: number | null;
+  peakDbfs: number | null;
+  dynamicRangeDb: number | null;
+  analyzedMs: number;
+  /** 已分析比例 0..1（分母為歌曲長度，未知時 0）。 */
+  progress: number;
+}
+
+export function cumulativeLoudness(input: {
+  integratedLufs: number;
+  peakDbfs?: number;
+  analyzedMs?: number;
+  durationMs: number;
+  positionMs?: number;
+}): CumulativeLoudness {
+  const analyzedMs = Math.max(
+    0,
+    Number.isFinite(input.analyzedMs)
+      ? Number(input.analyzedMs)
+      : Math.max(0, Number(input.positionMs) || 0),
+  );
+  const integrated = Number(input.integratedLufs);
+  const integratedLufs =
+    analyzedMs > 0 && Number.isFinite(integrated) && integrated > -70
+      ? integrated
+      : null;
+  const peak = Number(input.peakDbfs);
+  const peakDbfs =
+    analyzedMs > 0 && Number.isFinite(peak) && peak > -70 ? peak : null;
+  const dynamicRangeDb =
+    integratedLufs !== null && peakDbfs !== null
+      ? Math.max(0, peakDbfs - integratedLufs)
+      : null;
+  const durationMs = Math.max(0, Number(input.durationMs) || 0);
+  const progress =
+    durationMs > 0 ? Math.min(1, analyzedMs / durationMs) : 0;
+  return { integratedLufs, peakDbfs, dynamicRangeDb, analyzedMs, progress };
+}
+
+export function formatAnalyzedMs(ms: number): string {
+  const totalSec = Math.floor(Math.max(0, ms) / 1000);
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return `${min}:${String(sec).padStart(2, '0')}`;
+}
+
+/** 累積值＋進度標籤；尚無累積時明說累積中，永不寫待檢測。 */
+export function formatCumulativeLoudness(c: CumulativeLoudness): string {
+  const pct = Math.round(c.progress * 100);
+  if (c.integratedLufs === null) {
+    return c.analyzedMs > 0
+      ? `累積中 · 已分析 ${formatAnalyzedMs(c.analyzedMs)}（${pct}%）`
+      : '累積中 · 0%（播放後即時計算）';
+  }
+  return `${c.integratedLufs.toFixed(1)} LUFS · 已分析 ${formatAnalyzedMs(c.analyzedMs)}（${pct}%）`;
+}
+
+export function formatCumulativeDynamicRange(c: CumulativeLoudness): string {
+  const pct = Math.round(c.progress * 100);
+  if (c.dynamicRangeDb === null) {
+    return c.analyzedMs > 0
+      ? `累積中 · 已分析 ${formatAnalyzedMs(c.analyzedMs)}（${pct}%）`
+      : '累積中 · 0%（播放後即時計算）';
+  }
+  return `${c.dynamicRangeDb.toFixed(1)} dB · 累積 ${pct}%`;
+}
+
+/**
  * 頻譜顯示上限按歌曲真實取樣率的 Nyquist，不截斷在 20kHz：
  * 48kHz 取樣顯示到 24kHz、96kHz 到 48kHz、192kHz 到 96kHz。
  */

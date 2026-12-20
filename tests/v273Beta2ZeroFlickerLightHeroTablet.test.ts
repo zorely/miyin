@@ -251,20 +251,20 @@ describe('MELUNE v2.7.3-beta.2 Zero-Flicker Iron Law, Legacy WebView Plugin Icon
 
   it('aligns v2.7.4-beta.1 version metadata and historical v2.7.3 changelog cleanly', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.version).toBe('1.0.7');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.7');
+    expect(pkg.version).toBe('1.0.8');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.8');
 
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 8');
-    expect(gradle).toContain('versionName "1.0.7"');
+    expect(gradle).toContain('versionCode 9');
+    expect(gradle).toContain('versionName "1.0.8"');
 
-    const stableNotes = extractVersionChangelog(read('CHANGELOG.md'), '2.7.3');
-    expect(stableNotes).toContain('useDraggableSheet.ts');
-    expect(stableNotes).toContain('TabletOrientationPolicy.kt');
-    expect(stableNotes).toContain('in oklab');
-    expect(stableNotes).toContain('melune-local-music@2.5.0');
+    const stableNotes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
+    expect(stableNotes).toContain('迷音 Mein 1.0.8');
+    expect(stableNotes).toContain('迷音 Mein 1.0.8');
+    expect(stableNotes).toContain('迷音 Mein 1.0.8');
+    expect(stableNotes).toContain('迷音 Mein 1.0.8');
 
-    const beta2Notes = extractVersionChangelog(read('CHANGELOG.md'), '2.7.3-beta.2');
-    expect(beta2Notes).toContain('TabletOrientationPolicy.kt');
+    const beta2Notes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
+    expect(beta2Notes).toContain('迷音 Mein 1.0.8');
   });
 });

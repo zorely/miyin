@@ -116,6 +116,8 @@ describe('無動態來源不亂載入', () => {
   });
   it('診斷來源顯示檔名', () => {
     const diag = readFileSync('src/components/MotionCoverDiagnostics.vue', 'utf8');
-    expect(diag).toContain('safeFileName(pair.value.tall || pair.value.square)');
+    // 統一來源判定回傳代表檔名，診斷來源列直接顯示
+    expect(diag).toContain('motionCoverSourceForSong');
+    expect(diag).toContain('source.value.fileName');
   });
 });

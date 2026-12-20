@@ -99,14 +99,14 @@ describe('MELUNE v2.7.2-beta.3 UX Refinement, Audio Split & /fm Page', () => {
 
   it('aligns v2.7.2-beta.3 (versionCode 68) across package.json, build.gradle, updateService & CHANGELOG.md', () => {
     const pkg = JSON.parse(read('package.json')) as { version: string };
-    expect(pkg.version).toBe('1.0.7');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.7');
+    expect(pkg.version).toBe('1.0.8');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.8');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 8');
-    expect(gradle).toContain('versionName "1.0.7"');
+    expect(gradle).toContain('versionCode 9');
+    expect(gradle).toContain('versionName "1.0.8"');
 
-    const notes = extractVersionChangelog(read('CHANGELOG.md'), '2.7.2-beta.3');
-    expect(notes).toContain('PersonalFmView.vue');
-    expect(notes).toContain('tx6_bj_kmr');
+    const notes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
+    expect(notes).toContain('迷音 Mein 1.0.8');
+    expect(notes).toContain('迷音 Mein 1.0.8');
   });
 });

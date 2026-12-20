@@ -240,6 +240,28 @@ object MotionCover {
     }
 
     /**
+     * 暫停自動恢復：表面可見且要求播放（或首幀未出需先播到
+     * 首幀）時，播放器卻停在 BUFFERING／READY 未播（owner 交接、
+     * surface 重建、生命週期暫停殘留），就重新下 playWhenReady。
+     * 已失敗來源與生命週期暫停不恢復；無來源（靜態封面）不載入。
+     * Mirrors shouldAutoResumeMotionCover in utils/motionCover.ts。
+     */
+    fun shouldAutoResume(
+        desiredVisible: Boolean,
+        desiredActive: Boolean,
+        firstFrameRendered: Boolean,
+        hasSource: Boolean,
+        failed: Boolean,
+        lifecyclePaused: Boolean,
+        isPlaying: Boolean,
+        playWhenReady: Boolean,
+    ): Boolean {
+        if (!desiredVisible || !hasSource || failed || lifecyclePaused) return false
+        if (!desiredActive && firstFrameRendered) return false
+        return !isPlaying && !playWhenReady
+    }
+
+    /**
      * Track-selection size cap for a cover rect. The cap is floored at
      * 1080x1080 so a small square/mini rect never excludes the only
      * 1080 rendition from adaptive selection, and rounded up to a

@@ -556,23 +556,40 @@ watch(motionBackdropReady, (ready) => {
   }
 });
 
-// 長按封面顯示動態封面診斷（來源／版本／owner／首幀／錯誤），
-// 一截圖看出卡在哪一層；與滑動切歌、下拉關閉、雙擊愛心共存：
-// 移動超過手勢門檻就取消長按。
+// 點專輯圖顯示動態封面資訊（來源檔名／尺寸／狀態，複用
+// MotionCoverDiagnostics 資料）；長按同樣開啟。與滑動切歌、
+// 下拉關閉、雙擊愛心共存：單點等雙擊窗過了才開資訊，
+// 雙擊愛心取消單點；移動超過手勢門檻取消長按。
 const motionDiagOpen = ref(false);
 let coverLongPressTimer: ReturnType<typeof setTimeout> | null = null;
 let coverLongPressFiredAt = 0;
+let coverTapInfoTimer: ReturnType<typeof setTimeout> | null = null;
 function clearCoverLongPress() {
   if (coverLongPressTimer) {
     clearTimeout(coverLongPressTimer);
     coverLongPressTimer = null;
   }
 }
+function clearCoverTapInfo() {
+  if (coverTapInfoTimer) {
+    clearTimeout(coverTapInfoTimer);
+    coverTapInfoTimer = null;
+  }
+}
+function scheduleCoverTapInfo() {
+  clearCoverTapInfo();
+  coverTapInfoTimer = setTimeout(() => {
+    coverTapInfoTimer = null;
+    motionDiagOpen.value = !motionDiagOpen.value;
+    if (motionDiagOpen.value) echoSystem.haptic('light');
+  }, 320);
+}
 function armCoverLongPress() {
   clearCoverLongPress();
   coverLongPressTimer = setTimeout(() => {
     coverLongPressTimer = null;
     coverLongPressFiredAt = Date.now();
+    clearCoverTapInfo();
     motionDiagOpen.value = true;
     echoSystem.haptic('medium');
   }, 650);
@@ -1452,7 +1469,8 @@ function clearRingDirectStyles() {
 function paintRingDirect(tx: number) {
   const assign = getRingSlotAssignment(centerSlotId.value);
   const stride = getPortraitStride();
-  const baseScale = player.isPlaying ? 1 : 0.84;
+  // 1.0.8 播放/暫停封面位置不變：rest scale 恆為 1，不縮放跳位
+  const baseScale = 1;
   const layout = computeCoverCarouselLayout(tx, stride, baseScale);
 
   const applyOne = (id: RingSlotId, transform: string, opacity: number, zIndex: number) => {
@@ -1506,7 +1524,8 @@ function applyRingIdleTransforms(disableTransition = false) {
   const stride = getPortraitStride();
   const centerTf = computeSharedArtworkTransform(cr, mr, {
     mode: ui.nowPlayingMode,
-    isPlaying: player.isPlaying,
+    // 1.0.8 同上：封面 rest scale 恆 1（isPlaying 只決定該 scale）
+    isPlaying: true,
     swipeX: 0,
   });
   const freezeNow = disableTransition || !artworkReadyForTransition.value || ringPostCommitFreeze.value;
@@ -2247,6 +2266,7 @@ function onCoverTouchMove(e: TouchEvent) {
   if (coverGestureAxis === 'none') {
     if (Math.abs(dx) > 9 || Math.abs(dy) > 9) {
       clearCoverLongPress();
+      clearCoverTapInfo();
       coverGestureAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
       if (coverGestureAxis === 'x') {
         ringSwipeActive = true;
@@ -2317,6 +2337,7 @@ function onCoverTouchEnd(e: TouchEvent) {
     const now = Date.now();
     if (now - lastCoverTapAt < 290 && player.currentSong) {
       lastCoverTapAt = 0;
+      clearCoverTapInfo();
       void player.toggleFavorite(player.currentSong);
       heartBurst.value = true;
       if (heartBurstTimer) clearTimeout(heartBurstTimer);
@@ -2325,6 +2346,8 @@ function onCoverTouchEnd(e: TouchEvent) {
       }, 650);
     } else {
       lastCoverTapAt = now;
+      // 單點專輯圖：雙擊窗後顯示動態封面資訊（再點一次關閉）。
+      scheduleCoverTapInfo();
     }
   }
   coverGestureAxis = 'none';
@@ -5438,5 +5461,59 @@ onUnmounted(() => {
 }
 .np-content.is-immersive .np-footer-bar {
   min-height: 36px;
+}
+</style>
+
+<style>
+/* ===== 1.0.8 方形封面＋播放/暫停無縫（照 Apple/Duo 結構，獨立實作）=====
+   方形封面置中、上移一點點；歌詞在封面下方流內保留 2–3 行完整可見，
+   封面量測框不覆蓋歌詞；靜幀與動態影片同框同尺寸同位置
+   （absolute inset:0＋contain 置中），播放/暫停不縮放、不改圓角。 */
+.np-content:not(.is-immersive) .np-cover-stage {
+  gap: 10px;
+}
+.np-content:not(.is-immersive) .np-artwork-wrap {
+  align-items: center;
+  justify-content: center;
+  /* 上移一點點：底部多留白，封面視覺中心略高於舞台中心 */
+  padding-bottom: clamp(12px, 3dvh, 28px);
+  box-sizing: border-box;
+}
+.np-content:not(.is-immersive) .np-artwork-slot {
+  width: min(100%, calc(100vw - 56px), 520px);
+  height: auto;
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+.np-content:not(.is-immersive) .np-cover-lyrics {
+  flex: 0 0 auto;
+  /* 2–3 行完整可見：主行最多 2 行＋副行 1 行，不被封面覆蓋 */
+  min-height: clamp(64px, 9dvh, 84px);
+  overflow: visible;
+}
+.np-content:not(.is-immersive) .np-cover-lyrics-line {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.np-content:not(.is-immersive) .np-shared-artwork img.art-layer,
+.np-content:not(.is-immersive) .np-shared-artwork .motion-cover-anchor,
+.np-content:not(.is-immersive) .np-shared-artwork .motion-cover-video {
+  position: absolute;
+  inset: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  transform: none;
+  object-fit: contain;
+  object-position: center center;
+}
+.np-content.is-immersive .np-shared-artwork.is-paused-depth {
+  /* 暫停只改陰影深度，框體尺寸/位置/圓角不變 */
+  border-radius: 0;
 }
 </style>

@@ -37,6 +37,7 @@ import { useConnectStore } from '@/services/sync/meluneConnectService';
 import { useI18n, type I18nKey } from '@/i18n';
 import { getLocalFileUri, isLocalSong, visibleCoverUrlFor } from '@/services/playback/localOfflineGuard';
 import ItunesMetaSheet from './ItunesMetaSheet.vue';
+import CastMenuSection from './CastMenuSection.vue';
 import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
 import { getItunesMetaOverride } from '@/services/itunes/itunesMeta';
 import { folderOfPath, isHiddenTrack, normalizeLibraryPath, songKeyOf } from '@/utils/libraryManagement';
@@ -749,6 +750,9 @@ async function openExternalTagEditor() {
                 <Icon :icon="iconChevronRight" class="w-4 h-4 text-[var(--text-tertiary)] shrink-0" />
               </button>
             </div>
+
+            <!-- 1.0.8 投送：AirPlay / DLNA / Chromecast 並列 -->
+            <CastMenuSection :song="song" :is-current="isCurrentPlayingSong" />
 
             <!-- v2.6 Local Library Actions (local tracks only) -->
             <div

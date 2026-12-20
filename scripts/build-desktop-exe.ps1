@@ -126,7 +126,7 @@ try {
   }
 
   $ReadmeText = @"
-弥音 · MELUNE Desktop v$AppVersion (Windows x64 绿色便携版)
+迷音 Mein Desktop v$AppVersion (Windows x64 绿色便携版)
 ============================================================
 
 使用方式：

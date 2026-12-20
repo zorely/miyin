@@ -25,14 +25,16 @@ const props = withDefaults(
     /** Single-track mode (now playing): actual decoded spec. */
     spec?: AudioSpecLike | null;
     song?: AlbumBadgeTrackLike | null;
+    /** 專輯頁音質改獨立一列全列時，meta 行只留類型·年份。 */
+    hideBadges?: boolean;
   }>(),
-  { genre: '', year: '', songs: () => [], spec: null, song: null },
+  { genre: '', year: '', songs: () => [], spec: null, song: null, hideBadges: false },
 );
 
 const isAlbumMode = computed(() => props.songs.length > 0);
-const showAtmos = computed(() => isAlbumMode.value && albumIsDolbyAtmos(props.songs));
-const showHr = computed(() => isAlbumMode.value && albumIsHr(props.songs));
-const showHiFi = computed(() => isAlbumMode.value && !showHr.value && albumIsHiFi(props.songs));
+const showAtmos = computed(() => !props.hideBadges && isAlbumMode.value && albumIsDolbyAtmos(props.songs));
+const showHr = computed(() => !props.hideBadges && isAlbumMode.value && albumIsHr(props.songs));
+const showHiFi = computed(() => !props.hideBadges && isAlbumMode.value && !showHr.value && albumIsHiFi(props.songs));
 const hasAny = computed(() => Boolean(props.genre || props.year || showAtmos.value || showHr.value || showHiFi.value));
 </script>
 
