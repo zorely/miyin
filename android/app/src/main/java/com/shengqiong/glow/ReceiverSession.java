@@ -486,7 +486,6 @@ public final class ReceiverSession {
     private void stream() {
         try {
             // Mein 1.0.10: single-device cast, group sync removed.
-            }
             Function0<Unit> onStreaming = () -> {
 
                 Diag.log("ap2", "已经开始向 " + device.name + " 发送音频");
