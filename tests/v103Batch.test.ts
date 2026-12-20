@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 
-describe('1.0.3 批次', () => {
-  it('版號 1.0.3 / versionCode 4', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.3');
+describe('1.0.4 批次', () => {
+  it('版號 1.0.4 / versionCode 5', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.4');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.3"');
-    expect(gradle).toContain('versionCode 4');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.3');
+    expect(gradle).toContain('versionName "1.0.4"');
+    expect(gradle).toContain('versionCode 5');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.4');
   });
 
   it('系統啟動單音符刪除，啟動頁彩虹雙音符，上游圖形全清', () => {
@@ -31,7 +31,7 @@ describe('1.0.3 批次', () => {
   it('沉浸預留同步控制區、封面下緣漸層、頻譜適中', () => {
     const np = read('src/components/NowPlayingSheet.vue');
     expect(np).toContain('348px');
-    expect(np).toContain('mask-image: linear-gradient(180deg, #000 72%, transparent 100%)');
+    expect(np).toContain('mask-image: linear-gradient(180deg, #000 58%, transparent 100%)');
     expect(np).toContain(':max-height-px="36"');
   });
 
@@ -65,7 +65,7 @@ describe('1.0.3 批次', () => {
   });
 });
 
-describe('1.0.3 橫屏 Apple 參考排版', () => {
+describe('1.0.4 橫屏 Apple 參考排版', () => {
   it('左大封面、右上歌名歌手星號⋯、毛玻璃選單', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
     expect(ls).toContain('data-landscape-right-header');
@@ -84,7 +84,7 @@ describe('1.0.3 橫屏 Apple 參考排版', () => {
   });
 });
 
-describe('1.0.3 專輯頁折疊展開', () => {
+describe('1.0.4 專輯頁折疊展開', () => {
   it('直屏全幅動態封面置中資訊，橫屏左封面資訊右曲目', () => {
     const album = read('src/views/AlbumDetailView.vue');
     expect(album).toContain('data-album-motion-header');

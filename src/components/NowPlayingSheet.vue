@@ -5191,3 +5191,77 @@ onUnmounted(() => {
   object-position: center center;
 }
 </style>
+
+<style>
+/* ===== 1.0.4 各介面各自佈局（不共用錯誤預留）=====
+   根因：控制區 absolute 貼底＋各 pane 用猜測 padding-bottom 預留
+   （210/238/348px＋頻譜），控制區實際高度一變（長歌名、頻譜、
+   即時歌詞）就重疊或留空白帶。改法：直屏控制區入流（flex-none），
+   舞台 flex:1 拿剩餘高度，各 pane 只在舞台內排版，高度由佈局
+   本身保證不重疊；HUD 隱藏時控制區改 absolute 退出流，舞台
+   擴滿全屏（滿屏歌詞填滿）。橫屏/專輯頁走各自元件，不受影響。 */
+.np-content .np-controls {
+  position: relative;
+  flex: 0 0 auto;
+}
+.np-content .np-controls.is-immersive-hidden {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+/* 沉浸：歌名/歌手在舞台底部、緊貼控制區上方，零猜測預留 */
+.np-content.is-immersive .np-cover-stage,
+.np-content.is-immersive.has-spectrum .np-cover-stage {
+  padding-bottom: 6px;
+  justify-content: flex-end;
+}
+.np-content.is-immersive .np-meta-row {
+  margin-top: 0;
+}
+/* 沉浸封面下緣長漸層融合，消除封面與控制區之間的空白帶硬邊 */
+.np-static-poster-art {
+  -webkit-mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+}
+/* 方形：封面框 flex 拿剩餘高度居中，歌詞/歌名在流內依序排，
+   封面量測框永遠在歌詞上方，不遮擋覆蓋歌詞 */
+.np-content:not(.is-immersive) .np-cover-stage,
+.np-content:not(.is-immersive).has-spectrum .np-cover-stage {
+  padding-bottom: 6px;
+  justify-content: flex-start;
+}
+.np-content:not(.is-immersive) .np-artwork-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+}
+.np-content:not(.is-immersive) .np-cover-lyrics {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 7;
+}
+/* 滿屏歌詞：舞台內填滿，底部零預留（控制區入流已讓位；
+   HUD 隱藏時控制區退出流，歌詞擴滿全屏） */
+.np-content .np-pane-lyrics,
+.np-content.has-spectrum .np-pane-lyrics {
+  padding-bottom: 0;
+}
+.np-content .np-pane-queue,
+.np-content.has-spectrum .np-pane-queue {
+  padding-bottom: 8px;
+}
+</style>
+<style>
+/* 沉浸照 Apple：全寬直式完整顯示（3:4 貼頂 contain 不裁），
+   scrim 延伸覆蓋控制區，下半漸層一路融進控制區，無空白帶無硬邊 */
+.np-content.is-immersive .np-immersive-scrim {
+  height: 160%;
+  bottom: -60%;
+}
+.np-content.is-immersive .np-shared-artwork .art-layer {
+  -webkit-mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+}
+</style>

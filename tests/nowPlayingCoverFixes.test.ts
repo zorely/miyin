@@ -76,7 +76,7 @@ describe('真機再修正：邊柱/硬邊/串圖/徽章', () => {
   });
 });
 
-describe('1.0.3 真機截圖五項', () => {
+describe('1.0.4 真機截圖五項', () => {
   it('歌名不消失：跑馬燈無 inline-size containment 塌陷', () => {
     const mq = readFileSync('src/components/MarqueeTitle.vue', 'utf8');
     expect(mq).not.toContain('contain: inline-size');

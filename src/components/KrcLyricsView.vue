@@ -147,8 +147,8 @@ function rebuildEdgeMask() {
   }
   const grad = ctx2d.createLinearGradient(0, 0, 0, viewportH);
   grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(0.09, 'rgba(0, 0, 0, 1)');
-  grad.addColorStop(0.86, 'rgba(0, 0, 0, 1)');
+  grad.addColorStop(0.04, 'rgba(0, 0, 0, 1)');
+  grad.addColorStop(0.94, 'rgba(0, 0, 0, 1)');
   grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   edgeMaskGradient = grad;
 }

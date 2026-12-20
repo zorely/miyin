@@ -97,13 +97,13 @@ describe('MELUNE v2.7.2-beta.3 UX Refinement, Audio Split & /fm Page', () => {
     expect(router).toContain('PersonalFmView.vue');
   });
 
-  it('aligns v2.7.2-beta.3 (versionCode 48) across package.json, build.gradle, updateService & CHANGELOG.md', () => {
+  it('aligns v2.7.2-beta.3 (versionCode 58) across package.json, build.gradle, updateService & CHANGELOG.md', () => {
     const pkg = JSON.parse(read('package.json')) as { version: string };
-    expect(pkg.version).toBe('1.0.3');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.3');
+    expect(pkg.version).toBe('1.0.4');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.4');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 4');
-    expect(gradle).toContain('versionName "1.0.3"');
+    expect(gradle).toContain('versionCode 5');
+    expect(gradle).toContain('versionName "1.0.4"');
 
     const notes = extractVersionChangelog(read('CHANGELOG.md'), '2.7.2-beta.3');
     expect(notes).toContain('PersonalFmView.vue');
