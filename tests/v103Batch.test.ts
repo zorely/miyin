@@ -64,3 +64,22 @@ describe('1.0.3 批次', () => {
     expect(badge).toContain('background: #000');
   });
 });
+
+describe('1.0.3 橫屏 Apple 參考排版', () => {
+  it('左大封面、右上歌名歌手星號⋯、毛玻璃選單', () => {
+    const ls = read('src/components/LandscapeStudioStage.vue');
+    expect(ls).toContain('data-landscape-right-header');
+    expect(ls).toContain('data-landscape-star-btn');
+    expect(ls).toContain('data-landscape-menu-card');
+    for (const item of ['download', 'favorite', 'share', 'playlist', 'album', 'artist']) {
+      expect(ls).toContain(`data-landscape-menu-${item}`);
+    }
+    expect(ls).toContain('backdrop-filter: blur(24px)');
+    expect(ls).toContain('min(46vw,');
+  });
+  it('歌詞當前句清晰、其他距離模糊淡出', () => {
+    const engine = read('src/utils/lyricCanvasEngine.ts');
+    expect(engine).toContain('lineDistance === 1');
+    expect(engine).toContain('? 3.6');
+  });
+});

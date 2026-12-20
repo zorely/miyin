@@ -11,6 +11,12 @@ import iconArrowsMinimize from '@iconify/icons-tabler/arrows-minimize';
 import iconHeart from '@iconify/icons-tabler/heart';
 import iconHeartFilled from '@iconify/icons-tabler/heart-filled';
 import iconDots from '@iconify/icons-tabler/dots';
+import iconStar from '@iconify/icons-tabler/star';
+import iconStarFilled from '@iconify/icons-tabler/star-filled';
+import iconDownload from '@iconify/icons-tabler/download';
+import iconShare from '@iconify/icons-tabler/share';
+import iconPlaylistAdd from '@iconify/icons-tabler/playlist-add';
+import iconUser from '@iconify/icons-tabler/user';
 import iconPlayerPlayFilled from '@iconify/icons-tabler/player-play-filled';
 import iconPlayerPauseFilled from '@iconify/icons-tabler/player-pause-filled';
 import iconPlayerTrackNextFilled from '@iconify/icons-tabler/player-track-next-filled';
@@ -24,7 +30,7 @@ import iconArrowsShuffle from '@iconify/icons-tabler/arrows-shuffle';
 import iconTrash from '@iconify/icons-tabler/trash';
 import iconX from '@iconify/icons-tabler/x';
 import type { SongClimaxRange } from '@/types/music';
-import { openArtistProfileFromSong } from '@/services/playback/artistNavigation';
+import { openAlbumFromSong, openArtistProfileFromSong } from '@/services/playback/artistNavigation';
 import { computeQueueWindow, stepCriticallyDampedSpring } from '@/utils/heroMorph';
 import { usePlayerStore } from '@/stores/player';
 import { usePluginsStore } from '@/stores/plugins';
@@ -596,6 +602,27 @@ const visibleQueueItems = computed(() => {
   }));
 });
 
+const lsMenuOpen = ref(false);
+async function lsMenuAction(action: 'download' | 'favorite' | 'share' | 'playlist' | 'album' | 'artist') {
+  const song = player.currentSong;
+  lsMenuOpen.value = false;
+  if (!song) return;
+  echoSystem.haptic('selection');
+  if (action === 'favorite') await player.toggleFavorite(song);
+  else if (action === 'playlist') ui.openAddToPlaylist(song);
+  else if (action === 'download') {
+    if (plugins.hasMediaDownloader) await plugins.enqueueMediaDownload([song]);
+    else ui.openSongActions(song);
+  } else if (action === 'share') {
+    await echoSystem.copyToClipboard(`${song.title} - ${song.artist}`);
+    ui.showToast(t('song.copiedMeta'));
+  } else if (action === 'album') {
+    ui.setNowPlayingLandscape(false);
+    await openAlbumFromSong(song, router, ui, t('album.empty'));
+  } else await openCurrentArtist();
+  revealHud(true);
+}
+
 async function openCurrentArtist() {
   const s = player.currentSong;
   if (!s) return;
@@ -923,6 +950,76 @@ onUnmounted(() => {
 
         <!-- Right Column (58%): Full-Height 120Hz Canvas Lyrics OR Queue -->
         <div class="ls-right-col">
+          <!-- Apple 參考排版（獨立實作）：右上歌名歌手＋星號⋯ -->
+          <div class="ls-right-header" data-landscape-right-header @click.stop>
+            <div class="min-w-0 flex-1">
+              <div class="title-badge-row text-white" data-title-badge-row="landscape-header">
+                <MarqueeTitle
+                  :text="player.currentDisplayTitle"
+                  class="title-badge-row__title text-[20px] font-bold text-white leading-tight"
+                  data-landscape-header-title
+                />
+                <DolbyAtmosBadge v-if="currentIsAtmos" class="shrink-0" />
+                <HrBadge v-if="currentTitleBadge" class="shrink-0" :kind="currentTitleBadge" data-landscape-header-quality />
+                <TitleMarkerBadges :song="player.currentSong" />
+              </div>
+              <button
+                type="button"
+                class="mt-0.5 max-w-full bg-transparent border-0 p-0 text-[15px] text-white/65 active:text-white text-left"
+                data-landscape-header-artist
+                @click="openCurrentArtist"
+              >
+                <MarqueeTitle :text="player.currentDisplayArtist" />
+              </button>
+            </div>
+            <button
+              type="button"
+              class="ls-header-btn am-tap"
+              :aria-label="t('player.favorite')"
+              data-landscape-star-btn
+              @click="player.toggleFavorite(player.currentSong); revealHud(true)"
+            >
+              <Icon
+                :icon="player.isCurrentFavorite ? iconStarFilled : iconStar"
+                class="w-5 h-5"
+                :class="player.isCurrentFavorite ? 'text-[#ffd60a]' : 'text-white/90'"
+              />
+            </button>
+            <div class="relative shrink-0">
+              <button
+                type="button"
+                class="ls-header-btn am-tap"
+                aria-label="More options"
+                :aria-expanded="lsMenuOpen"
+                data-landscape-menu-btn
+                @click="lsMenuOpen = !lsMenuOpen; revealHud(true)"
+              >
+                <Icon :icon="iconDots" class="w-5 h-5 text-white/90" />
+              </button>
+              <Transition name="ls-pane-fade">
+                <div v-if="lsMenuOpen" class="ls-menu-card" data-landscape-menu-card>
+                  <button type="button" class="ls-menu-item am-tap" data-landscape-menu-download @click="lsMenuAction('download')">
+                    <Icon :icon="iconDownload" class="w-4.5 h-4.5" /><span>{{ t('song.download') }}</span>
+                  </button>
+                  <button type="button" class="ls-menu-item am-tap" data-landscape-menu-favorite @click="lsMenuAction('favorite')">
+                    <Icon :icon="player.isCurrentFavorite ? iconStarFilled : iconStar" class="w-4.5 h-4.5" /><span>喜好</span>
+                  </button>
+                  <button type="button" class="ls-menu-item am-tap" data-landscape-menu-share @click="lsMenuAction('share')">
+                    <Icon :icon="iconShare" class="w-4.5 h-4.5" /><span>分享</span>
+                  </button>
+                  <button type="button" class="ls-menu-item am-tap" data-landscape-menu-playlist @click="lsMenuAction('playlist')">
+                    <Icon :icon="iconPlaylistAdd" class="w-4.5 h-4.5" /><span>加入清單</span>
+                  </button>
+                  <button type="button" class="ls-menu-item am-tap" data-landscape-menu-album @click="lsMenuAction('album')">
+                    <Icon :icon="iconDisc" class="w-4.5 h-4.5" /><span>前往專輯</span>
+                  </button>
+                  <button type="button" class="ls-menu-item am-tap" data-landscape-menu-artist @click="lsMenuAction('artist')">
+                    <Icon :icon="iconUser" class="w-4.5 h-4.5" /><span>前往藝人</span>
+                  </button>
+                </div>
+              </Transition>
+            </div>
+          </div>
           <Transition name="am-expand">
             <div
               v-if="rightPane === 'lyrics' && showOffsetBar"
@@ -1128,7 +1225,7 @@ onUnmounted(() => {
 .ls-split-grid {
   --ls-pad-y: clamp(8px, 2.5dvh, 20px);
   --ls-deck-reserve: clamp(168px, 44dvh, 192px);
-  --ls-col-w: min(42vw, calc(100dvh - var(--ls-pad-y) * 2 - var(--ls-deck-reserve)), 400px);
+  --ls-col-w: min(46vw, calc(100dvh - var(--ls-pad-y) * 2 - var(--ls-deck-reserve)), 400px);
   width: 100%;
   height: 100%;
   display: grid;
@@ -1454,4 +1551,55 @@ onUnmounted(() => {
   transform: scale3d(0.92, 0.92, 1);
 }
 
+/* 右上歌名歌手＋星號⋯；⋯選單毛玻璃卡 */
+.ls-right-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+  flex-shrink: 0;
+}
+.ls-header-btn {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ls-menu-card {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 210px;
+  padding: 6px;
+  border-radius: 18px;
+  background: rgba(28, 28, 34, 0.55);
+  backdrop-filter: blur(24px) saturate(1.6);
+  border: 0.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+.ls-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+}
+.ls-menu-item:active {
+  background: rgba(255, 255, 255, 0.14);
+}
 </style>

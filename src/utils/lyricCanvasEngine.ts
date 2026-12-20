@@ -542,12 +542,14 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
     const blurPx =
       params.distanceBlur && !params.userScrolling && activeIndex >= 0
         ? lineDistance >= 4
-          ? 3.2
+          ? 3.6
           : lineDistance === 3
-            ? 2.1
+            ? 2.6
             : lineDistance === 2
-              ? 1.1
-              : 0
+              ? 1.6
+              : lineDistance === 1
+                ? 0.8
+                : 0
         : 0;
     if (blurPx > 0 && 'filter' in ctx) {
       try {
