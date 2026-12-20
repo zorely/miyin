@@ -319,7 +319,7 @@ watch(albumId, () => void loadAlbum());
       </div>
     </header>
 
-    <div class="flex-1 am-scroll pb-48 relative z-[1]" @scroll.passive="onScroll">
+    <div class="flex-1 am-scroll pb-48 relative z-[1] album-scroll" data-album-scroll @scroll.passive="onScroll">
       <!-- Apple Music Desktop Left-Cover Hero -->
       <DesktopPlaylistHero
         v-if="isDesktop"
@@ -495,7 +495,7 @@ watch(albumId, () => void loadAlbum());
       </section>
 
       <!-- Tracklist -->
-      <section>
+      <section class="album-tracklist" data-album-tracklist>
         <div v-if="loading" class="py-12 text-center text-[13.5px] text-[var(--text-secondary)]">
           {{ t('common.loading') }}
         </div>
@@ -688,5 +688,53 @@ watch(albumId, () => void loadAlbum());
   height: 36px;
   padding: 7px;
   box-sizing: border-box;
+}
+/* 專輯頁折疊/展開（獨立實作）：
+   直屏＝全幅動態封面＋置中資訊＋播放鈕＋曲目（上方既有版面）；
+   橫屏＝左封面資訊、右曲目清單獨立捲動，迷你播放器在底部
+   （全域 AppShell），曲目區底部預留其高度不被遮。 */
+@media (orientation: landscape) and (max-height: 600px) {
+  .album-scroll {
+    display: grid;
+    grid-template-columns: minmax(260px, 38%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    overflow: hidden;
+    padding-bottom: calc(var(--safe-bottom) + 84px);
+  }
+  .album-motion-header {
+    grid-column: 1;
+    grid-row: 1;
+    height: 100%;
+    min-height: 0;
+    border-radius: 16px;
+  }
+  .album-motion-header.is-tall {
+    height: 100%;
+  }
+  .album-hero-over-motion {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 10px;
+    padding: 0 4px 4px;
+  }
+  .album-hero-over-motion .album-hero-title {
+    font-size: 22px;
+    text-align: left;
+  }
+  .album-hero-over-motion .album-hero-artist {
+    font-size: 15px;
+    justify-content: flex-start;
+  }
+  .album-hero-over-motion .album-hero-meta {
+    justify-content: flex-start;
+  }
+  .album-tracklist {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 16px;
+  }
 }
 </style>

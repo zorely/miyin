@@ -83,3 +83,14 @@ describe('1.0.3 橫屏 Apple 參考排版', () => {
     expect(engine).toContain('? 3.6');
   });
 });
+
+describe('1.0.3 專輯頁折疊展開', () => {
+  it('直屏全幅動態封面置中資訊，橫屏左封面資訊右曲目', () => {
+    const album = read('src/views/AlbumDetailView.vue');
+    expect(album).toContain('data-album-motion-header');
+    expect(album).toContain('data-album-hero');
+    expect(album).toContain('@media (orientation: landscape)');
+    expect(album).toContain('.album-tracklist');
+    expect(album).toContain('grid-template-columns: minmax(260px, 38%) minmax(0, 1fr)');
+  });
+});
