@@ -143,7 +143,7 @@ onUnmounted(() => {
                   <stop offset="1" stop-color="#bc8cff" />
                 </linearGradient>
               </defs>
-              <path fill="url(#ml-rainbow)" d="M53.16,54.41 L53.16,30.16 C53.16,26.58 56.11,24.05 59.70,24.79 C67.93,26.47 75.31,31.01 79.32,37.44 C81.00,40.18 80.05,43.77 77.21,45.14 C74.78,46.30 71.93,45.46 70.35,43.35 C67.61,39.66 64.34,37.44 61.17,36.49 L61.17,67.92 A15.40,15.40 0 1,1 30.39,67.36 A11.18,11.18 0 1,0 44.55,52.57 A15.40,15.40 0 0,1 53.16,54.41 Z" />
+              <path fill="url(#ml-rainbow)" d="M44,82 a11,8.5 0 1,1 -22,0 a11,8.5 0 1,1 22,0 Z M86,74 a11,8.5 0 1,1 -22,0 a11,8.5 0 1,1 22,0 Z M36,84 L36,26 L86,16 L86,74 L78,74 L78,25 L44,32 L44,84 Z" />
             </svg>
           </div>
           <div class="ml-wordmark">
@@ -159,7 +159,7 @@ onUnmounted(() => {
         <div class="ml-progress" aria-hidden="true">
           <div class="ml-progress-fill" :class="{ 'is-on': revealed }" />
         </div>
-        <div class="mt-4 text-[11px] tracking-[0.14em] text-white/45">v1.0.2</div>
+        <div class="mt-4 text-[11px] tracking-[0.14em] text-white/45">v1.0.3</div>
       </div>
     </div>
   </Transition>

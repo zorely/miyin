@@ -615,7 +615,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="player.currentSong" class="ls-root" data-landscape-studio @click="revealHud(true)">
+  <div v-if="player.currentSong" class="ls-root" :class="{ 'is-hud-hidden': !hudVisible && mode === 'studio' }" data-landscape-studio @click="revealHud(true)">
     <!-- Minimal Auto-Hiding Corner Capsule HUD (ZERO center top-bar occlusion!) -->
     <div
       class="ls-corner-hud"
@@ -1044,6 +1044,17 @@ onUnmounted(() => {
   height: 100%;
   overflow: hidden;
   user-select: none;
+  /* 橫屏重新設計：左右同一背景——封面主色漸層一體鋪滿，
+     不再左欄一塊、右欄一塊像兩個 App 拼的。 */
+  background:
+    radial-gradient(90% 120% at 18% 0%, var(--fluid-1, #3a2418) 0%, transparent 55%),
+    linear-gradient(115deg, var(--fluid-2, #2e1c12) 0%, var(--fluid-3, #160f0b) 62%, #0d0a09 100%);
+}
+.ls-root.is-hud-hidden .ls-right-col {
+  padding-top: var(--ls-pad-y, 12px);
+}
+.ls-right-col {
+  transition: padding-top 280ms var(--spring-ease);
 }
 
 /* Minimal Top-Right Corner HUD (isolated above all stages so mode switch & exit ALWAYS respond!) */
@@ -1076,7 +1087,7 @@ onUnmounted(() => {
   height: 30px;
   border-radius: 999px;
   border: 0.5px solid rgba(255, 255, 255, 0.28);
-  background: rgba(10, 12, 22, 0.72);
+  background: rgba(255, 255, 255, 0.14); backdrop-filter: blur(14px);
   color: rgba(255, 255, 255, 0.96);
   display: inline-flex;
   align-items: center;

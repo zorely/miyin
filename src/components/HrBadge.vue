@@ -35,8 +35,8 @@ const label = computed(() => {
   if (props.kind === 'adm') return 'Apple Digital Master';
   if (props.kind === 'master') return 'Apple Master';
   if (props.kind === 'lossless') return '保真壓縮';
-  if (props.kind === 'explicit') return 'Explicit';
-  if (props.kind === 'clean') return 'Clean';
+  if (props.kind === 'explicit') return 'E';
+  if (props.kind === 'clean') return 'C';
   return 'HR';
 });
 const ariaLabel = computed(() => {
@@ -45,16 +45,21 @@ const ariaLabel = computed(() => {
   if (props.kind === 'adm') return 'Apple Digital Master';
   if (props.kind === 'master') return 'Apple Master';
   if (props.kind === 'lossless') return '保真壓縮 Lossless';
-  if (props.kind === 'explicit') return 'Explicit';
-  if (props.kind === 'clean') return 'Clean';
+  if (props.kind === 'explicit') return 'E';
+  if (props.kind === 'clean') return 'C';
   return 'Hi-Res Audio HR';
 });
 // 波形標誌：HR / HiFi / 保真壓縮共用（Apple Lossless 式呈現）。
 const showWaveform = computed(
-  () => props.kind === 'hr' || props.kind === 'hifi' || props.kind === 'lossless',
+  () =>
+    props.kind === 'hr' ||
+    props.kind === 'hifi' ||
+    props.kind === 'lossless' ||
+    props.kind === 'adm' ||
+    props.kind === 'master',
 );
-// 果形標誌：Apple Digital Master / Apple Master。
-const showFruitMark = computed(() => props.kind === 'adm' || props.kind === 'master');
+// Apple Digital Master：黑底白字＋波形標誌（自繪），不使用果形商標。
+const showFruitMark = computed(() => false);
 </script>
 
 <template>
@@ -159,16 +164,32 @@ const showFruitMark = computed(() => props.kind === 'adm' || props.kind === 'mas
 .hr-badge.is-aac {
   letter-spacing: 0.06em;
 }
+/* [E]/[C]：小灰方塊緊跟歌名（Apple 式），不搶戲。 */
 .hr-badge.is-explicit,
 .hr-badge.is-clean {
-  opacity: 0.78;
+  opacity: 1;
+  background: rgba(142, 142, 147, 0.85);
+  color: #fff;
+  border-radius: 3px;
+  padding: 1.5px 3.5px;
 }
 .hr-badge.is-explicit .hr-badge-letters,
 .hr-badge.is-clean .hr-badge-letters {
-  font-size: 9.5px;
+  font-size: 9px;
+  font-weight: 800;
 }
 .is-md.hr-badge.is-explicit .hr-badge-letters,
 .is-md.hr-badge.is-clean .hr-badge-letters {
-  font-size: 11.5px;
+  font-size: 10px;
+}
+/* Apple Digital Master / Apple Master：黑底白字波形徽章。 */
+.hr-badge.is-adm,
+.hr-badge.is-master {
+  opacity: 1;
+  background: #000;
+  color: #fff;
+  border: 0.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 6px;
+  padding: 3px 7px;
 }
 </style>

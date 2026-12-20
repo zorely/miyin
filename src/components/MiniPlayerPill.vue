@@ -16,6 +16,8 @@ import { usePlayerStore } from '@/stores/player';
 import { useSettingsStore } from '@/stores/settings';
 import { isLocalSong, visibleCoverUrlFor } from '@/services/playback/localOfflineGuard';
 import MotionCover from './MotionCover.vue';
+import HrBadge from './HrBadge.vue';
+import { titleBadgeKind } from '@/services/playback/hiResBadge';
 import { MOTION_COVER_PRIORITY } from '@/utils/motionCover';
 import {
   ensureAnimatedArtworkLoaded,
@@ -114,6 +116,11 @@ let dragAxis: 'none' | 'x' | 'y' = 'none';
 let swipedRecently = false;
 let swipeResetTimer: ReturnType<typeof setTimeout> | null = null;
 
+// 迷你播放器歌名後音質標識：HR / HiFi / AAC（ADM 等長徽章不在此擠）。
+const miniQualityBadge = computed(() => {
+  const kind = titleBadgeKind(player.displayAudioSpec, player.currentSong);
+  return kind === 'hr' || kind === 'hifi' || kind === 'aac' ? kind : null;
+});
 const trackTransitionKey = computed(() => player.currentSong?.id || player.currentSong?.hash || '');
 const playIconKey = computed(() =>
   player.playbackStalledReason ? 'retry' : player.isPlaying ? 'pause' : 'play',
@@ -229,8 +236,9 @@ function onTouchCancel() {
         </div>
 
         <div class="flex-1 min-w-0 pr-1">
-          <div class="text-[15px] font-semibold truncate leading-tight text-[var(--text-primary)]">
-            {{ player.currentDisplayTitle }}
+          <div class="flex items-center gap-1.5 min-w-0 text-[15px] font-semibold leading-tight text-[var(--text-primary)]">
+            <span class="truncate">{{ player.currentDisplayTitle }}</span>
+            <HrBadge v-if="miniQualityBadge" :kind="miniQualityBadge" class="shrink-0" data-mini-quality-badge />
           </div>
           <div
             class="text-[12px] truncate leading-tight mt-0.5 flex items-center gap-1"

@@ -2751,7 +2751,8 @@ onUnmounted(() => {
           <!-- Persistent Mini Header (absolute top inside stage host -> ZERO layout reflow!) -->
           <div
             class="np-mini-header"
-            :class="{ 'is-visible': ui.nowPlayingMode !== 'cover' }"
+            :class="{ 'is-visible': ui.nowPlayingMode !== 'cover', 'is-hud-hidden': isLyricsImmersive }"
+            data-np-mini-header
           >
             <button
               type="button"
@@ -2814,62 +2815,12 @@ onUnmounted(() => {
             </button>
 
             <div class="np-mini-actions flex items-center gap-1.5 shrink-0">
-              <button
-                v-if="ui.nowPlayingMode === 'lyrics'"
-                type="button"
-                class="np-circle-btn np-glass-chip am-tap"
-                :aria-label="t('song.poster')"
-                @click="ui.lyricPosterSong = player.currentSong"
-              >
-                <Icon :icon="iconPhoto" class="w-5 h-5" />
-              </button>
-              <button
-                v-if="ui.nowPlayingMode === 'lyrics' && player.lyrics.hasRomanization"
-                type="button"
-                class="np-circle-btn np-glass-chip am-tap text-[13px] font-bold"
-                :class="{ '!bg-white/30 !text-white': settings.showRomanization }"
-                :aria-label="t('player.toggleRomanization')"
-                data-np-romanization-btn
-                @click="settings.showRomanization = !settings.showRomanization; echoSystem.haptic('selection')"
-              >
-                音
-              </button>
-              <button
-                v-if="ui.nowPlayingMode === 'lyrics' && player.lyrics.hasTranslation"
-                type="button"
-                class="np-circle-btn np-glass-chip am-tap"
-                :class="{ '!bg-white/30 !text-white': settings.showTranslation }"
-                aria-label="Toggle translation"
-                @click="settings.showTranslation = !settings.showTranslation; echoSystem.haptic('selection')"
-              >
-                <Icon :icon="iconLanguage" class="w-5 h-5" />
-              </button>
-              <button
-                v-if="ui.nowPlayingMode === 'lyrics'"
-                type="button"
-                class="np-circle-btn np-glass-chip am-tap text-[13px] font-bold"
-                :class="{ '!bg-white/30 !text-white': settings.lyricsToTraditional }"
-                :aria-label="t('np.lyricsToTraditional')"
-                :aria-pressed="settings.lyricsToTraditional"
-                data-np-traditional-btn
-                @click="settings.lyricsToTraditional = !settings.lyricsToTraditional; echoSystem.haptic('selection')"
-              >
-                繁
-              </button>
-              <button
-                v-if="plugins.hasLandscapeCapability && plugins.isPlayerShortcutVisible('melune-folia')"
-                type="button"
-                class="np-circle-btn np-glass-chip am-tap"
-                :aria-label="t('np.enterLandscape')"
-                data-enter-landscape-btn
-                @click="enterLandscapeMode"
-              >
-                <Icon :icon="iconDeviceMobileRotated" class="w-4.5 h-4.5" />
-              </button>
+              <!-- 滿屏歌詞沉浸式：右上只留 ⋯，音/繁/封面在底部膠囊 -->
               <button
                 type="button"
                 class="np-circle-btn np-glass-chip am-tap"
                 aria-label="More options"
+                data-np-lyrics-more-btn
                 @click="ui.openSongActions(player.currentSong)"
               >
                 <Icon :icon="iconDots" class="w-5 h-5" />
@@ -3153,9 +3104,56 @@ onUnmounted(() => {
           }"
           data-np-controls
         >
+          <div
+            v-if="ui.nowPlayingMode === 'lyrics'"
+            class="flex items-center justify-center gap-2 mb-2.5"
+            data-np-lyrics-bottom-capsules
+          >
+            <button
+              v-if="player.lyrics.hasRomanization"
+              type="button"
+              class="np-capsule am-tap"
+              :class="{ '!bg-white/35': settings.showRomanization }"
+              :aria-label="t('player.toggleRomanization')"
+              data-np-romanization-btn
+              @click="settings.showRomanization = !settings.showRomanization; echoSystem.haptic('selection'); scheduleLyricsAutoHide()"
+            >音</button>
+            <button
+              v-if="player.lyrics.hasTranslation"
+              type="button"
+              class="np-capsule am-tap"
+              :class="{ '!bg-white/35': settings.showTranslation }"
+              aria-label="Toggle translation"
+              data-np-translation-btn
+              @click="settings.showTranslation = !settings.showTranslation; echoSystem.haptic('selection'); scheduleLyricsAutoHide()"
+            >譯</button>
+            <button
+              type="button"
+              class="np-capsule am-tap"
+              :class="{ '!bg-white/35': settings.lyricsToTraditional }"
+              :aria-label="t('np.lyricsToTraditional')"
+              :aria-pressed="settings.lyricsToTraditional"
+              data-np-traditional-btn
+              @click="settings.lyricsToTraditional = !settings.lyricsToTraditional; echoSystem.haptic('selection'); scheduleLyricsAutoHide()"
+            >繁</button>
+            <button
+              type="button"
+              class="np-capsule am-tap"
+              data-np-lyrics-cover-btn
+              @click="returnToCover"
+            >封面</button>
+            <button
+              type="button"
+              class="np-capsule am-tap"
+              :aria-label="t('song.poster')"
+              data-np-lyrics-poster-btn
+              @click="ui.lyricPosterSong = player.currentSong"
+            >海報</button>
+          </div>
           <SpectrumBars
             v-if="settings.spectrumBarsEnabled"
             class="mb-2.5"
+            :max-height-px="36"
             :active="ui.nowPlayingOpen && !isLyricsImmersive && !immersiveHudHidden"
           />
           <div class="px-1">
@@ -5140,6 +5138,47 @@ onUnmounted(() => {
   position: relative;
   z-index: 2;
   overflow: visible;
+}
+</style>
+
+<style>
+/* 滿屏歌詞沉浸式：HUD 自動隱藏，點按喚出（既有 tap-blank 邏輯） */
+.np-mini-header.is-hud-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease;
+}
+/* 沉浸控制區實際高度（頻譜+進度+時間規格+播放+即時歌詞+底部列）
+   遠高於舊預留 238px，歌名因此壓到時間/規格。預留改跟控制區
+   同步：基礎 348px＋頻譜 reserve，歌名歌手完整在進度條上方。 */
+.np-content.is-immersive .np-cover-stage {
+  padding-bottom: calc(var(--safe-bottom) + 348px);
+}
+.np-content.is-immersive.has-spectrum .np-cover-stage {
+  padding-bottom: calc(var(--safe-bottom) + 348px + var(--np-spectrum-reserve, 0px));
+}
+/* 即時歌詞三行適中，不再佔 142px 擠壓控制區 */
+.np-content.is-immersive .np-live-lyric {
+  min-height: clamp(64px, 10dvh, 88px);
+  margin-bottom: clamp(10px, 1.8dvh, 18px);
+}
+/* 沉浸封面下緣無硬邊：靜幀底邊漸層淡出＋scrim 常駐漸層融合，
+   無論影片是否就緒都不留水平接縫。 */
+.np-static-poster-art {
+  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
+}
+.np-content.is-immersive .np-immersive-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 8, 12, 0) 0%,
+    rgba(8, 8, 12, 0.05) 22%,
+    rgba(8, 8, 12, 0.14) 40%,
+    rgba(8, 8, 12, 0.3) 58%,
+    rgba(8, 8, 12, 0.52) 76%,
+    rgba(8, 8, 12, 0.76) 90%,
+    rgba(8, 8, 12, 0.94) 100%
+  );
 }
 </style>
 
