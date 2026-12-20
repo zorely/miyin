@@ -812,9 +812,9 @@ export const echoSystem = {
       return EchoSystemNative.getLaunchFlags();
     }
     if (isDesktopUiMode()) {
-      return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.5', versionCode: 6 };
+      return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.6', versionCode: 7 };
     }
-    return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.5', versionCode: 6 };
+    return { openNowPlaying: false, pendingDeepLink: '', versionName: '1.0.6', versionCode: 7 };
   },
 
   async checkNotificationPermission(): Promise<{ granted: boolean; systemEnabled: boolean; runtimeGranted: boolean }> {

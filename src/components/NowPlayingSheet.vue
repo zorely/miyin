@@ -2469,7 +2469,7 @@ onUnmounted(() => {
     <div
       v-if="ui.nowPlayingOpen && player.currentSong"
       class="np-overlay"
-      :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape }"
+      :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape, 'is-motion-backdrop': motionBackdropReady }"
       :style="[overlayDragStyle, lyricPaletteStyle]"
     >
       <!-- 靜態封面獨立墊底層（v2.8.4）：不依賴環形槽位量測／
@@ -2484,6 +2484,17 @@ onUnmounted(() => {
         aria-hidden="true"
       >
         <template v-if="posterCoverUrl && !posterExhausted">
+          <!-- 封面延伸鋪滿全屏：同封面放大模糊墊滿整個畫面，
+               銳利封面下緣漸層融進延伸層，無硬邊無色塊 -->
+          <img
+            :src="posterCoverUrl"
+            alt=""
+            class="np-static-poster-ext"
+            decoding="async"
+            loading="eager"
+            referrerpolicy="no-referrer"
+            aria-hidden="true"
+          />
           <img
             :src="posterCoverUrl"
             alt=""
@@ -2583,6 +2594,7 @@ onUnmounted(() => {
             'is-motion-backdrop-tall': motionBackdropReady && motionCoverIsTall,
             'is-hud-hidden': immersiveHudHidden,
             'has-spectrum': settings.spectrumBarsEnabled,
+            'has-static-poster': immersiveCover && ui.nowPlayingMode === 'cover' && !!posterCoverUrl && !posterExhausted,
           }"
           :style="[motionBackdropSquareStyle, spectrumReserveStyle]"
           :data-motion-backdrop-variant="motionBackdropWanted ? motionBackdropVariant : undefined"
@@ -5300,4 +5312,86 @@ onUnmounted(() => {
 /* 1.0.5 沉浸封面即時顯示：靜幀墊底層在流體背景之上，
    有封面來源時不渲染藍色流體空白等圖載入。 */
 .np-static-poster { z-index: 1; }
+</style>
+
+<style>
+/* ===== 1.0.6 圖層根治（照 Apple code 結構，獨立實作）=====
+   EditorialVideo：靜幀 previewFrame 與影片同框同尺寸、單層；
+   單容器 sheet：np-overlay 全屏不透明單容器承載全部介面；
+   封面延伸全屏：模糊延伸層鋪滿＋下半漸層融進控制。（真機截圖：全部疊在一起透視）=====
+   根因三處：
+   1) .np-overlay 無不透明底色，背景靠靜幀/fluid/scrim 拼湊；
+      1.0.5 有封面時停渲染 fluid，靜幀 mask 淡出＋scrim 160%/-60%
+      讓螢幕底部只剩約 0.35 alpha，資料庫清單/迷你播放器/底欄
+      全部透出來。修：overlay 預設全屏不透明深底，只有原生影片
+      backdrop 就緒（影片在 WebView 之後）才透明。
+   2) 封面兩層錯位硬邊：靜幀墊底層與環形槽位 art-layer 同時
+      渲染同一封面、幾何不同。修：沉浸有靜幀時槽位圖退場，
+      只留一層（Apple EditorialVideo 靜幀/影片同框單層模型）。
+   3) 即時歌詞棕色色塊：fluid 邊緣＋弱 scrim 形成硬邊色塊。
+      修：scrim 回到貼底 82% 高、底部 alpha 0.97 長漸層，
+      控制/歌詞區融進不透明底，無色塊無硬邊。 */
+.np-overlay {
+  background: #0d0d10;
+  isolation: isolate;
+}
+.np-overlay.is-motion-backdrop {
+  background: transparent;
+}
+.np-content.is-immersive .np-immersive-scrim {
+  height: 82%;
+  bottom: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 8, 12, 0) 0%,
+    rgba(8, 8, 12, 0.06) 24%,
+    rgba(8, 8, 12, 0.18) 42%,
+    rgba(8, 8, 12, 0.38) 60%,
+    rgba(8, 8, 12, 0.66) 78%,
+    rgba(8, 8, 12, 0.88) 90%,
+    rgba(8, 8, 12, 0.97) 100%
+  );
+}
+.np-content.is-immersive.has-static-poster .np-shared-artwork {
+  background: transparent;
+  box-shadow: none;
+}
+.np-content.is-immersive.has-static-poster .np-shared-artwork .art-layer {
+  opacity: 0;
+}
+.np-content.is-immersive.has-static-poster .np-shared-artwork::after {
+  display: none;
+}
+.np-static-poster {
+  background: linear-gradient(180deg, #141017 0%, #0d0d10 62%, #0d0d10 100%);
+}
+.np-controls,
+.np-live-lyric {
+  background: transparent;
+}
+</style>
+
+<style>
+/* 1.0.6 封面延伸整個畫面：模糊延伸層全屏鋪滿，銳利封面
+   mask 淡出融進延伸，控制區 scrim 再壓暗融合 */
+.np-static-poster-ext {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  object-position: center;
+  filter: blur(56px) saturate(150%) brightness(0.72);
+  transform: scale(1.08);
+}
+.np-static-poster-art {
+  z-index: 1;
+}
+</style>
+<style>
+/* 1.0.6 即時歌詞下移一點：貼近底部圖標列上方，適中不擠底欄 */
+.np-content.is-immersive .np-live-lyric {
+  margin-top: 8px;
+  margin-bottom: clamp(4px, 1dvh, 8px);
+}
 </style>

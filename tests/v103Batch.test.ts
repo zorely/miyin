@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.5 批次', () => {
-  it('版號 1.0.5 / versionCode 6', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.5');
+  it('版號 1.0.6 / versionCode 7', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.6');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.5"');
-    expect(gradle).toContain('versionCode 6');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.5');
+    expect(gradle).toContain('versionName "1.0.6"');
+    expect(gradle).toContain('versionCode 7');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.6');
   });
 
   it('系統啟動單音符刪除，啟動頁彩虹雙音符，上游圖形全清', () => {
