@@ -354,7 +354,7 @@ class MotionCoverTest {
     }
 
     @Test
-    fun loadWatchdogRetriesOnceThenFails() {
+    fun loadWatchdogRetriesForeverNeverFails() {
         assertEquals(
             MotionCover.LoadAction.WAIT,
             MotionCover.loadAction(1000, false, 0),
@@ -364,12 +364,17 @@ class MotionCoverTest {
             MotionCover.loadAction(6000, false, 0),
         )
         assertEquals(
-            MotionCover.LoadAction.WAIT,
+            MotionCover.LoadAction.RETRY,
             MotionCover.loadAction(7000, false, 1),
         )
+        // 1.0.9 不逾時判死：等再久也只重試，永不 FAIL。
         assertEquals(
-            MotionCover.LoadAction.FAIL,
+            MotionCover.LoadAction.RETRY,
             MotionCover.loadAction(14000, false, 1),
+        )
+        assertEquals(
+            MotionCover.LoadAction.RETRY,
+            MotionCover.loadAction(120000, false, 9),
         )
         assertEquals(
             MotionCover.LoadAction.WAIT,

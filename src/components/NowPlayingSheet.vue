@@ -5517,3 +5517,26 @@ onUnmounted(() => {
   border-radius: 0;
 }
 </style>
+
+<style>
+/* ===== 1.0.9 方形歌詞不被封面壓住 =====
+   根因：方形量測框只按寬度算邊長，舞台高度不足時框比容器高，
+   絕對定位的環形封面溢出容器下緣，壓住流內的即時歌詞。
+   修：封面容器宣告 container-type:size，量測框邊長同時受
+   容器寬與高限制（min(100cqw,100cqh)），封面永遠完整落在
+   歌詞上方的容器內；歌詞保留完整行高並在封面層之上。 */
+.np-content:not(.is-immersive) .np-artwork-wrap {
+  container-type: size;
+}
+.np-content:not(.is-immersive) .np-artwork-slot {
+  width: min(100cqw, 100cqh, 520px);
+  height: min(100cqw, 100cqh, 520px);
+  max-width: 100%;
+  max-height: 100%;
+}
+.np-content:not(.is-immersive) .np-cover-lyrics {
+  position: relative;
+  z-index: 8;
+  flex: 0 0 auto;
+}
+</style>

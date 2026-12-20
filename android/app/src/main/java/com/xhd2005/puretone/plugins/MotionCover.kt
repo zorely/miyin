@@ -228,14 +228,17 @@ object MotionCover {
     // fail explicitly (LOAD_TIMEOUT) so the static cover returns.
 
     const val LOAD_RETRY_MS = 6000L
-    const val LOAD_TIMEOUT_MS = 14000L
+    // 1.0.9：不逾時判死。舊版 14 秒 FAIL＋冷卻讓真機等約 20 秒
+    // 才退回靜態封面，期間 BUFFERING、playWhenReady 被交接重置。
+    // 現在看門狗只週期性重新 prepare／重綁 surface，直到首幀畫出；
+    // 靜態封面一直墊底，不黑屏、不假裝失敗。
+    const val LOAD_TIMEOUT_MS = Long.MAX_VALUE
 
     enum class LoadAction { WAIT, RETRY, FAIL }
 
     fun loadAction(elapsedMs: Long, firstFrameRendered: Boolean, retries: Int): LoadAction {
         if (firstFrameRendered || elapsedMs < 0L) return LoadAction.WAIT
-        if (elapsedMs >= LOAD_TIMEOUT_MS) return LoadAction.FAIL
-        if (elapsedMs >= LOAD_RETRY_MS && retries < 1) return LoadAction.RETRY
+        if (elapsedMs >= LOAD_RETRY_MS) return LoadAction.RETRY
         return LoadAction.WAIT
     }
 

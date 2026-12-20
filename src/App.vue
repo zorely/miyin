@@ -1094,7 +1094,7 @@ onMounted(async () => {
     <div
       v-if="!network.isOnline && complianceReady"
       data-offline-banner
-      class="fixed top-[calc(var(--safe-top)+8px)] left-1/2 -translate-x-1/2 z-[114] px-3.5 py-1.5 rounded-full bg-[#1c1c1e]/92 text-white text-[11.5px] font-semibold flex items-center gap-2 whitespace-nowrap max-w-[90vw] shadow-md pointer-events-none"
+      class="fixed top-[calc(var(--safe-top)+76px)] left-1/2 -translate-x-1/2 z-[114] px-3.5 py-1.5 rounded-full bg-[#1c1c1e]/92 text-white text-[11.5px] font-semibold flex items-center gap-2 whitespace-nowrap max-w-[min(88vw,420px)] shadow-md pointer-events-none"
     >
       <span class="w-2 h-2 rounded-full bg-[#ff9f0a] shrink-0" />
       <span class="truncate">當前無網路連線，恢復後將自動重連</span>

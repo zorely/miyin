@@ -708,63 +708,35 @@ class MotionCoverPlugin : Plugin() {
         applyTextureLayout()
 
         if (src != currentSrc) {
-            if (src == preloadSrc && preloadPlayer != null && src != failedSrc) {
-                // Swap the preloaded player in: its decoder is already
-                // prepared, so the first frame is (nearly) instant. The
-                // outgoing player becomes the preload slot for swipe-back.
-                val outgoing = player
-                val outgoingSrc = currentSrc
-                val outgoingFirstFrame = firstFrameRendered
-                val outgoingAspect = videoAspect
-                val outgoingRotation = videoRotationDeg
-                player = preloadPlayer
-                preloadPlayer = outgoing
-                preloadSrc = outgoingSrc
-                preloadFirstFrame = outgoingFirstFrame
-                videoAspect = preloadVideoAspect
-                videoRotationDeg = preloadVideoRotationDeg
-                preloadVideoAspect = outgoingAspect
-                preloadVideoRotationDeg = outgoingRotation
-                currentSrc = src
-                // 預載播放器沒有掛 TextureView，它的「首幀」從未畫進
-                // 目前 surface；換入後必須等 onRenderedFirstFrame 在
-                // 目前 surface 真的畫出幀，才通知 JS 讓靜態封面退場。
-                // 舊版直接補發就緒，JS 藏起靜態封面後只剩空白漸層。
-                firstFrameRendered = false
-                applyTextureLayout()
-                preloadPlayer?.playWhenReady = false
-                textureView?.let { tex ->
-                    preloadPlayer?.clearVideoTextureView(tex)
-                    player?.setVideoTextureView(tex)
+            // 1.0.9 單播放器：不再主／預載雙播放器互換。互換時新
+            // 播放器繼承預載的 playWhenReady=false、surface 重綁與
+            // 首幀旗標重置互相打架，真機卡 BUFFERING 約 20 秒逾時。
+            // 現在永遠同一個 ExoPlayer 換 MediaItem，surface 不換、
+            // 播放狀態不重置，靜態封面墊底等首幀。
+            currentSrc = src
+            lastError = ""
+            lastErrorCode = ""
+            firstFrameRendered = false
+            videoAspect = 0f
+            videoRotationDeg = 0
+            if (src != failedSrc ||
+                MotionCover.retryDue(failedAtMs, SystemClock.elapsedRealtime())
+            ) {
+                if (src == failedSrc) {
+                    failedSrc = ""
+                    failedAtMs = 0L
                 }
-            } else {
-                currentSrc = src
-                lastError = ""
-                lastErrorCode = ""
-                firstFrameRendered = false
-                // Unknown until onVideoSizeChanged (arrives before the
-                // first frame); never lay the new video out with the
-                // previous track's aspect.
-                videoAspect = 0f
-                videoRotationDeg = 0
-                // Retry a failed source after the cooldown (or when a
-                // new surface asks): the old latch made one transient
-                // error kill that album's cover until app restart.
-                if (src != failedSrc ||
-                    MotionCover.retryDue(failedAtMs, SystemClock.elapsedRealtime())
-                ) {
-                    if (src == failedSrc) {
-                        failedSrc = ""
-                        failedAtMs = 0L
-                    }
-                    val exo = ensurePlayer(act)
-                    prepareStartedAtMs = SystemClock.elapsedRealtime()
-                    loadStartedAtMs = prepareStartedAtMs
-                    loadRetries = 0
-                    exo.setMediaItem(MediaItem.fromUri(uri))
-                    exo.prepare()
-                    scheduleLoadWatchdog()
-                }
+                val exo = ensurePlayer(act)
+                textureView?.let { tex -> exo.setVideoTextureView(tex) }
+                prepareStartedAtMs = SystemClock.elapsedRealtime()
+                loadStartedAtMs = prepareStartedAtMs
+                loadRetries = 0
+                exo.setMediaItem(MediaItem.fromUri(uri))
+                exo.prepare()
+                // 換源立即起播，不等後段 applyPlaybackState，
+                // BUFFERING 期間 playWhenReady 永遠為 true。
+                exo.playWhenReady = !lifecyclePaused
+                scheduleLoadWatchdog()
             }
         }
         if (src == currentSrc && src == failedSrc &&
@@ -905,20 +877,10 @@ class MotionCoverPlugin : Plugin() {
     }
 
     private fun applyPreload(act: android.app.Activity, src: String) {
-        if (src.isEmpty() || src == currentSrc || src == preloadSrc || src == failedSrc) return
-        // Do not allocate a second decoder while the foreground cover
-        // is still starting: single-HEVC-decoder devices can fail the
-        // foreground player, and preload is only an optimisation.
-        if (currentSrc.isNotEmpty() && desiredActive && !firstFrameRendered) return
-        val uri = localUriOrNull(src) ?: return
-        val exo = preloadPlayer ?: createPlayer(act, isPreload = true).also { preloadPlayer = it }
-        preloadSrc = src
-        preloadFirstFrame = false
-        preloadVideoAspect = 0f
-        preloadVideoRotationDeg = 0
-        exo.playWhenReady = false
-        exo.setMediaItem(MediaItem.fromUri(uri))
-        exo.prepare()
+        // 1.0.9 單播放器：預載第二播放器已移除（雙解碼器互換是
+        // 表面接管混亂與 BUFFERING 逾時的根源）。保留 API 形狀，
+        // 不建立第二個播放器、不預載；換源由單播放器直接 prepare。
+        return
     }
 
     /**
@@ -1016,6 +978,8 @@ class MotionCoverPlugin : Plugin() {
                             prepareStartedAtMs = SystemClock.elapsedRealtime()
                             exo.setMediaItem(MediaItem.fromUri(uri))
                             exo.prepare()
+                            exo.playWhenReady = !lifecyclePaused
+                            loadStartedAtMs = SystemClock.elapsedRealtime()
                             applyPlaybackState()
                         }
                     }

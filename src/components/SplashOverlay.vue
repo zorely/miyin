@@ -159,7 +159,7 @@ onUnmounted(() => {
         <div class="ml-progress" aria-hidden="true">
           <div class="ml-progress-fill" :class="{ 'is-on': revealed }" />
         </div>
-        <div class="mt-4 text-[11px] tracking-[0.14em] text-white/45">v1.0.8</div>
+        <div class="mt-4 text-[11px] tracking-[0.14em] text-white/45">v1.0.9</div>
       </div>
     </div>
   </Transition>
