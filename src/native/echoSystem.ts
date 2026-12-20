@@ -7,7 +7,6 @@ import {
 } from '@/platform/runtime';
 import { tauriSystemBridge } from '@/platform/tauriBridges';
 import {
-  AIRPLAY_NOT_IMPLEMENTED_CODE,
   normalizeAirPlayDevices,
   type AirPlayCastResult,
   type AirPlayDiscoverResult,
@@ -391,7 +390,7 @@ export interface EchoSystemPluginInterface {
   castDlna(options: DlnaCastOptions): Promise<DlnaCastResult>;
   controlDlna(options: { action: DlnaControlAction; positionMs?: number }): Promise<DlnaControlResult>;
   discoverAirPlayDevices(options: { timeoutMs: number }): Promise<AirPlayDiscoverResult>;
-  startAirPlayCast(options: { deviceId: string }): Promise<AirPlayCastResult>;
+  startAirPlayCast(options: { deviceId: string; title?: string; artist?: string; album?: string; durationMs?: number }): Promise<AirPlayCastResult>;
   stopAirPlayCast(): Promise<AirPlayCastResult>;
   openExternalTagEditor(options: { uri: string; mimeType?: string }): Promise<ExternalTagEditorResult>;
   readLocalLyrics(options: { uri: string }): Promise<LocalLyricsResult>;
@@ -1731,7 +1730,7 @@ export const echoSystem = {
     }).catch((err: any) => ({ ok: false, error: err?.message || '投放控制失敗' }));
   },
 
-  // ---- 1.0.8 AirPlay：裝置發現已接原生 mDNS；音訊投送尚未完成，如實回報 ----
+  // ---- AirPlay：裝置發現（mDNS）+ 音訊投送（1.0.10，響投 Apache-2.0）----
 
   async discoverAirPlayDevices(timeoutMs = 4000): Promise<AirPlayDiscoverResult> {
     if (!Capacitor.isNativePlatform()) {
@@ -1748,22 +1747,23 @@ export const echoSystem = {
     };
   },
 
-  async startAirPlayCast(deviceId: string): Promise<AirPlayCastResult> {
+  async startAirPlayCast(
+    deviceId: string,
+    meta?: { title?: string; artist?: string; album?: string; durationMs?: number },
+  ): Promise<AirPlayCastResult> {
     if (!Capacitor.isNativePlatform()) {
       return {
         ok: false,
         casting: false,
         deviceId,
-        code: AIRPLAY_NOT_IMPLEMENTED_CODE,
-        error: 'AirPlay 投送僅支援 Android 原生環境，且音訊投送仍在開發中',
+        error: 'AirPlay 投送僅支援 Android 原生環境',
       };
     }
-    return EchoSystemNative.startAirPlayCast({ deviceId }).catch((err: any) => ({
+    return EchoSystemNative.startAirPlayCast({ deviceId, ...meta }).catch((err: any) => ({
       ok: false,
       casting: false,
       deviceId,
-      code: AIRPLAY_NOT_IMPLEMENTED_CODE,
-      error: err?.message || 'AirPlay 音訊投送仍在開發中，尚不能投送',
+      error: err?.message || 'AirPlay 投送失敗，請確認同一 Wi-Fi 後重試',
     }));
   },
 

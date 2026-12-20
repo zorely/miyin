@@ -935,6 +935,8 @@ class EchoPlaybackService : MediaLibraryService() {
     // ---- v2.8 state（階段二：投放/DoP/HiRes Direct，皆使用者主動開啟）----
     @Volatile private var v28Config: V28Config = V28Config()
     private val processedStreamServer by lazy { ProcessedAudioStreamServer(applicationContext) }
+    private val airPlayCastController by lazy { AirPlayCastController(applicationContext) }
+    @Volatile private var airPlayTapActive = false
     private val chromecastController by lazy { ChromecastController(applicationContext) }
     @Volatile private var upnpRendererServer: UpnpRendererServer? = null
     @Volatile private var v28CastDlna: DlnaController? = null
@@ -5792,11 +5794,15 @@ class EchoPlaybackService : MediaLibraryService() {
         )
 
     private fun setProcessedTapEnabled(enabled: Boolean) {
+        if (!enabled && airPlayTapActive) return // AirPlay 投送中保留 tap
         if (!isPlayerReady()) return
         for (deck in decks) {
             deck.sink.processedPcmTap = if (enabled) {
                 { buffer, rate, channels, encoding ->
                     processedStreamServer.onProcessedPcm(buffer, rate, channels, encoding)
+                    if (airPlayTapActive) {
+                        airPlayCastController.onProcessedPcm(buffer, rate, channels, encoding)
+                    }
                 }
             } else {
                 null
@@ -5940,6 +5946,33 @@ class EchoPlaybackService : MediaLibraryService() {
         setProcessedTapEnabled(false)
         processedStreamServer.stopAll()
     }
+
+    /** AirPlay 2 音訊投送（1.0.10）：DSP 後 PCM 經 tap 餵 ReceiverSession。 */
+    fun startAirPlayCast(
+        name: String, host: String, port: Int, model: String,
+        title: String, artist: String, album: String, durationMs: Long,
+        callback: (error: String?) -> Unit,
+    ) {
+        airPlayTapActive = true
+        mainHandler.post { setProcessedTapEnabled(true) }
+        serviceScope.launch {
+            airPlayCastController.start(
+                name, host, port, model, title, artist, album, durationMs,
+                onStreaming = { callback(null) },
+                onError = { message ->
+                    airPlayTapActive = false
+                    callback(message)
+                },
+            )
+        }
+    }
+
+    fun stopAirPlayCast() {
+        airPlayTapActive = false
+        airPlayCastController.stop()
+    }
+
+    fun airPlayCasting(): Boolean = airPlayCastController.isCasting()
 
     fun setChromecastVolumePercent(percent: Int) =
         chromecastController.setVolumePercent(percent)

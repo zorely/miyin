@@ -1,14 +1,10 @@
 /**
- * AirPlay 投送（1.0.8 骨架）。
+ * AirPlay 投送（1.0.10 完成音訊投送）。
  *
- * 目前完成：同一 Wi-Fi 內的 AirPlay 裝置發現（原生 mDNS `_airplay._tcp` /
- * `_raop._tcp`，見 Android `AirPlayDiscovery.kt`）與裝置種類判讀
- * （HomePod / Apple TV / Mac / 其他 AirPlay 裝置）。
- *
- * 尚未完成：AirPlay 2 音訊投送本身（HAP 配對、加密 RTSP、RAOP RTP/ALAC
- * 串流）。`startAirPlayCast` 因此一律回傳 `airplay_not_implemented`，
- * UI 必須如實標示「開發中」，不可假裝能投。後續整合 XiangTou
- * （Apache-2.0）時保留其 NOTICE，見 THIRD_PARTY_NOTICES.md。
+ * 裝置發現：原生 mDNS `_airplay._tcp` / `_raop._tcp`（`AirPlayDiscovery.kt`）。
+ * 音訊投送：AirPlay 2（HAP 配對、加密 RTSP、RAOP ALAC 44.1 kHz），
+ * 協定實作來自響投 XiangTou（Apache-2.0，NOTICE 見
+ * docs/airplay-xiangtou/NOTICE 與 THIRD_PARTY_NOTICES.md）。
  */
 
 export type AirPlayDeviceKind = 'homepod' | 'apple-tv' | 'mac' | 'airplay';

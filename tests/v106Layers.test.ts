@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.7 圖層根治', () => {
-  it('版號 1.0.9 / versionCode 10', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.9');
+  it('版號 1.0.10 / versionCode 11', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.10');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.9"');
-    expect(g).toContain('versionCode 10');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.9');
+    expect(g).toContain('versionName "1.0.10"');
+    expect(g).toContain('versionCode 11');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.10');
   });
   it('播放頁全屏不透明，僅原生影片 backdrop 就緒才透明', () => {
     const np = read('src/components/NowPlayingSheet.vue');

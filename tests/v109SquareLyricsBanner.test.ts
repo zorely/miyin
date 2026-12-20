@@ -31,10 +31,10 @@ describe('1.0.9 離線橫幅不擋頂部按鈕', () => {
 });
 
 describe('1.0.9 版號', () => {
-  it('versionName 1.0.9 / versionCode 10', () => {
-    expect(pkg.version).toBe('1.0.9');
-    expect(gradle).toContain('versionCode 10');
-    expect(gradle).toContain('versionName "1.0.9"');
+  it('versionName 1.0.10 / versionCode 11', () => {
+    expect(pkg.version).toBe('1.0.10');
+    expect(gradle).toContain('versionCode 11');
+    expect(gradle).toContain('versionName "1.0.10"');
   });
 });
 

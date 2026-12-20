@@ -68,9 +68,14 @@ This project incorporates and builds upon the following open-source libraries, f
 Apache License 2.0）為整合來源與參考。整合其程式碼時，依 Apache-2.0
 保留其 `NOTICE` 與授權聲明，並標示修改。
 
-目前狀態（1.0.8）：App 內僅有自行實作的 AirPlay 裝置發現
-（mDNS `_airplay._tcp` / `_raop._tcp`）與投送選單骨架，
-尚未納入 XiangTou 的程式碼，AirPlay 音訊投送尚不能使用。
+目前狀態（1.0.10）：已納入 XiangTou 的 AirPlay 2 協定程式碼
+（`android/app/src/main/java/com/shengqiong/glow/`，含 ALAC 編碼器
+`libalac.so`，其原始碼為 Apple ALAC 參考實作，Apache-2.0），
+並修改為迷音單裝置投送接線（標示於各檔案）。完整 NOTICE 與
+LICENSE 見 `docs/airplay-xiangtou/`。
+
+本專案基於響投（XiangTou）源代碼，非響投官方版本，
+不代表響投作者認可或背書。
 
 AirPlay、HomePod、Apple TV、Mac 為 Apple Inc. 的商標；
 迷音 Mein 與 Apple Inc. 無隸屬或背書關係。

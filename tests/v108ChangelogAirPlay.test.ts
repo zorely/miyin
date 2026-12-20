@@ -93,22 +93,23 @@ describe('1.0.8 AirPlay 進「⋯」投送選單', () => {
     expect(menu).toContain('discoverChromecast');
     // AirPlay 未完成必須如實標示
     expect(menu).toContain("t('cast.airplayDev')");
-    expect(read('src/i18n/messages.ts')).toContain('音訊投送開發中，目前只能發現裝置，尚不能投送');
+    expect(read('src/i18n/messages.ts')).toContain('點擊裝置開始投送（44.1 kHz）');
   });
 
-  it('原生 mDNS 發現已接通，投送如實回未完成；NOTICE 聲明保留', () => {
+  it('原生 mDNS 發現與音訊投送已接通；NOTICE 聲明保留', () => {
     const kt = read('android/app/src/main/java/com/xhd2005/puretone/player/AirPlayDiscovery.kt');
     expect(kt).toContain('_airplay._tcp');
     expect(kt).toContain('_raop._tcp');
     expect(kt).toContain('NsdManager');
     const plugin = read('android/app/src/main/java/com/xhd2005/puretone/plugins/EchoSystemPlugin.kt');
     expect(plugin).toContain('fun discoverAirPlayDevices');
-    expect(plugin).toContain('airplay_not_implemented');
+    expect(plugin).toContain('svc.startAirPlayCast');
     expect(AIRPLAY_NOT_IMPLEMENTED_CODE).toBe('airplay_not_implemented');
     const notices = read('THIRD_PARTY_NOTICES.md');
     expect(notices).toContain('XiangTou');
     expect(notices).toContain('Apache');
     expect(notices).toContain('NOTICE');
-    expect(notices).toContain('尚未納入 XiangTou 的程式碼');
+    expect(notices).toContain('已納入 XiangTou 的 AirPlay 2 協定程式碼');
+    expect(read('docs/airplay-xiangtou/NOTICE')).toContain('XiangTou');
   });
 });

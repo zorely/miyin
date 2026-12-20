@@ -2228,7 +2228,7 @@ class EchoSystemPlugin : Plugin() {
 
     /**
      * AirPlay 裝置發現（1.0.8）：mDNS 搜尋 HomePod / Apple TV / Mac。
-     * 音訊投送尚未實作，[startAirPlayCast] 如實回傳未完成，不假裝能投。
+     * 音訊投送（1.0.10）經 EchoPlaybackService tap 餵 ReceiverSession（響投 Apache-2.0）。
      */
     @PluginMethod
     fun discoverAirPlayDevices(call: PluginCall) {
@@ -2255,17 +2255,48 @@ class EchoSystemPlugin : Plugin() {
     fun startAirPlayCast(call: PluginCall) {
         val deviceId = call.getString("deviceId")?.trim().orEmpty()
         val device = airPlayDevices[deviceId]
-        call.resolve(
-            JSObject().put("ok", false).put("casting", false)
-                .put("deviceId", deviceId)
-                .put("deviceName", device?.name ?: "")
-                .put("code", "airplay_not_implemented")
-                .put("error", "AirPlay 音訊投送仍在開發中，目前只能發現裝置，尚不能投送"),
-        )
+        if (device == null) {
+            call.resolve(
+                JSObject().put("ok", false).put("casting", false)
+                    .put("deviceId", deviceId)
+                    .put("error", "找不到此 AirPlay 裝置，請重新搜尋裝置"),
+            )
+            return
+        }
+        val svc = com.xhd2005.puretone.player.EchoPlaybackService.activeService
+        if (svc == null) {
+            call.resolve(
+                JSObject().put("ok", false).put("casting", false)
+                    .put("deviceId", deviceId).put("deviceName", device.name)
+                    .put("error", "請先播放歌曲，再投送到 AirPlay"),
+            )
+            return
+        }
+        svc.startAirPlayCast(
+            device.name, device.host, device.port, device.model,
+            call.getString("title").orEmpty(),
+            call.getString("artist").orEmpty(),
+            call.getString("album").orEmpty(),
+            (call.getLong("durationMs") ?: 0L).coerceAtLeast(0L),
+        ) { error ->
+            if (error == null) {
+                call.resolve(
+                    JSObject().put("ok", true).put("casting", true)
+                        .put("deviceId", deviceId).put("deviceName", device.name),
+                )
+            } else {
+                call.resolve(
+                    JSObject().put("ok", false).put("casting", false)
+                        .put("deviceId", deviceId).put("deviceName", device.name)
+                        .put("error", error),
+                )
+            }
+        }
     }
 
     @PluginMethod
     fun stopAirPlayCast(call: PluginCall) {
+        com.xhd2005.puretone.player.EchoPlaybackService.activeService?.stopAirPlayCast()
         call.resolve(JSObject().put("ok", true).put("casting", false))
     }
 

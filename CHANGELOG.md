@@ -2,6 +2,13 @@
 
 本日誌只記錄迷音 Mein 1.0.x 的變更。授權與第三方聲明見 [LICENSE](LICENSE) 與 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+## v1.0.10
+
+### 迷音 Mein 1.0.10 · AirPlay 音訊投送
+
+#### 全新
+- **AirPlay 音訊投送**：「⋯」投送選單點選 HomePod、Apple TV、Mac 即可投送目前播放歌曲（44.1 kHz ALAC）。協定實作來自響投 XiangTou（Apache-2.0），授權聲明見 THIRD_PARTY_NOTICES.md。
+
 ## v1.0.9
 
 ### 迷音 Mein 1.0.9 · 方形歌詞與離線橫幅修正

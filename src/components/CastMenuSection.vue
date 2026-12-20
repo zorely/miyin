@@ -2,8 +2,7 @@
 /**
  * 投送選單（1.0.8）：AirPlay / DLNA / Chromecast 並列，進「⋯」選單。
  *
- * - AirPlay：原生 mDNS 裝置發現（HomePod / Apple TV / Mac）已接通；
- *   音訊投送尚未完成，裝置列如實標示開發中，點擊只提示、不假裝能投。
+ * - AirPlay：原生 mDNS 裝置發現 + 音訊投送（1.0.10，44.1 kHz ALAC）。
  * - DLNA：沿用 player.castCurrentToDlna（本地檔案、目前播放曲目）。
  * - Chromecast：沿用 echoPlayer.startChromecast（目前播放曲目資訊）。
  */
@@ -109,8 +108,26 @@ async function search(protocol: CastProtocol) {
 /** AirPlay 音訊投送尚未完成：如實提示，不假裝能投。 */
 async function onAirPlayDevice(device: AirPlayDevice) {
   echoSystem.haptic('light');
-  const res = await echoSystem.startAirPlayCast(device.id);
-  ui.showToast(res.error || t('cast.airplayDev'), 3600);
+  if (!props.isCurrent) {
+    ui.showToast(t('cast.needCurrent'), 3200);
+    return;
+  }
+  const song = player.currentSong || props.song;
+  busyId.value = device.id;
+  try {
+    const res = await echoSystem.startAirPlayCast(device.id, {
+      title: song.title || '',
+      artist: song.artist || '',
+      album: song.album || '',
+      durationMs: Math.round((song.duration || 0) * 1000),
+    });
+    ui.showToast(
+      res.ok ? t('cast.castTo', { name: res.deviceName || device.name }) : res.error || t('cast.failed'),
+      3600,
+    );
+  } finally {
+    busyId.value = '';
+  }
 }
 
 async function onDlnaRenderer(renderer: DlnaRenderer) {
