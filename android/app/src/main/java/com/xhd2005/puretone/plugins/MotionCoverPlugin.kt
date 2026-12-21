@@ -966,7 +966,7 @@ class MotionCoverPlugin : Plugin() {
                     loadStartedAtMs = SystemClock.elapsedRealtime()
                 }
                 val elapsed = SystemClock.elapsedRealtime() - loadStartedAtMs
-                when (MotionCover.loadAction(elapsed, firstFrameRendered, loadRetries)) {
+                when (MotionCover.loadAction(elapsed, firstFrameRendered, loadRetries, player?.bufferedPosition ?: 0L)) {
                     MotionCover.LoadAction.RETRY -> {
                         loadRetries += 1
                         logTakeover("首幀逾時 ${elapsed}ms，自動重試第 $loadRetries 次")
@@ -976,7 +976,7 @@ class MotionCoverPlugin : Plugin() {
                             textureView?.let { tex -> player?.setVideoTextureView(tex) }
                             val exo = ensurePlayer(act)
                             prepareStartedAtMs = SystemClock.elapsedRealtime()
-                            exo.setMediaItem(MediaItem.fromUri(uri))
+                            // 只重新 prepare 現有 MediaItem，不換源重置
                             exo.prepare()
                             exo.playWhenReady = !lifecyclePaused
                             loadStartedAtMs = SystemClock.elapsedRealtime()

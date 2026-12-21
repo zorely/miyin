@@ -4963,6 +4963,8 @@ onUnmounted(() => {
 }
 /* 長按封面診斷 sheet：下半部卡片，可捲動，封面主體仍看得到。 */
 .np-motion-diag-sheet {
+  display: flex;
+  flex-direction: column;
   position: absolute;
   left: 12px;
   right: 12px;
@@ -4979,7 +4981,9 @@ onUnmounted(() => {
 .np-motion-diag-close {
   position: sticky;
   top: 8px;
-  float: right;
+  align-self: flex-end;
+  flex: none;
+  z-index: 2;
   margin: 8px 8px 0 0;
   height: 32px;
   padding: 0 14px;

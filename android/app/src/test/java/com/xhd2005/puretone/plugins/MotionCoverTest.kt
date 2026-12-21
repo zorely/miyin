@@ -355,26 +355,27 @@ class MotionCoverTest {
 
     @Test
     fun loadWatchdogRetriesForeverNeverFails() {
+        // 有緩衝進度不打斷（舊版每 6 秒重置 extractor 永遠 BUFFERING）
         assertEquals(
             MotionCover.LoadAction.WAIT,
-            MotionCover.loadAction(1000, false, 0),
+            MotionCover.loadAction(30000, false, 0, bufferedMs = 500),
         )
         assertEquals(
-            MotionCover.LoadAction.RETRY,
+            MotionCover.LoadAction.WAIT,
             MotionCover.loadAction(6000, false, 0),
         )
         assertEquals(
             MotionCover.LoadAction.RETRY,
-            MotionCover.loadAction(7000, false, 1),
+            MotionCover.loadAction(12000, false, 0),
         )
-        // 1.0.9 不逾時判死：等再久也只重試，永不 FAIL。
         assertEquals(
             MotionCover.LoadAction.RETRY,
             MotionCover.loadAction(14000, false, 1),
         )
+        // 最多 2 次，之後靜等不重置、永不 FAIL
         assertEquals(
-            MotionCover.LoadAction.RETRY,
-            MotionCover.loadAction(120000, false, 9),
+            MotionCover.LoadAction.WAIT,
+            MotionCover.loadAction(120000, false, 2),
         )
         assertEquals(
             MotionCover.LoadAction.WAIT,

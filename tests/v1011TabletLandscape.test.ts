@@ -83,6 +83,22 @@ describe('1.0.11 平板橫屏修復', () => {
     expect(np).toContain('.np-tablet-poster.is-video-ready { opacity: 0; }');
   });
 
+  it('BUFFERING 不無限重試、診斷按鈕不重疊', () => {
+    const kt = read('android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCover.kt');
+    expect(kt).toContain('LOAD_MAX_RETRIES = 2');
+    expect(kt).toContain('if (bufferedMs > 0L) return LoadAction.WAIT');
+    const np = read('src/components/NowPlayingSheet.vue');
+    expect(np).toContain('align-self: flex-end');
+    expect(np).not.toContain('float: right;\n  margin: 8px 8px 0 0;');
+  });
+
+  it('滿屏歌詞雙指放大縮小字體', () => {
+    const krc = read('src/components/KrcLyricsView.vue');
+    expect(krc).toContain('touchDistance');
+    expect(krc).toContain('settings.setLyricFontSizePx(next)');
+    expect(krc).toContain('data-lyric-pinch-indicator');
+  });
+
   it('3D 封面牆中央面板不用模糊封面', () => {
     const folia = read('src/components/FoliaCanvasMosaicStage.vue');
     expect(folia).not.toContain('ctx.drawImage(heroBlurCanvas');

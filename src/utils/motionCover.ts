@@ -220,8 +220,9 @@ export function electMotionCoverOwner(
  * 首幀逾時先自動重試一次（重新 prepare＋重綁 surface），再逾時
  * 明確失敗退回靜態封面，診斷寫明 LOAD_TIMEOUT，不無限載入。
  */
-export const MOTION_COVER_LOAD_RETRY_MS = 6000;
-export const MOTION_COVER_LOAD_TIMEOUT_MS = 14000;
+export const MOTION_COVER_LOAD_RETRY_MS = 12000;
+export const MOTION_COVER_LOAD_MAX_RETRIES = 2;
+export const MOTION_COVER_LOAD_TIMEOUT_MS = Number.MAX_SAFE_INTEGER;
 
 export type MotionCoverLoadAction = 'wait' | 'retry' | 'fail';
 
@@ -229,10 +230,11 @@ export function motionCoverLoadAction(
   elapsedMs: number,
   firstFrameRendered: boolean,
   retries: number,
+  bufferedMs = 0,
 ): MotionCoverLoadAction {
   if (firstFrameRendered || elapsedMs < 0) return 'wait';
-  if (elapsedMs >= MOTION_COVER_LOAD_TIMEOUT_MS) return 'fail';
-  if (elapsedMs >= MOTION_COVER_LOAD_RETRY_MS && retries < 1) return 'retry';
+  if (bufferedMs > 0) return 'wait';
+  if (elapsedMs >= MOTION_COVER_LOAD_RETRY_MS && retries < MOTION_COVER_LOAD_MAX_RETRIES) return 'retry';
   return 'wait';
 }
 

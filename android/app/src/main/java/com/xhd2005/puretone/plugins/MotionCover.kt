@@ -227,7 +227,12 @@ object MotionCover {
     // in BUFFERING forever with no error. Retry prepare once, then
     // fail explicitly (LOAD_TIMEOUT) so the static cover returns.
 
-    const val LOAD_RETRY_MS = 6000L
+    // 1.0.11 根治 BUFFERING 重試迴圈：舊版每 6 秒 setMediaItem+
+    // prepare 重置 extractor，大檔/moov 在檔尾永遠載不完首幀，
+    // 診斷重試 6 次仍 BUFFERING。現在有緩衝進度就不打斷；
+    // 完全無緩衝 12 秒才重試，最多 2 次，之後靜等不重置。
+    const val LOAD_RETRY_MS = 12000L
+    const val LOAD_MAX_RETRIES = 2
     // 1.0.9：不逾時判死。舊版 14 秒 FAIL＋冷卻讓真機等約 20 秒
     // 才退回靜態封面，期間 BUFFERING、playWhenReady 被交接重置。
     // 現在看門狗只週期性重新 prepare／重綁 surface，直到首幀畫出；
@@ -236,9 +241,17 @@ object MotionCover {
 
     enum class LoadAction { WAIT, RETRY, FAIL }
 
-    fun loadAction(elapsedMs: Long, firstFrameRendered: Boolean, retries: Int): LoadAction {
+    fun loadAction(
+        elapsedMs: Long,
+        firstFrameRendered: Boolean,
+        retries: Int,
+        bufferedMs: Long = 0L,
+    ): LoadAction {
         if (firstFrameRendered || elapsedMs < 0L) return LoadAction.WAIT
-        if (elapsedMs >= LOAD_RETRY_MS) return LoadAction.RETRY
+        if (bufferedMs > 0L) return LoadAction.WAIT
+        if (elapsedMs >= LOAD_RETRY_MS && retries < LOAD_MAX_RETRIES) {
+            return LoadAction.RETRY
+        }
         return LoadAction.WAIT
     }
 

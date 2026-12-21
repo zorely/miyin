@@ -432,7 +432,28 @@ function scheduleAutoResume() {
   }, 3000);
 }
 
+// 雙指放大縮小字體（滿屏歌詞）：兩指距離比例即時調整
+// lyricFontSizePx（16–36，與設定滑桿同一值、自動保存）。
+const pinchFontPx = ref<number | null>(null);
+let pinchStartDist = 0;
+let pinchStartPx = 24;
+let pinching = false;
+let pinchIndicatorTimer: ReturnType<typeof setTimeout> | null = null;
+function touchDistance(e: TouchEvent): number {
+  const a = e.touches[0];
+  const b = e.touches[1];
+  if (!a || !b) return 0;
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+}
 function onTouchStart(e: TouchEvent) {
+  if (e.touches.length === 2) {
+    pinching = true;
+    didScrollGesture = true;
+    pinchStartDist = touchDistance(e);
+    pinchStartPx = effectiveFontSizePx.value;
+    pinchFontPx.value = pinchStartPx;
+    return;
+  }
   const t0 = e.touches[0];
   if (!t0) return;
   isTouching = true;
@@ -445,6 +466,13 @@ function onTouchStart(e: TouchEvent) {
 }
 
 function onTouchMove(e: TouchEvent) {
+  if (pinching && e.touches.length === 2 && pinchStartDist > 0) {
+    const ratio = touchDistance(e) / pinchStartDist;
+    const next = Math.max(16, Math.min(36, Math.round(pinchStartPx * ratio)));
+    if (next !== settings.lyricFontSizePx) settings.setLyricFontSizePx(next);
+    pinchFontPx.value = next;
+    return;
+  }
   const t0 = e.touches[0];
   if (!t0 || !docLayout) return;
   const dyTotal = t0.clientY - touchStartY;
@@ -475,6 +503,16 @@ function onTouchMove(e: TouchEvent) {
 }
 
 function onTouchEnd(e: TouchEvent) {
+  if (pinching) {
+    if (e.touches.length < 2) {
+      pinching = false;
+      didScrollGesture = false;
+      if (pinchIndicatorTimer) clearTimeout(pinchIndicatorTimer);
+      pinchIndicatorTimer = setTimeout(() => { pinchFontPx.value = null; }, 900);
+    }
+    lastTouchEndAt = Date.now();
+    return;
+  }
   lastTouchEndAt = Date.now();
   isTouching = false;
   const maxY = getMaxScrollY();
@@ -768,6 +806,10 @@ onUnmounted(() => {
       @click="onCanvasClick"
     />
 
+    <div v-if="pinchFontPx !== null" class="krc-pinch-indicator" data-lyric-pinch-indicator>
+      {{ pinchFontPx }} px
+    </div>
+
     <!-- Desktop Hover Timestamp Seek Indicator Pill (Click anywhere on hovered line to seek) -->
     <div
       v-if="hoverPreview.visible"
@@ -791,6 +833,20 @@ onUnmounted(() => {
   user-select: none;
 }
 
+.krc-pinch-indicator {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(16, 16, 22, 0.62);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 5;
+}
 .krc-canvas {
   display: block;
   width: 100%;

@@ -53,9 +53,11 @@ describe('v2.8.4 owner 仲裁登記表（迷你先佔→沉浸接管→退回迷
 describe('v2.8.4 載入看門狗', () => {
   it('首幀逾時重試一次，再逾時明確失敗，不永遠載入中', () => {
     expect(motionCoverLoadAction(1000, false, 0)).toBe('wait');
-    expect(motionCoverLoadAction(6000, false, 0)).toBe('retry');
-    expect(motionCoverLoadAction(7000, false, 1)).toBe('wait');
-    expect(motionCoverLoadAction(14000, false, 1)).toBe('fail');
+    expect(motionCoverLoadAction(6000, false, 0)).toBe('wait');
+    expect(motionCoverLoadAction(12000, false, 0)).toBe('retry');
+    expect(motionCoverLoadAction(30000, false, 0, 500)).toBe('wait');
+    expect(motionCoverLoadAction(14000, false, 1)).toBe('retry');
+    expect(motionCoverLoadAction(120000, false, 2)).toBe('wait');
     expect(motionCoverLoadAction(20000, true, 1)).toBe('wait');
   });
 });
