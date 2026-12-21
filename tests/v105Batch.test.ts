@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.5 真機截圖修正', () => {
-  it('版號 1.0.10 / versionCode 11', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.10');
+  it('版號 1.0.10 / versionCode 12', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.11');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.10"');
-    expect(g).toContain('versionCode 11');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.10');
+    expect(g).toContain('versionName "1.0.11"');
+    expect(g).toContain('versionCode 12');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.11');
   });
   it('沉浸歌名貼舞台底部、靜幀自然比例無硬邊', () => {
     const np = read('src/components/NowPlayingSheet.vue');

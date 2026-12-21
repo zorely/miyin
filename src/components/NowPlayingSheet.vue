@@ -2500,7 +2500,7 @@ onUnmounted(() => {
            （全寬 3:4 貼頂完整不裁＋模糊延伸填滿下半部），
            永不棕色空白；首幀心跳就緒才淡出露出原生影片。 -->
       <div
-        v-if="immersiveCover && ui.nowPlayingMode === 'cover' && !renderedLandscape"
+        v-if="immersiveCover && ui.nowPlayingMode === 'cover' && !renderedLandscape && !isTabletLandscapeSplit"
         class="np-static-poster"
         :class="{ 'is-video-ready': motionBackdropReady, 'is-square-variant': motionBackdropSquare }"
         data-np-static-poster
@@ -4890,8 +4890,12 @@ onUnmounted(() => {
   flex-direction: column;
   overflow: hidden;
   border-radius: 26px;
-  background: rgba(255, 255, 255, 0.06);
+  /* 平板分欄右欄改深色毛玻璃：背景只剩封面主色漸層，
+     不再透出整張封面與左欄重複。 */
+  background: rgba(16, 16, 22, 0.52);
   border: 0.5px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
 }
 
 /* ==================== v2.5 IMMERSIVE CHROME / BACKDROP / DUO ==================== */

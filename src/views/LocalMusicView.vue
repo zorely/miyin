@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Icon } from '@iconify/vue';
 import iconChevronLeft from '@iconify/icons-tabler/chevron-left';
@@ -10,6 +10,7 @@ import iconSearch from '@iconify/icons-tabler/search';
 import iconX from '@iconify/icons-tabler/x';
 import iconPlayerPlayFilled from '@iconify/icons-tabler/player-play-filled';
 import iconShieldCheck from '@iconify/icons-tabler/shield-check';
+import iconCurrentLocation from '@iconify/icons-tabler/current-location';
 import type { LocalAudioTrackInfo } from '@/native/echoSystem';
 import { echoSystem } from '@/native/echoSystem';
 import { usePlayerStore } from '@/stores/player';
@@ -60,6 +61,39 @@ const scannedAt = ref('');
 const keyword = ref('');
 const visibleLimit = ref(PAGE_SIZE);
 const activeGroup = ref<LocalGroup | null>(null);
+// Salt 式掃描設定：媒體來源（Android 媒體庫／自訂資料夾）、
+// 60 秒以下不掃、屏蔽資料夾。與原套件共用同一份 prefs。
+type SourceMode = 'both' | 'library' | 'custom';
+const sourceMode = ref<SourceMode>('both');
+const skipUnder60 = ref(true);
+const blockedFolders = ref<string[]>([]);
+const showScanSettings = ref(false);
+const knownFolders = computed(() => {
+  const map = new Map<string, number>();
+  for (const tr of tracks.value) {
+    const f = String(tr.folder || tr.relativePath || '').trim();
+    if (f) map.set(f, (map.get(f) || 0) + 1);
+  }
+  for (const f of blockedFolders.value) if (!map.has(f)) map.set(f, 0);
+  return [...map.entries()].map(([path, count]) => ({ path, count })).sort((a, b) => b.count - a.count);
+});
+async function saveScanPrefs() {
+  const prefs = await loadPrefs();
+  await echoSystem.kvSetJson(LOCAL_PREFS_KEY, {
+    ...prefs,
+    sourceMode: sourceMode.value,
+    skipUnder60: skipUnder60.value,
+    filterShort: skipUnder60.value,
+    excludedFolders: blockedFolders.value,
+    safFolders: safFolders.value,
+  }).catch(() => {});
+}
+function toggleBlockedFolder(path: string) {
+  blockedFolders.value = blockedFolders.value.includes(path)
+    ? blockedFolders.value.filter((f) => f !== path)
+    : [...blockedFolders.value, path];
+  void saveScanPrefs();
+}
 
 const filtered = computed(() => filterTracks(tracks.value, keyword.value));
 const groups = computed<LocalGroup[]>(() => {
@@ -102,23 +136,25 @@ async function scan(autoRequestPermission: boolean) {
       await echoSystem.requestLocalAudioPermission().catch(() => false);
       await refreshPermissions();
     }
+    if (sourceMode.value === 'custom' && !safFolders.value.length) {
+      ui.showToast('媒體來源為自訂資料夾，請先選資料夾。');
+      return;
+    }
     if (!audioGranted.value && !safFolders.value.length) {
       ui.showToast('尚未取得本地音樂權限，請授權後重新掃描，或先選資料夾。');
       return;
     }
     const prefs = await loadPrefs();
-    const strArr = (v: unknown) =>
-      Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-    const custom = prefs.folderFilterMode === 'custom';
     const res = await echoSystem.scanLocalAudio({
-      minDurationSec: prefs.filterShort === false ? 0 : 15,
+      // 60 秒以下不掃（Salt 預設），關閉則全掃
+      minDurationSec: skipUnder60.value ? 60 : 0,
       limit: 2000,
       excludeRecordings: prefs.excludeRecordings !== false,
-      includeFolders: custom
-        ? [...strArr(prefs.selectedFolders), ...strArr(prefs.customFolders), ...safFolders.value.map((s) => s.path)]
-        : [],
-      excludeFolders: custom ? [] : strArr(prefs.excludedFolders),
-      safTreeUris: safFolders.value.map((s) => s.treeUri),
+      // 媒體來源：媒體庫／自訂資料夾／兩者
+      mediaLibrary: sourceMode.value !== 'custom',
+      includeFolders: [],
+      excludeFolders: blockedFolders.value,
+      safTreeUris: sourceMode.value === 'library' ? [] : safFolders.value.map((s) => s.treeUri),
     });
     audioGranted.value = Boolean(res.granted) || audioGranted.value;
     tracks.value = dedupeTracks(res.tracks || []);
@@ -191,6 +227,31 @@ function openGroup(g: LocalGroup) {
   echoSystem.haptic('light');
   activeGroup.value = g;
 }
+// 定位到當前播放歌曲：切回歌曲分頁、清搜尋、展開到該首，
+// 平滑捲動置中並閃爍高亮。當前歌曲不在本地曲庫時按鈕不顯示。
+const locateFlashId = ref('');
+let locateFlashTimer: ReturnType<typeof setTimeout> | null = null;
+const currentLocalIndex = computed(() => {
+  const cur = player.currentSong;
+  if (!cur) return -1;
+  return tracks.value.findIndex((tr) => toSong(tr).id === cur.id);
+});
+async function locateCurrentSong() {
+  const idx = currentLocalIndex.value;
+  if (idx < 0) return;
+  echoSystem.haptic('selection');
+  tab.value = 'songs';
+  activeGroup.value = null;
+  keyword.value = '';
+  if (visibleLimit.value <= idx) visibleLimit.value = idx + PAGE_SIZE;
+  await nextTick();
+  const id = toSong(tracks.value[idx]).id;
+  const el = document.querySelector(`[data-local-song-id="${CSS.escape(id)}"]`);
+  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  locateFlashId.value = id;
+  if (locateFlashTimer) clearTimeout(locateFlashTimer);
+  locateFlashTimer = setTimeout(() => { locateFlashId.value = ''; }, 1800);
+}
 function switchTab(id: TabId) {
   echoSystem.haptic('selection');
   tab.value = id;
@@ -207,12 +268,16 @@ onMounted(async () => {
   tracks.value = parsed.tracks;
   scannedAt.value = parsed.scannedAt;
   safFolders.value = normalizeSafFolders(prefs.safFolders);
+  if (prefs.sourceMode === 'library' || prefs.sourceMode === 'custom' || prefs.sourceMode === 'both') {
+    sourceMode.value = prefs.sourceMode;
+  }
+  skipUnder60.value = prefs.skipUnder60 !== false;
+  blockedFolders.value = Array.isArray(prefs.excludedFolders)
+    ? prefs.excludedFolders.filter((x): x is string => typeof x === 'string')
+    : [];
   await refreshPermissions();
   loaded.value = true;
-  // 已授權就直接掃描更新清單；未授權先顯示空狀態引導，不跳權限框。
-  if (audioGranted.value || safFolders.value.length) {
-    void scan(false);
-  }
+  // 不自動掃描：先顯示上次快取，使用者手動點「掃描」才掃。
 });
 </script>
 
@@ -278,6 +343,41 @@ onMounted(async () => {
           <Icon :icon="iconFolderPlus" class="w-4 h-4 am-accent-text" />
           選資料夾
         </button>
+      </div>
+
+      <!-- Salt 式掃描設定 -->
+      <button
+        type="button"
+        class="mt-2 w-full h-10 rounded-full bg-[var(--bg-card)] border border-[var(--hairline)] text-[13px] font-semibold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 am-tap"
+        data-local-scan-settings-btn
+        @click="showScanSettings = !showScanSettings"
+      >
+        掃描設定（媒體來源 · 60 秒 · 屏蔽資料夾）
+      </button>
+      <div v-if="showScanSettings" class="mt-2 rounded-[22px] bg-[var(--bg-card)] shadow-xs p-4 space-y-4" data-local-scan-settings>
+        <div>
+          <div class="text-[13px] font-semibold text-[var(--text-primary)]">媒體來源</div>
+          <div class="mt-2 grid grid-cols-3 gap-1 p-1 rounded-full bg-[var(--bg-subtle)]">
+            <button v-for="m in ([['both','全部'],['library','Android 媒體庫'],['custom','自訂資料夾']] as const)" :key="m[0]" type="button"
+              class="h-8.5 rounded-full border-0 text-[12.5px] font-semibold am-tap"
+              :class="sourceMode === m[0] ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs' : 'bg-transparent text-[var(--text-secondary)]'"
+              :data-local-source-mode="m[0]"
+              @click="sourceMode = m[0]; saveScanPrefs()">{{ m[1] }}</button>
+          </div>
+          <p class="text-[11.5px] text-[var(--text-secondary)] mt-1.5 mb-0">自訂資料夾用下方「選資料夾」加入；改完重新掃描生效。</p>
+        </div>
+        <label class="flex items-center justify-between gap-3">
+          <span class="text-[13px] font-semibold text-[var(--text-primary)]">60 秒以下不掃</span>
+          <input v-model="skipUnder60" type="checkbox" class="w-5 h-5 accent-[var(--accent)]" data-local-skip-under-60 @change="saveScanPrefs" />
+        </label>
+        <div>
+          <div class="text-[13px] font-semibold text-[var(--text-primary)]">屏蔽資料夾</div>
+          <p v-if="!knownFolders.length" class="text-[11.5px] text-[var(--text-secondary)] mt-1 mb-0">掃描後這裡會列出資料夾，勾選即屏蔽。</p>
+          <label v-for="f in knownFolders" :key="f.path" class="flex items-center justify-between gap-3 py-1.5">
+            <span class="min-w-0 truncate text-[12.5px] text-[var(--text-primary)]">{{ f.path }}<span class="text-[var(--text-tertiary)]">（{{ f.count }} 首）</span></span>
+            <input type="checkbox" class="w-5 h-5 shrink-0 accent-[var(--accent)]" :checked="blockedFolders.includes(f.path)" data-local-block-folder @change="toggleBlockedFolder(f.path)" />
+          </label>
+        </div>
       </div>
 
       <!-- 已選資料夾 -->
@@ -373,14 +473,14 @@ onMounted(async () => {
           </div>
         </div>
         <div class="mt-3 rounded-[22px] bg-[var(--bg-card)] shadow-xs overflow-hidden">
-          <SongRow
+          <div
             v-for="(song, i) in groupSongs"
             :key="song.id"
-            :song="song"
-            :index="i"
-            show-duration
-            @play="playFrom(groupSongs, $event)"
-          />
+            :data-local-song-id="song.id"
+            :class="{ 'local-locate-flash': locateFlashId === song.id }"
+          >
+            <SongRow :song="song" :index="i" show-duration @play="playFrom(groupSongs, $event)" />
+          </div>
         </div>
       </template>
 
@@ -427,14 +527,14 @@ onMounted(async () => {
       <!-- 歌曲清單 -->
       <template v-else-if="tab === 'songs'">
         <div v-if="visibleSongs.length" class="mt-4 rounded-[22px] bg-[var(--bg-card)] shadow-xs overflow-hidden" data-local-song-list>
-          <SongRow
+          <div
             v-for="(song, i) in visibleSongs"
             :key="song.id"
-            :song="song"
-            :index="i"
-            show-duration
-            @play="playFrom(visibleSongs, $event)"
-          />
+            :data-local-song-id="song.id"
+            :class="{ 'local-locate-flash': locateFlashId === song.id }"
+          >
+            <SongRow :song="song" :index="i" show-duration @play="playFrom(visibleSongs, $event)" />
+          </div>
         </div>
         <p v-else class="mt-6 text-center text-[13px] text-[var(--text-secondary)]">找不到符合的歌曲。</p>
         <button
@@ -468,5 +568,47 @@ onMounted(async () => {
         <p v-else class="mt-6 text-center text-[13px] text-[var(--text-secondary)]">找不到符合的項目。</p>
       </template>
     </div>
+
+    <!-- 定位到當前播放歌曲 -->
+    <button
+      v-if="currentLocalIndex >= 0"
+      type="button"
+      class="local-locate-btn am-tap"
+      aria-label="定位到當前播放歌曲"
+      data-local-locate-btn
+      @click="locateCurrentSong"
+    >
+      <Icon :icon="iconCurrentLocation" class="w-5 h-5" />
+      <span>定位</span>
+    </button>
   </div>
 </template>
+
+<style scoped>
+.local-locate-btn {
+  position: absolute;
+  right: 16px;
+  bottom: calc(var(--safe-bottom) + 96px);
+  z-index: 20;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0.5px solid var(--hairline);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+.local-locate-flash {
+  animation: local-locate-flash 1.8s ease;
+  border-radius: 14px;
+}
+@keyframes local-locate-flash {
+  0%, 55% { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+  100% { background: transparent; }
+}
+</style>

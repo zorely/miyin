@@ -747,9 +747,6 @@ function renderCanvasFrame() {
     const heroRadius = (layout.gap === 0 ? 8 : 14) * z;
     const heroCoverUrl = props.displayedCoverUrl || h.song.coverUrl || '';
     const heroImg = requestCoverImage(heroCoverUrl);
-    if (heroImg && heroBlurKey !== heroCoverUrl) {
-      buildBlurredHeroTexture(heroCoverUrl, heroImg);
-    }
 
     // Audio-energy Monet pulse halo behind crisp 2x2 Hero album square
     if (player.isPlaying) {
@@ -784,10 +781,23 @@ function renderCanvasFrame() {
       ctx.fillStyle = sheen;
       ctx.fillRect(hx, hy, hw, hh * 0.25);
     } else {
-      if (heroBlurCanvas && heroBlurKey === heroCoverUrl) {
-        ctx.drawImage(heroBlurCanvas, hx, hy, hw, hh);
-      } else if (heroImg) {
-        drawCoverBitmap(ctx, heroImg, hx, hy, hw, hh);
+      // 中央面板改深色玻璃漸層（封面主色），不再鋪模糊封面——
+      // 平板大面板下模糊人臉像一團泥，歌詞也糊在一起。
+      const panelGrad = ctx.createLinearGradient(hx, hy, hx + hw, hy + hh);
+      panelGrad.addColorStop(0, player.palette.accentDark || '#2a2438');
+      panelGrad.addColorStop(0.55, 'rgba(18, 18, 26, 0.96)');
+      panelGrad.addColorStop(1, 'rgba(10, 10, 16, 0.98)');
+      ctx.fillStyle = panelGrad;
+      ctx.fillRect(hx, hy, hw, hh);
+      if (heroImg) {
+        // 右上小幅銳利封面縮圖，完整顯示不裁、不模糊。
+        const thumb = Math.min(hw * 0.24, hh * 0.34);
+        const thumbPad = Math.round(Math.max(12, hw * 0.065));
+        ctx.save();
+        traceRoundedRect(ctx, hx + hw - thumbPad - thumb, hy + thumbPad, thumb, thumb, 10);
+        ctx.clip();
+        drawCoverBitmap(ctx, heroImg, hx + hw - thumbPad - thumb, hy + thumbPad, thumb, thumb);
+        ctx.restore();
       }
     }
 

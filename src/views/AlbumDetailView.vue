@@ -400,6 +400,14 @@ watch(albumId, () => void loadAlbum());
         <img
           v-if="displayCover"
           :src="displayCover"
+          alt=""
+          aria-hidden="true"
+          class="absolute inset-0 w-full h-full album-motion-poster-ext"
+          referrerpolicy="no-referrer"
+        />
+        <img
+          v-if="displayCover"
+          :src="displayCover"
           :alt="displayTitle"
           class="absolute inset-0 w-full h-full object-contain album-motion-poster"
           referrerpolicy="no-referrer"
@@ -867,6 +875,31 @@ watch(albumId, () => void loadAlbum());
   }
   .album-quality-row {
     justify-content: flex-start;
+  }
+}
+
+/* ===== 1.0.11 平板橫屏專輯頁 =====
+   平板寬度下 header 是寬幅、封面方形 contain 置中，左右露出
+   流體底色形成硬邊；歌手又被 md: 左對齊拉到左邊，與置中封面
+   脫節。修：模糊延伸層鋪滿 header 融合兩側、hero 全置中、
+   內容區加深色漸層壓住過飽和流體底色。 */
+.album-motion-poster-ext {
+  object-fit: cover;
+  filter: blur(56px) saturate(150%) brightness(0.72);
+  transform: scale(1.25);
+}
+.album-motion-header.is-motion-ready .album-motion-poster-ext {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+@media (orientation: landscape) and (min-width: 768px) {
+  .album-motion-header { height: min(62dvh, 560px); }
+  .album-motion-header.is-tall { height: min(68dvh, 620px); }
+  .album-hero-over-motion .flex { flex-direction: column; align-items: center; text-align: center; }
+  .album-hero-over-motion .album-hero-artist { justify-content: center; }
+  .album-hero-over-motion .album-hero-meta { justify-content: center; }
+  .album-scroll {
+    background: linear-gradient(180deg, transparent 0, rgba(10, 10, 14, 0.42) 42%, rgba(10, 10, 14, 0.66) 100%);
   }
 }
 </style>

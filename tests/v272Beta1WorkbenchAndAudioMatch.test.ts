@@ -275,10 +275,10 @@ describe('v2.7.2-beta.1 Cloud Magic Track Fix, Footer Plugin Actions, 10-Band EQ
     }
 
     const pkg = JSON.parse(read('package.json')) as { version: string };
-    expect(pkg.version).toBe('1.0.10');
+    expect(pkg.version).toBe('1.0.11');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 11');
-    expect(gradle).toContain('versionName "1.0.10"');
+    expect(gradle).toContain('versionCode 12');
+    expect(gradle).toContain('versionName "1.0.11"');
 
     const notes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
     expect(notes).toContain('迷音 Mein 1.0.8');

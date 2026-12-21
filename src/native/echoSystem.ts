@@ -208,6 +208,8 @@ export interface LocalAudioScanOptions {
   excludeFolders?: string[];
   excludeRecordings?: boolean;
   safTreeUris?: string[];
+  /** false = 只掃自訂資料夾，不掃 Android 媒體庫（Salt 媒體來源） */
+  mediaLibrary?: boolean;
 }
 
 export interface PickedLocalFolderResult {

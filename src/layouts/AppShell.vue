@@ -105,12 +105,10 @@ const tabletShortcuts = computed(() => [
 const tabletSidebarPlaylists = computed(() => playlistsStore.playlists.slice(0, 8));
 
 function openTabletLocalMusic() {
+  // 本地音樂是內建固定曲庫頁，側欄直達 /local-music；
+  // 原套件仍在商店並存。舊版未裝套件時開個人中心是路由錯誤。
   echoSystem.haptic('selection');
-  if (pluginsStore.isPluginActive('melune-local-music')) {
-    pluginsStore.openPlugin('melune-local-music');
-    return;
-  }
-  ui.openAccountSheet('plugins');
+  if (route.path !== '/local-music') void router.push('/local-music');
 }
 
 function openTabletPlaylist(pl: PlaylistSummary) {
@@ -209,7 +207,7 @@ function openAccountSection(section: 'plugins' | 'settings') {
             type="button"
             class="w-full h-10 px-3 rounded-2xl flex items-center gap-3 border-0 text-[14px] font-medium transition-all am-tap"
             :class="
-              route.path === '/plugin/melune-local-music'
+              route.path === '/local-music'
                 ? 'bg-[var(--bg-subtle)] am-accent-text font-semibold'
                 : 'bg-transparent text-[var(--text-secondary)]'
             "

@@ -2345,6 +2345,7 @@ class EchoSystemPlugin : Plugin() {
         val minDurationSec = (call.getInt("minDurationSec") ?: 15).coerceIn(0, 600)
         val limit = (call.getInt("limit") ?: 1500).coerceIn(1, 5000)
         val excludeRecordings = call.getBoolean("excludeRecordings") ?: true
+        val mediaLibrary = call.getBoolean("mediaLibrary") ?: true
         val includeFolders = extractStringList(call.getArray("includeFolders"))
         val excludeFolders = extractStringList(call.getArray("excludeFolders"))
 
@@ -2365,7 +2366,7 @@ class EchoSystemPlugin : Plugin() {
             cleanupLegacyMotionCoverCache()
             val mediaStoreTrackFolders = ArrayList<Pair<JSObject, String>>()
             var count = 0
-            if (mediaGranted) {
+            if (mediaGranted && mediaLibrary) {
                 try {
                     val useRelativePath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                     @Suppress("DEPRECATION")

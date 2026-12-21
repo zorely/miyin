@@ -29,7 +29,7 @@ const MANIFESTS: MelunePluginManifest[] = [
     description:
       '全面承接直式「封面視界」（Apple Watch 蜂窩歌手簇 + 290ms 彈簧切換）與橫向三大舞台引擎（沉浸工作臺、2×2 封面矩陣、零閃爍 3D 封面牆）；停用即迴歸純淨豎屏播放器。',
     entry: 'index.js',
-    sha256: '32310b241578b0139c1814e916ced600526c2c3503417b0b70c326e64ced4509',
+    sha256: 'e7d1ac2aaa3e9c47b00652415762a68c056e50fe412a8cb48e2b144b6bd7652e',
     permissions: ['storage', 'ui.panel', 'landscape.stage'],
     platforms: ["android", "desktop"],
   },
@@ -68,7 +68,23 @@ export function builtinPluginSourceUrl(id: string): string {
 export function ensureBuiltinPlugins(installed: InstalledMelunePlugin[]): boolean {
   let changed = false;
   for (const manifest of MANIFESTS) {
-    if (installed.some((p) => p.manifest.id === manifest.id)) continue;
+    const existing = installed.find((p) => p.manifest.id === manifest.id);
+    if (existing) {
+      // 內建版隨 App 更新：舊儲存的程式碼/指紋與打包版不一致時
+      // （如 1.0.8 改了封面視界程式但指紋未同步）刷新為打包版，
+      // 否則完整性校驗永遠失敗拒載。商店安裝版（https 來源）不動。
+      if (
+        existing.sourceUrl === builtinPluginSourceUrl(manifest.id) &&
+        (existing.code !== CODE[manifest.id] || existing.manifest.sha256 !== manifest.sha256)
+      ) {
+        existing.manifest = manifest;
+        existing.code = CODE[manifest.id];
+        existing.updatedAt = Date.now();
+        existing.grantedPermissions = [...(manifest.permissions || [])];
+        changed = true;
+      }
+      continue;
+    }
     const now = Date.now();
     installed.push({
       manifest,
