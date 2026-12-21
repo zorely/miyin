@@ -103,6 +103,26 @@ const groups = computed<LocalGroup[]>(() => {
   return [];
 });
 const visibleTracks = computed(() => filtered.value.slice(0, visibleLimit.value));
+// 虛擬捲動：全部歌曲直接顯示，只渲染可視窗格。
+const ROW_H = 64;
+const allSongs = computed(() => filtered.value.map(toSong));
+const listScrollRef = ref<HTMLElement | null>(null);
+const virtualStart = ref(0);
+const virtualSongs = computed(() => {
+  const start = Math.max(0, virtualStart.value - 8);
+  return allSongs.value.slice(start, start + 48).map((song, i) => ({ song, index: start + i }));
+});
+const virtualPadTop = computed(() => Math.max(0, virtualStart.value - 8) * ROW_H);
+const virtualPadBottom = computed(() =>
+  Math.max(0, allSongs.value.length - (Math.max(0, virtualStart.value - 8) + virtualSongs.value.length)) * ROW_H,
+);
+function onListScroll(e: Event) {
+  const el = e.target as HTMLElement;
+  const list = listScrollRef.value;
+  if (!list) return;
+  const offset = el.scrollTop - list.offsetTop;
+  virtualStart.value = Math.max(0, Math.floor(offset / ROW_H));
+}
 
 function toSong(t: LocalAudioTrackInfo): Song {
   const song = localTrackToSong(t);
@@ -243,7 +263,13 @@ async function locateCurrentSong() {
   tab.value = 'songs';
   activeGroup.value = null;
   keyword.value = '';
-  if (visibleLimit.value <= idx) visibleLimit.value = idx + PAGE_SIZE;
+  virtualStart.value = idx;
+  await nextTick();
+  const scroller = document.querySelector('[data-local-scroll]');
+  const list = listScrollRef.value;
+  if (scroller && list) {
+    scroller.scrollTo({ top: list.offsetTop + idx * ROW_H - 240, behavior: 'smooth' });
+  }
   await nextTick();
   const id = toSong(tracks.value[idx]).id;
   const el = document.querySelector(`[data-local-song-id="${CSS.escape(id)}"]`);
@@ -300,7 +326,7 @@ onMounted(async () => {
       </div>
     </header>
 
-    <div class="flex-1 am-scroll px-4 pt-[calc(var(--safe-top)+52px)] pb-48">
+    <div class="flex-1 am-scroll px-4 pt-[calc(var(--safe-top)+52px)] pb-48" data-local-scroll @scroll.passive="onListScroll">
       <!-- 標題與操作 -->
       <div class="flex items-end justify-between gap-3 px-1 pt-2">
         <div class="min-w-0">
@@ -526,25 +552,20 @@ onMounted(async () => {
 
       <!-- 歌曲清單 -->
       <template v-else-if="tab === 'songs'">
-        <div v-if="visibleSongs.length" class="mt-4 rounded-[22px] bg-[var(--bg-card)] shadow-xs overflow-hidden" data-local-song-list>
+        <div v-if="allSongs.length" ref="listScrollRef" class="mt-4 rounded-[22px] bg-[var(--bg-card)] shadow-xs overflow-hidden" data-local-song-list>
+          <div :style="{ height: virtualPadTop + 'px' }" aria-hidden="true" />
           <div
-            v-for="(song, i) in visibleSongs"
+            v-for="{ song, index } in virtualSongs"
             :key="song.id"
             :data-local-song-id="song.id"
             :class="{ 'local-locate-flash': locateFlashId === song.id }"
+            :style="{ height: ROW_H + 'px', overflow: 'hidden' }"
           >
-            <SongRow :song="song" :index="i" show-duration @play="playFrom(visibleSongs, $event)" />
+            <SongRow :song="song" :index="index" show-duration @play="playFrom(allSongs, $event)" />
           </div>
+          <div :style="{ height: virtualPadBottom + 'px' }" aria-hidden="true" />
         </div>
         <p v-else class="mt-6 text-center text-[13px] text-[var(--text-secondary)]">找不到符合的歌曲。</p>
-        <button
-          v-if="filtered.length > visibleLimit"
-          type="button"
-          class="mt-4 w-full h-10 rounded-full bg-[var(--bg-card)] border border-[var(--hairline)] text-[13px] font-semibold text-[var(--text-primary)] am-tap tabular-nums"
-          @click="visibleLimit += PAGE_SIZE"
-        >
-          載入更多（已顯示 {{ visibleLimit }} / {{ filtered.length }} 首）
-        </button>
       </template>
 
       <!-- 專輯／歌手／資料夾分組 -->

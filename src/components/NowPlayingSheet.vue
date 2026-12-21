@@ -378,6 +378,10 @@ function onPlayClick() {
 // Ready only after the native first frame, so the static cover + fluid
 // background stay up as the poster until video is really showing.
 const motionBackdropReady = ref(false);
+// 平板分欄：原生影片在 WebView 之後，靜態封面不退場就會一直
+// 蓋住影片（封面不會動）。首幀就緒後靜幀淡出，錯誤/切歌退回。
+const tabletMotionReady = ref(false);
+watch(motionCoverSrc, () => { tabletMotionReady.value = false; });
 const motionCenterReady = ref(false);
 const motionBackdropWanted = computed(
   () =>
@@ -3476,7 +3480,9 @@ onUnmounted(() => {
                     :src="displayedCoverUrl"
                     decoding="async"
                     :alt="player.currentDisplayTitle"
-                    class="art-layer w-full h-full object-contain"
+                    class="art-layer w-full h-full object-contain np-tablet-poster"
+                    :class="{ 'is-video-ready': tabletMotionReady }"
+                    data-tablet-poster
                   />
                   <div
                     v-else
@@ -3490,6 +3496,9 @@ onUnmounted(() => {
                     :active="ui.nowPlayingOpen && player.isPlaying"
                     label="np-tablet"
                     :priority="MOTION_COVER_PRIORITY.nowPlaying"
+                    data-tablet-motion-cover
+                    @ready="tabletMotionReady = true"
+                    @error="tabletMotionReady = false"
                   />
                   <Transition name="heart-pop">
                     <div v-if="heartBurst" class="heart-burst-overlay">
@@ -4883,6 +4892,8 @@ onUnmounted(() => {
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.44), 0 6px 16px rgba(0, 0, 0, 0.26);
 }
 
+.np-tablet-poster { transition: opacity 0.35s ease; }
+.np-tablet-poster.is-video-ready { opacity: 0; }
 .np-tablet-right {
   flex: 1;
   min-width: 0;

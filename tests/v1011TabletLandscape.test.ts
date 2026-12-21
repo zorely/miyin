@@ -69,6 +69,20 @@ describe('1.0.11 平板橫屏修復', () => {
     expect(local).not.toContain('void scan(false);\n  }\n});');
   });
 
+  it('本地音樂虛擬捲動無載入更多', () => {
+    const local = read('src/views/LocalMusicView.vue');
+    expect(local).toContain('virtualSongs');
+    expect(local).toContain('virtualPadTop');
+    expect(local).not.toContain('載入更多');
+  });
+
+  it('平板橫屏動態封面靜幀退場', () => {
+    const np = read('src/components/NowPlayingSheet.vue');
+    expect(np).toContain('tabletMotionReady');
+    expect(np).toContain('data-tablet-motion-cover');
+    expect(np).toContain('.np-tablet-poster.is-video-ready { opacity: 0; }');
+  });
+
   it('3D 封面牆中央面板不用模糊封面', () => {
     const folia = read('src/components/FoliaCanvasMosaicStage.vue');
     expect(folia).not.toContain('ctx.drawImage(heroBlurCanvas');
