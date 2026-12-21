@@ -99,6 +99,12 @@ describe('1.0.11 平板橫屏修復', () => {
     expect(krc).toContain('data-lyric-pinch-indicator');
   });
 
+  it('3D 面板歌手英文名', () => {
+    const folia = read('src/components/FoliaCanvasMosaicStage.vue');
+    expect(folia).toContain('player.currentDisplayArtist');
+    expect(folia).toContain('formatArtistDisplayName');
+  });
+
   it('3D 封面牆中央面板不用模糊封面', () => {
     const folia = read('src/components/FoliaCanvasMosaicStage.vue');
     expect(folia).not.toContain('ctx.drawImage(heroBlurCanvas');

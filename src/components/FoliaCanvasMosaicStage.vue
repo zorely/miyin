@@ -9,6 +9,8 @@ import { useSettingsStore } from '@/stores/settings';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import { zhConvertVersion } from '@/utils/zhConvert';
+import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
+import { getItunesMetaOverride } from '@/services/itunes/itunesMeta';
 import {
   lyricSubMode,
   lyricSubModeLabel,
@@ -825,7 +827,15 @@ function renderCanvasFrame() {
 
     ctx.font = `500 ${Math.round(Math.max(12.5, Math.min(18, hw * 0.038)))}px ${SYSTEM_FONT}`;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
-    const artistLines = wrapCanvasText(ctx, player.displayTextOf(h.song.artist || ''), innerW, 1);
+    // 歌手 (英文名)：與播放頁同一合併規則，查不到英文不編。
+    const artistDisplay =
+      player.currentSong && h.song.id === player.currentSong.id
+        ? player.currentDisplayArtist
+        : formatArtistDisplayName(
+            player.displayTextOf(h.song.artist || ''),
+            h.song.artistEnglishName || getItunesMetaOverride(h.song)?.artistEnglishName,
+          );
+    const artistLines = wrapCanvasText(ctx, artistDisplay, innerW, 1);
     if (artistLines[0]) {
       ctx.fillText(artistLines[0], hx + pad, hy + pad + Math.round(Math.max(24, hw * 0.062)));
     }
