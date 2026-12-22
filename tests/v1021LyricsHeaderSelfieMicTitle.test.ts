@@ -37,7 +37,7 @@ describe('1.0.23 歌詞不壓標題／相機自拍／話筒滑桿／歌名完整
     const np = read('src/components/NowPlayingSheet.vue');
     expect(np).toContain('.np-karaoke-slider-pop--down { bottom: calc(100% + 10px); top: auto;');
     expect(np).toContain('width: 54px; padding: 10px 6px; border-radius: 999px;');
-    expect(np).toContain('width: 24px; height: 76px;');
+    expect(np).toContain('width: 40px; height: 96px;');
     expect(np).not.toContain('height: 120px; accent-color');
   });
 
