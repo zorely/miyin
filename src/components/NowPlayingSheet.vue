@@ -570,6 +570,8 @@ function onNpEnter(el: Element, done: () => void) {
     anim.cancel();
     node.style.transformOrigin = '';
     done();
+    // 1.0.17 展開動畫結束後重測一次，封面框以最終佈局為準
+    scheduleMeasureArtworkSlots();
   };
 }
 function onNpLeave(el: Element, done: () => void) {
@@ -1758,6 +1760,39 @@ function isBoxRectClose(a: BoxRect | null, b: BoxRect): boolean {
   );
 }
 
+// 1.0.17 迷你展開封面縮小根因：展開動畫（460ms scale sy≈0.07）
+// 進行中就量測，getBoundingClientRect 回傳縮放後尺寸，封面框被
+// 算成 120px 小圖；動畫結束 transform 移除不觸發 ResizeObserver，
+// 永遠不重測。改用 offset 佈局座標（不受 transform 影響）量測，
+// 座標系以舞台 host 左上為原點。
+function layoutRectInHost(el: HTMLElement, host: HTMLElement): BoxRect {
+  if (el === host) {
+    return { left: 0, top: 0, width: el.offsetWidth, height: el.offsetHeight };
+  }
+  let left = 0;
+  let top = 0;
+  let node: HTMLElement | null = el;
+  while (node && node !== host) {
+    left += node.offsetLeft;
+    top += node.offsetTop;
+    node = node.offsetParent as HTMLElement | null;
+  }
+  if (node === host) {
+    return { left, top, width: el.offsetWidth, height: el.offsetHeight };
+  }
+  // offset 鏈未達 host（fixed 等）：退回視覺矩形差並除以縮放比
+  const hr = host.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const sx = host.offsetWidth > 0 ? hr.width / host.offsetWidth : 1;
+  const sy = host.offsetHeight > 0 ? hr.height / host.offsetHeight : 1;
+  return {
+    left: sx > 0 ? (r.left - hr.left) / sx : r.left - hr.left,
+    top: sy > 0 ? (r.top - hr.top) / sy : r.top - hr.top,
+    width: sx > 0 ? r.width / sx : r.width,
+    height: sy > 0 ? r.height / sy : r.height,
+  };
+}
+
 function measureArtworkSlots() {
   const host = stageHostRef.value;
   const wrap = artworkWrapRef.value;
@@ -1765,8 +1800,8 @@ function measureArtworkSlots() {
   const mini = miniSlotRef.value;
   if (!host || (!wrap && !cover) || !mini) return;
 
-  const hr = host.getBoundingClientRect();
-  const mr = mini.getBoundingClientRect();
+  const hr = layoutRectInHost(host, host);
+  const mr = layoutRectInHost(mini, host);
   if (hr.width < 10 || mr.width < 10) return;
 
   const nextStage: BoxRect = { left: hr.left, top: hr.top, width: hr.width, height: hr.height };
@@ -1783,7 +1818,7 @@ function measureArtworkSlots() {
     nextCover = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
   } else {
     const boundsEl = wrap || cover!;
-    const br = boundsEl.getBoundingClientRect();
+    const br = layoutRectInHost(boundsEl, host);
     const vwCap = typeof window !== 'undefined' && window.innerWidth > 0 ? Math.min(520, window.innerWidth - 32) : 336;
     // 1.0.12 方形歌詞不被壓半行：量測邊界用 wrap 內容盒（扣底部
     // padding），方形置中在內容區而非 padding 區；塌陷退路的邊長
@@ -1817,7 +1852,7 @@ function measureArtworkSlots() {
     }
     const lyricsEl = host.querySelector<HTMLElement>('[data-np-cover-lyrics]');
     if (lyricsEl && ui.nowPlayingMode === 'cover') {
-      const lr = lyricsEl.getBoundingClientRect();
+      const lr = layoutRectInHost(lyricsEl, host);
       if (lr.height > 0 && lr.top > hr.top + 40) {
         nextCover = clampSquareAboveLimit(nextCover, lr.top - 14, hr.top + 4);
       }
@@ -3362,11 +3397,10 @@ onUnmounted(() => {
                 <button
                   v-if="showChorusJump"
                   type="button"
-                  class="np-capsule am-tap shrink-0"
+                  class="np-capsule np-capsule--gold am-tap shrink-0"
                   data-np-chorus-pill
                   @click.stop="jumpToChorus"
                 >
-                  <Icon :icon="iconSparkles" class="w-2.5 h-2.5" />
                   <span>{{ t('np.chorusJump') }}</span>
                 </button>
               </div>
@@ -3743,10 +3777,9 @@ onUnmounted(() => {
                     <button
                       v-if="showChorusJump"
                       type="button"
-                      class="px-2 py-0.5 rounded-[6px] bg-white/18 text-white/95 text-[10px] font-semibold tracking-wide border-0 inline-flex items-center gap-0.5 am-tap shrink-0"
+                      class="np-capsule np-capsule--gold am-tap shrink-0" data-np-chorus-pill
                       @click.stop="jumpToChorus"
                     >
-                      <Icon :icon="iconSparkles" class="w-2.5 h-2.5" />
                       <span>{{ t('np.chorusJump') }}</span>
                     </button>
                   </div>
@@ -5301,13 +5334,14 @@ onUnmounted(() => {
   gap: 4px;
   white-space: nowrap;
 }
-/* 1.0.16 規格膠囊金色（B）：金漸層底＋深棕字，直屏/橫屏一致 */
+/* 1.0.17 規格／跳轉副歌同色：白字金底金邊、不加粗 */
 .np-capsule--gold {
-  background: linear-gradient(135deg, #f7dc8f 0%, #e9c46a 38%, #d4af37 72%, #b8912f 100%);
-  color: #2a1f05;
-  border: 0.5px solid rgba(255, 236, 170, 0.85);
+  background: linear-gradient(135deg, #e9c46a 0%, #d4af37 55%, #b8912f 100%);
+  color: #ffffff;
+  border: 1px solid #d4af37;
   box-shadow: 0 2px 10px rgba(212, 175, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  font-weight: 700;
+  font-weight: 500;
+  text-shadow: 0 1px 2px rgba(120, 85, 10, 0.45);
 }
 .np-live-lyric-neighbor {
   max-width: 100%;

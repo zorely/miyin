@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { buildPaletteFromSamples, rgbToHsl, hexToRgb } from '@/services/playback/coverPalette';
+
+const read = (p: string) => readFileSync(p, 'utf8');
+
+describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷你展開', () => {
+  it('version 1.0.17 / versionCode 18', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.17');
+    const g = read('android/app/build.gradle');
+    expect(g).toContain('versionName "1.0.17"');
+    expect(g).toContain('versionCode 18');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.17');
+  });
+
+  it('淡粉封面主色面積加權，不被小塊飽和紅染成深紅', () => {
+    const palePink = { r: 232, g: 183, b: 190 };
+    const grey = { r: 168, g: 170, b: 164 };
+    const saturatedRed = { r: 200, g: 20, b: 30 };
+    const samples = [
+      ...Array.from({ length: 60 }, () => palePink),
+      ...Array.from({ length: 30 }, () => grey),
+      ...Array.from({ length: 10 }, () => saturatedRed),
+    ];
+    const palette = buildPaletteFromSamples(samples);
+    const fluid = hexToRgb(palette.fluidColors[0]!)!;
+    const hsl = rgbToHsl(fluid);
+    // 主色相應接近淡粉（約 350°）且飽和度不被硬拉高
+    expect(Math.min(Math.abs(hsl.h - 350), 360 - Math.abs(hsl.h - 350))).toBeLessThan(25);
+    expect(hsl.s).toBeLessThan(0.45);
+    const dominant = rgbToHsl(hexToRgb(palette.dominant!)!);
+    expect(dominant.s).toBeLessThan(0.45);
+  });
+
+  it('規格膠囊上 24Bit 48kHz 下 ALAC，歌名右移', () => {
+    const ls = read('src/components/LandscapeStudioStage.vue');
+    expect(ls).toContain("return rest ? [rest, format] : [format];");
+    expect(ls).toContain('上「24Bit 48kHz」下「ALAC」');
+    expect(ls).toContain('.ls-deck-title,\n.ls-compact-deck.ls-compact-deck > div.ls-deck-artist { margin-left: 8px; }');
+  });
+
+  it('右邊同張專輯圖模糊融合，詞軸開啟也自動隱藏', () => {
+    const ls = read('src/components/LandscapeStudioStage.vue');
+    expect(ls).toContain('lsCoverFusionStyle');
+    expect(ls).toContain('var(--ls-cover-url, none)');
+    expect(ls).toContain('filter: blur(56px) saturate(1.15) brightness(0.72)');
+    expect(ls).toContain('showOffsetBar = !showOffsetBar; revealHud(true)');
+    expect(ls).not.toContain('revealHud(!showOffsetBar)');
+    expect(ls).toContain('showOffsetBar.value = false;');
+  });
+
+  it('跳轉副歌金色同系去圖標，規格同色', () => {
+    const np = read('src/components/NowPlayingSheet.vue');
+    expect(np.match(/np-capsule--gold am-tap shrink-0"\s+data-np-chorus-pill/g)?.length).toBe(2);
+    expect(np).not.toMatch(/iconSparkles[^>]*>\s*<span>\{\{ t\('np\.chorusJump'\)/);
+    const ls = read('src/components/LandscapeStudioStage.vue');
+    expect(ls).toContain('規格與跳轉副歌同色：白字金底金邊、不加粗');
+    expect(np).toContain('白字金底金邊、不加粗');
+  });
+
+  it('迷你展開量測用佈局座標不受動畫縮放影響', () => {
+    const np = read('src/components/NowPlayingSheet.vue');
+    expect(np).toContain('function layoutRectInHost');
+    expect(np).toContain('const hr = layoutRectInHost(host, host);');
+    expect(np).toContain('const br = layoutRectInHost(boundsEl, host);');
+    expect(np).toContain('展開動畫結束後重測一次');
+  });
+});

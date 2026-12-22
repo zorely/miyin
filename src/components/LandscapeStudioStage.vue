@@ -237,6 +237,7 @@ function scheduleHudAutoHide() {
     if (lsMenuOpen.value || rightPane.value === 'queue') { scheduleHudAutoHide(); return; }
     if (!scrubbing.value) {
       hudVisible.value = false;
+      showOffsetBar.value = false;
     }
   }, 2500);
 }
@@ -589,18 +590,25 @@ const motionCoverSrc = computed(() => {
 });
 // 1.0.16 浮條不要 HR 圖標：歌名後不再顯示 HR/HiFi/AAC 徽章。
 // Spec label (v2.8.1): format first, one place — under the artist.
+// 1.0.17 右邊融合：同一張專輯圖模糊放大鋪底＋主色漸層壓暗，
+// 右欄顏色直接來自封面本身，不再靠猜主色染成一塊色。
+const lsCoverFusionStyle = computed(() => {
+  const url = (props.displayedCoverUrl || '').trim();
+  if (!url) return undefined;
+  return { '--ls-cover-url': `url("${url.replace(/"/g, '%22')}")` } as Record<string, string>;
+});
 const currentSpecLabel = computed(() => formatSpecLabel(player.displayAudioSpec));
-// 1.0.16 規格膠囊兩行置中：第一行格式/位深，第二行取樣率。
+// 1.0.17 規格膠囊兩行：上「24Bit 48kHz」下「ALAC」（使用者定版），
+// 數字與單位不留空格；AAC 等同理（256kbps 44.1kHz / AAC）。
 const currentSpecLines = computed(() => {
   const label = currentSpecLabel.value.trim();
-  const m = label.match(/^(.*?)\s+([\d.]+\s*kHz)$/i);
-  if (m) return [m[1], m[2]];
-  const parts = label.split(/\s+/);
-  if (parts.length > 1) {
-    const mid = Math.ceil(parts.length / 2);
-    return [parts.slice(0, mid).join(' '), parts.slice(mid).join(' ')];
-  }
-  return [label];
+  const m = label.match(/^([A-Za-z][A-Za-z0-9-]*)(?:\s+(.*))?$/);
+  if (!m) return [label];
+  const format = m[1];
+  const rest = (m[2] || '')
+    .replace(/(\d+(?:\.\d+)?)\s+(Bit|kHz|kbps|MHz|Hz)/gi, '$1$2')
+    .trim();
+  return rest ? [rest, format] : [format];
 });
 // v2.6.3: Atmos badge in the title slot (Atmos first, HR/HiFi beside
 // it), not in the row under the artist where it pressed onto the
@@ -670,7 +678,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="player.currentSong" class="ls-root" :class="{ 'is-hud-hidden': !hudVisible }" data-landscape-studio @click="onRootTap">
+  <div v-if="player.currentSong" class="ls-root" :class="{ 'is-hud-hidden': !hudVisible }" :style="lsCoverFusionStyle" data-landscape-studio @click="onRootTap">
     <!-- Minimal Auto-Hiding Corner Capsule HUD (ZERO center top-bar occlusion!) -->
     <div
       class="ls-corner-hud"
@@ -687,7 +695,7 @@ onUnmounted(() => {
             :class="{ 'is-on': showOffsetBar || currentLyricOffsetMs !== 0 }"
             data-landscape-lyric-offset-btn
             :aria-expanded="showOffsetBar"
-            @click="showOffsetBar = !showOffsetBar; revealHud(!showOffsetBar); echoSystem.haptic('selection')"
+            @click="showOffsetBar = !showOffsetBar; revealHud(true); echoSystem.haptic('selection')"
           >
             {{ currentLyricOffsetMs !== 0 ? lyricOffsetLabel : t('np.lyricOffset') }}
           </button>
@@ -1984,13 +1992,13 @@ onUnmounted(() => {
 .ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule--frosted {
   height: 38px; padding: 4px 10px; border-radius: 14px;
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  background: rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(18px) saturate(1.6);
-  border: 1px solid rgba(212, 175, 55, 0.9); /* 金邊 */
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.22);
-  color: #f7dc8f; text-align: center;
+  /* 1.0.17 規格與跳轉副歌同色：白字金底金邊、不加粗 */
+  background: linear-gradient(135deg, #e9c46a 0%, #d4af37 55%, #b8912f 100%);
+  border: 1px solid #d4af37; /* 金邊 */
+  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  color: #ffffff; text-align: center; font-weight: 500; text-shadow: 0 1px 2px rgba(120, 85, 10, 0.45);
 }
-.ls-spec-row { display: block; font-size: 10px; line-height: 1.25; font-weight: 700; text-align: center; white-space: nowrap; }
+.ls-spec-row { display: block; font-size: 10px; line-height: 1.25; font-weight: 500; text-align: center; white-space: nowrap; }
 @media (max-width: 899px) {
   .ls-compact-deck.ls-compact-deck {
     grid-template-columns: minmax(104px, 1fr) auto minmax(84px, 1.1fr) auto;
@@ -2022,4 +2030,28 @@ onUnmounted(() => {
     grid-template-columns: minmax(92px, 1fr) auto minmax(72px, 1fr) auto;
   }
 }
+
+/* ===== 1.0.17 右邊封面融合＋歌名右移 =====
+   根因：右欄只有 --fluid 主色漸層，主色又取最鮮豔像素，
+   淡粉封面右邊變一整塊深紅、與封面硬邊。修：同一張專輯圖
+   模糊放大鋪滿全屏底層（左封面蓋其上、右欄透出模糊延伸），
+   再疊主色漸層壓暗保歌詞可讀，左右同源融合無直縫。 */
+.ls-root::before {
+  content: '';
+  position: absolute;
+  inset: -60px;
+  z-index: 0;
+  background-image:
+    linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--fluid-3, #101418) 42%, transparent) 62%, color-mix(in srgb, var(--fluid-3, #101418) 62%, transparent) 100%),
+    var(--ls-cover-url, none);
+  background-size: cover;
+  background-position: center;
+  filter: blur(56px) saturate(1.15) brightness(0.72);
+  pointer-events: none;
+}
+.ls-root > * { position: relative; z-index: 1; }
+.ls-root > .ls-corner-hud { position: absolute; z-index: 50; }
+/* 歌名右移一點點（歌手居中同步右移） */
+.ls-compact-deck.ls-compact-deck .ls-deck-title,
+.ls-compact-deck.ls-compact-deck > div.ls-deck-artist { margin-left: 8px; }
 </style>

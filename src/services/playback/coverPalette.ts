@@ -112,7 +112,25 @@ export function resolveAccentForeground(hex: string): '#0f172a' | '#ffffff' {
 export function buildPaletteFromSamples(samples: Rgb[]): CoverPalette {
   if (!samples.length) return DEFAULT_APPLE_PALETTE;
 
-  // Score by vibrance so grays/blacks/whites don't dominate
+  // 1.0.17 面積加權主色：舊版只挑「最鮮豔的一個像素」，
+  // 淡粉封面裡一小塊飽和紅就把整片右欄染成深紅，與封面不搭。
+  // 改以量化色桶的面積（像素數）決定主色，鮮豔色只供 accent。
+  const buckets = new Map<string, { r: number; g: number; b: number; n: number }>();
+  for (const rgb of samples) {
+    const key = `${rgb.r >> 5},${rgb.g >> 5},${rgb.b >> 5}`;
+    const bucket = buckets.get(key) || { r: 0, g: 0, b: 0, n: 0 };
+    bucket.r += rgb.r; bucket.g += rgb.g; bucket.b += rgb.b; bucket.n += 1;
+    buckets.set(key, bucket);
+  }
+  const areaColors = [...buckets.values()]
+    .sort((a, b) => b.n - a.n)
+    .map((bucket) => rgbToHsl({
+      r: bucket.r / bucket.n,
+      g: bucket.g / bucket.n,
+      b: bucket.b / bucket.n,
+    }));
+  const primary = areaColors[0];
+
   const scored = samples
     .map((rgb) => {
       const hsl = rgbToHsl(rgb);
@@ -121,63 +139,53 @@ export function buildPaletteFromSamples(samples: Rgb[]): CoverPalette {
       return { rgb, hsl, score };
     })
     .sort((a, b) => b.score - a.score);
-
-  const primary = scored[0].hsl;
-  // If cover is nearly monochrome, fall back gracefully to Apple Coral Red for accent
-  const isMonochrome = primary.s < 0.14;
-  const isBrightHue = primary.h >= 42 && primary.h <= 188;
+  const vibrant = scored[0].hsl;
+  const isMonochrome = vibrant.s < 0.14;
+  const isBrightHue = vibrant.h >= 42 && vibrant.h <= 188;
   const accentLight = isMonochrome
     ? DEFAULT_APPLE_PALETTE.accentLight
     : hslToHex({
-        h: primary.h,
-        s: Math.max(0.58, Math.min(0.86, primary.s * 1.15)),
+        h: vibrant.h,
+        s: Math.max(0.58, Math.min(0.86, vibrant.s * 1.15)),
         l: isBrightHue
-          ? Math.max(0.32, Math.min(0.41, primary.l))
-          : Math.max(0.36, Math.min(0.47, primary.l)),
+          ? Math.max(0.32, Math.min(0.41, vibrant.l))
+          : Math.max(0.36, Math.min(0.47, vibrant.l)),
       });
-
   const accentDark = isMonochrome
     ? DEFAULT_APPLE_PALETTE.accentDark
     : hslToHex({
-        h: primary.h,
-        s: Math.max(0.65, Math.min(0.92, primary.s * 1.2)),
+        h: vibrant.h,
+        s: Math.max(0.65, Math.min(0.92, vibrant.s * 1.2)),
         l: isBrightHue
-          ? Math.max(0.52, Math.min(0.62, primary.l + 0.1))
-          : Math.max(0.56, Math.min(0.68, primary.l + 0.14)),
+          ? Math.max(0.52, Math.min(0.62, vibrant.l + 0.1))
+          : Math.max(0.56, Math.min(0.68, vibrant.l + 0.14)),
       });
 
-  // Pick 4 distinct hue-spaced dark ambient stops for the fluid backdrop
+  // Fluid 停點取面積前幾大的色桶（色相拉開），飽和度跟隨原圖
+  // 不再硬拉到 0.36 以上：淡色封面保持淡色系，只壓暗保歌詞可讀。
   const chosen: Hsl[] = [primary];
-  for (const item of scored) {
+  for (const hsl of areaColors.slice(1)) {
     if (chosen.length >= 4) break;
-    const minHueGap = Math.min(...chosen.map((c) => Math.min(Math.abs(c.h - item.hsl.h), 360 - Math.abs(c.h - item.hsl.h))));
-    if (minHueGap >= 28 || item.score > 0.35) {
-      chosen.push(item.hsl);
-    }
+    const minHueGap = Math.min(...chosen.map((c) => Math.min(Math.abs(c.h - hsl.h), 360 - Math.abs(c.h - hsl.h))));
+    if (minHueGap >= 24) chosen.push(hsl);
   }
   while (chosen.length < 4) {
     const base = chosen[chosen.length - 1];
-    chosen.push({ h: (base.h + 42) % 360, s: Math.max(0.28, base.s * 0.85), l: 0.24 });
+    chosen.push({ h: base.h, s: base.s * 0.9, l: 0.24 });
   }
-
   const fluid = chosen.slice(0, 4).map((hsl, i) =>
     hslToHex({
       h: hsl.h,
-      s: Math.max(0.36, Math.min(0.84, hsl.s * 1.08)),
-      l: i === 0 ? 0.34 : i === 1 ? 0.26 : i === 2 ? 0.17 : 0.28,
+      s: Math.min(0.62, hsl.s * 0.85),
+      l: i === 0 ? 0.36 : i === 1 ? 0.28 : i === 2 ? 0.19 : 0.3,
     }),
   ) as [string, string, string, string];
 
-  // Dominant colour at near-natural lightness for detail-page backdrops:
-  // a mint cover stays mint, a purple cover stays purple. Lightness is only
-  // clamped away from extremes so ink contrast stays readable.
-  const dominant = isMonochrome
-    ? hslToHex({ h: primary.h, s: Math.min(0.18, primary.s), l: Math.max(0.3, Math.min(0.72, primary.l)) })
-    : hslToHex({
-        h: primary.h,
-        s: Math.max(0.32, Math.min(0.88, primary.s * 1.05)),
-        l: Math.max(0.3, Math.min(0.72, primary.l)),
-      });
+  const dominant = hslToHex({
+    h: primary.h,
+    s: Math.min(0.72, primary.s * 0.85),
+    l: Math.max(0.3, Math.min(0.72, primary.l)),
+  });
 
   return {
     accentLight,
