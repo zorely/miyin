@@ -39,6 +39,6 @@ describe('1.0.7 橫屏 Duo 按鈕自動隱藏', () => {
     expect(ls).toContain("'is-hidden': !hudVisible");
     expect(ls).not.toContain("!hudVisible && mode === 'studio'");
     expect(ls).toContain('}, 2500);');
-    expect(ls).toContain('@click="revealHud(true)"');
+    expect(ls).toContain('@click="onRootTap"');
   });
 });
