@@ -414,7 +414,7 @@ export const usePlayerStore = defineStore('player', () => {
 
   const lyrics = computed<ParsedLyrics>(() => {
     const raw = rawLyrics.value;
-    // 1.0.14 繁體介面歌詞一律繁體：zh-TW 不受開關保存值影響，
+    // 1.0.15 繁體介面歌詞一律繁體：zh-TW 不受開關保存值影響，
     // 不再出現作词/习惯了孤单等簡體歌詞。
     const wantTraditional =
       settingsStore.lyricsToTraditional ||

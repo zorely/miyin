@@ -249,7 +249,7 @@ function revealHud(autoHide = true) {
   else clearHudTimer();
 }
 
-// 1.0.14 根層點按只負責喚出：舊版根層 @click 無條件 revealHud，
+// 1.0.15 根層點按只負責喚出：舊版根層 @click 無條件 revealHud，
  // 歌詞 tap-blank 的 toggleHud 隱藏後事件冒泡到根層立刻又喚出，
  // 左上/右上/浮條永遠隱藏不了。
 function onRootTap() {
@@ -1811,7 +1811,7 @@ onUnmounted(() => {
   .ls-compact-deck { padding: 8px 20px; }
 }
 
-/* ===== 1.0.14 橫屏浮條像 Apple 縮小（真單行薄條）=====
+/* ===== 1.0.15 橫屏浮條像 Apple 縮小（真單行薄條）=====
    根因：舊覆寫層選擇器權重更高（> div:nth-of-type(2)／
    > div:has(> .np-capsule)），1.0.13 單行規則被蓋掉，歌手與
    規格被擠到第二列，再被 translateY 推出浮條外（歌手被切）。
@@ -1865,5 +1865,84 @@ onUnmounted(() => {
   .ls-compact-deck.ls-compact-deck .ls-transport-row { grid-column: 3; }
   .ls-compact-deck.ls-compact-deck .ls-mini-btn { width: 30px; height: 30px; }
   .ls-compact-deck.ls-compact-deck .ls-play-btn { width: 38px; height: 38px; }
+}
+
+/* ===== 1.0.15 浮條再縮短變薄＋暫停鍵去圓圈＋右邊主色融合 =====
+   真機：浮條寬 880–980px 幾乎全屏太長、58px 加白色圓形暫停鍵
+   （42px 白底圓＋陰影）視覺太厚；歌名欄 0.9fr 太窄，Atmos 徽章
+   擠壓歌名只剩「怪我只」；右邊背景 linear 硬停點＋封面遮罩實色
+   收尾，在封面右緣形成一塊色塊直縫。
+   修：浮條收至 min(680px, 78vw) 置中、高 46px；暫停鍵背景圓圈
+   與陰影全去，只留白色圖示；歌名欄加寬（1.15fr）、進度欄收窄，
+   歌名在徽章左側跑馬燈不被壓；右邊用專輯封面主色（--fluid-*，
+   player palette 寫入根層）多層 radial 漸變融合，封面遮罩漸變
+   到透明，不再有色塊直縫；HUD 隱藏加 visibility 真正消失。 */
+.ls-root {
+  background:
+    radial-gradient(80% 120% at 84% 8%, color-mix(in srgb, var(--fluid-2, #223) 62%, transparent) 0%, transparent 62%),
+    radial-gradient(70% 110% at 58% 96%, color-mix(in srgb, var(--fluid-1, #223) 48%, transparent) 0%, transparent 60%),
+    linear-gradient(100deg,
+      color-mix(in srgb, var(--fluid-3, #101418) 88%, black) 0%,
+      color-mix(in srgb, var(--fluid-3, #101418) 72%, black) 46%,
+      color-mix(in srgb, var(--fluid-2, #101418) 58%, black) 78%,
+      color-mix(in srgb, var(--fluid-3, #101418) 80%, black) 100%);
+}
+.ls-cover-card::after {
+  background:
+    linear-gradient(90deg, transparent 52%, color-mix(in srgb, var(--fluid-3, #101418) 34%, transparent) 82%, color-mix(in srgb, var(--fluid-3, #101418) 58%, transparent) 100%),
+    linear-gradient(0deg, color-mix(in srgb, var(--fluid-3, #101418) 52%, transparent) 0%, transparent 32%);
+}
+.ls-cover-card {
+  position: relative; z-index: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 68%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 68%, transparent 100%);
+}
+/* 動態封面置底層，不遮浮條：封面/影片 z0，浮條 z60 永遠在上 */
+.ls-cover-card :deep(.motion-cover-anchor),
+.ls-cover-card :deep(.motion-cover-video) { z-index: 0; }
+.ls-compact-deck.ls-compact-deck { z-index: 60; }
+.ls-right-col { background: transparent; }
+.ls-compact-deck.ls-compact-deck {
+  width: min(680px, 78vw);
+  height: 46px; padding: 3px 14px;
+  grid-template-columns: minmax(158px, 1.15fr) minmax(128px, 1.25fr) auto auto;
+  column-gap: clamp(10px, 1.6vw, 18px);
+  bottom: max(var(--safe-bottom), 12px);
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-title { gap: 5px; overflow: hidden; }
+.ls-compact-deck.ls-compact-deck .ls-deck-title .title-badge-row__title {
+  flex: 1 1 auto; min-width: 0; overflow: hidden;
+  font-size: 13px; line-height: 1.2;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-title > :not(.title-badge-row__title) {
+  flex: none; transform: scale(0.88); transform-origin: left center;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-artist button { font-size: 10.5px; line-height: 1.2; }
+.ls-compact-deck.ls-compact-deck .ls-scrub-block { gap: 7px; }
+.ls-compact-deck.ls-compact-deck .ls-scrub-times { font-size: 10px; }
+.ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule { padding: 2px 7px; font-size: 10px; }
+.ls-compact-deck.ls-compact-deck .ls-transport-row { gap: 0; }
+.ls-compact-deck.ls-compact-deck .ls-mini-btn { width: 30px; height: 30px; }
+.ls-compact-deck.ls-compact-deck .ls-mini-btn svg { width: 21px; height: 21px; }
+.ls-compact-deck.ls-compact-deck .ls-play-btn {
+  width: 36px; height: 36px;
+  background: transparent; box-shadow: none; border-radius: 0; color: #fff;
+}
+.ls-compact-deck.ls-compact-deck .ls-play-btn svg { width: 26px; height: 26px; }
+.ls-corner-hud.is-hidden,
+.ls-right-header.is-hidden,
+.ls-art-style-btn.is-hidden { visibility: hidden; }
+.ls-compact-deck.is-hidden {
+  visibility: hidden;
+  transition: opacity 260ms ease, transform 300ms var(--spring-ease, ease), visibility 0s 300ms;
+}
+@media (max-width: 899px) {
+  .ls-compact-deck.ls-compact-deck {
+    width: min(620px, calc(100vw - 72px));
+    height: 44px; padding: 3px 12px;
+    grid-template-columns: minmax(132px, 1.15fr) minmax(104px, 1.2fr) auto;
+  }
+  .ls-compact-deck.ls-compact-deck .ls-mini-btn { width: 28px; height: 28px; }
+  .ls-compact-deck.ls-compact-deck .ls-play-btn { width: 34px; height: 34px; }
 }
 </style>
