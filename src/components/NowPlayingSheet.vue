@@ -98,6 +98,7 @@ import {
 import {
   animatedArtworkVersion,
   ensureAnimatedArtworkLoaded,
+  fetchAndCacheAnimatedArtwork,
   motionCoverPairForSong,
   pickMotionCoverSrc,
   type MotionCoverPair,
@@ -284,6 +285,30 @@ function motionCoverPairFor(song: typeof player.currentSong): MotionCoverPair {
   return motionCoverPairForSong(song, settings.animatedArtworkEnabled);
 }
 const motionCoverPair = computed(() => motionCoverPairFor(player.currentSong));
+// 1.0.15 動態封面沒有就自動抓取、無需授權：切歌後本地無 tall/square、
+// 快取也沒有時，背景靜默抓一次（同專輯本 session 只試一次，失敗退
+// 靜態不打擾）；設定關閉動態封面/抓取時不抓。抓到後 pair 自動接上。
+const autoFetchTried = new Set<string>();
+watch(
+  () => player.currentSong,
+  (song) => {
+    if (!song || !settings.motionCoverEnabled || !settings.animatedArtworkEnabled) return;
+    if (!isLocalSong(song)) return;
+    const artist = String(song.artist || '').trim();
+    const album = String(song.album || '').trim();
+    if (!artist || !album) return;
+    const key = `${artist}|${album}`.toLowerCase();
+    if (autoFetchTried.has(key)) return;
+    void ensureAnimatedArtworkLoaded().then(() => {
+      const pair = motionCoverPairFor(player.currentSong);
+      if (pair.square || pair.tall) return;
+      if (autoFetchTried.has(key)) return;
+      autoFetchTried.add(key);
+      void fetchAndCacheAnimatedArtwork(artist, album).catch(() => undefined);
+    });
+  },
+  { immediate: true },
+);
 const motionCoverSrc = computed(() => pickMotionCoverSrc(motionCoverPair.value, 'square'));
 const motionCoverTallSrc = computed(() => pickMotionCoverSrc(motionCoverPair.value, 'tall'));
 const motionCoverActive = computed(

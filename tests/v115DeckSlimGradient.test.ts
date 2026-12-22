@@ -38,6 +38,20 @@ describe('1.0.15 浮條縮短變薄/去圓圈/主色融合', () => {
     expect(tail).toContain('動態封面置底層，不遮浮條');
     expect(tail).toContain('.ls-compact-deck.ls-compact-deck { z-index: 60; }');
   });
+  it('本地同資料夾 tall/square 自動成對', () => {
+    const mc = read('android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCover.kt');
+    expect(mc).toContain('fun choosePair');
+    expect(mc).toContain('Variant.TALL');
+    const aa = read('src/services/animatedArtwork/animatedArtwork.ts');
+    expect(aa).toContain('motionCoverSquare');
+    expect(aa).toContain('motionCoverTall');
+  });
+  it('動態封面沒有就自動抓取無需授權', () => {
+    const np = read('src/components/NowPlayingSheet.vue');
+    expect(np).toContain('動態封面沒有就自動抓取、無需授權');
+    expect(np).toContain('fetchAndCacheAnimatedArtwork(artist, album)');
+    expect(np).toContain('autoFetchTried');
+  });
   it('歌手英文名同步（歌手 (英文名)）', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
     expect(ls).toContain('player.currentDisplayArtist');

@@ -76,6 +76,8 @@ export function localTrackToSong(track: LocalAudioTrackInfo): Song {
     sampleRate: track.sampleRate || undefined,
     bitrateKbps: track.bitrateKbps || undefined,
     motionCover: track.motionCover || undefined,
+    motionCoverSquare: (track as { motionCoverSquare?: string }).motionCoverSquare || undefined,
+    motionCoverTall: (track as { motionCoverTall?: string }).motionCoverTall || undefined,
     isItunesPurchase: track.isItunesPurchase || undefined,
     isAppleDigitalMaster: track.isAppleDigitalMaster || undefined,
     isDolbyAtmos: track.isDolbyAtmos || undefined,

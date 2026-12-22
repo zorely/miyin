@@ -2778,7 +2778,7 @@ class EchoSystemPlugin : Plugin() {
             queue.addLast(Triple(rootDocId, baseRelPath, 0))
             // Album-folder motion covers by folder, so disc subfolders
             // inherit the album root's cover.mp4 (BFS: parents first).
-            val motionCoverByFolder = HashMap<String, String>()
+            val motionCoverByFolder = HashMap<String, MotionCover.Pair>()
 
             while (queue.isNotEmpty()) {
                 if (android.os.SystemClock.elapsedRealtime() > deadlineMs) break
@@ -2955,18 +2955,22 @@ class EchoSystemPlugin : Plugin() {
                         }
                     }
                     if (dirMotionCandidates.isNotEmpty()) {
-                        MotionCover.choose(dirMotionCandidates, curRelPath)?.let { chosen ->
-                            motionCoverByFolder[curRelPath] = chosen.uri
+                        MotionCover.choosePair(dirMotionCandidates, curRelPath)?.let { pair ->
+                            motionCoverByFolder[curRelPath] = pair
                         }
                     }
                     if (dirTrackObjs.isNotEmpty()) {
                         // Own folder first, then the nearest ancestor
                         // (album root cover for disc subfolders).
-                        val inherited = MotionCover.inheritFolderCover(
+                        val inherited = MotionCover.inheritFolderPair(
                             curRelPath, motionCoverByFolder,
                         )
                         if (inherited != null) {
-                            for (obj in dirTrackObjs) obj.put("motionCover", inherited)
+                            for (obj in dirTrackObjs) {
+                                obj.put("motionCover", inherited.square)
+                                obj.put("motionCoverSquare", inherited.square)
+                                obj.put("motionCoverTall", inherited.tall)
+                            }
                         }
                     }
                 } catch (_: Exception) {
@@ -3095,15 +3099,18 @@ class EchoSystemPlugin : Plugin() {
             if (!useRelativePath) break // legacy path scanned the whole index once
         }
         if (candidatesByFolder.isEmpty()) return
-        val uriByFolder = HashMap<String, String>()
+        val uriByFolder = HashMap<String, MotionCover.Pair>()
         for ((folder, candidates) in candidatesByFolder) {
-            val chosen = MotionCover.choose(candidates, folder) ?: continue
-            uriByFolder[folder] = chosen.uri
+            val pair = MotionCover.choosePair(candidates, folder) ?: continue
+            uriByFolder[folder] = pair
         }
         if (uriByFolder.isEmpty()) return
         for ((trackObj, folder) in trackFolders) {
-            MotionCover.inheritFolderCover(folder, uriByFolder)
-                ?.let { trackObj.put("motionCover", it) }
+            MotionCover.inheritFolderPair(folder, uriByFolder)?.let { pair ->
+                trackObj.put("motionCover", pair.square)
+                trackObj.put("motionCoverSquare", pair.square)
+                trackObj.put("motionCoverTall", pair.tall)
+            }
         }
     }
 

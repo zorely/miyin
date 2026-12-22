@@ -754,9 +754,10 @@ export function isExplicitLocalMotionCover(src: string, album: string): boolean 
   let name = clean.split('/').pop() || '';
   try { name = decodeURIComponent(name); } catch { /* keep raw */ }
   const base = name.replace(/\.[^.]+$/, '').trim().toLowerCase();
-  if (['cover', 'folder', 'artwork', 'animated', 'motion', 'front'].includes(base)) return true;
+  if (['cover', 'folder', 'artwork', 'animated', 'motion', 'front', 'tall', 'square'].includes(base)) return true;
   const tokens = base.split(/[^a-z0-9]+/).filter(Boolean);
   if (tokens.some((t) => ['cover', 'artwork', 'animated'].includes(t))) return true;
+  if (tokens.some((t) => ['tall', 'square'].includes(t)) && tokens.length <= 3) return true;
   const albumCore = artworkAlbumCore(album || '');
   if (albumCore.length >= 2 && normalizeArtworkName(base).includes(albumCore)) return true;
   return false;
@@ -765,6 +766,8 @@ export function isExplicitLocalMotionCover(src: string, album: string): boolean 
 export type MotionCoverSongInput =
   | {
       motionCover?: string | null;
+      motionCoverSquare?: string | null;
+      motionCoverTall?: string | null;
       artist?: string | null;
       album?: string | null;
       artistEnglishName?: string | null;
@@ -798,9 +801,18 @@ export function motionCoverSourceForSong(
     fromCacheFile: false,
   };
   if (!song) return none;
+  const localSquare = isExplicitLocalMotionCover(song.motionCoverSquare || '', song.album || '')
+    ? String(song.motionCoverSquare || '').trim() : '';
+  const localTall = isExplicitLocalMotionCover(song.motionCoverTall || '', song.album || '')
+    ? String(song.motionCoverTall || '').trim() : '';
   const localOk = isExplicitLocalMotionCover(song.motionCover || '', song.album || '');
-  if (localOk && song.motionCover) {
-    const pair = resolveMotionCoverPair({ localMotionCover: song.motionCover }, null);
+  if (localSquare || localTall || (localOk && song.motionCover)) {
+    const generic = localOk ? String(song.motionCover || '').trim() : '';
+    const pair: MotionCoverPair = {
+      square: localSquare || generic || localTall,
+      tall: localTall || generic || localSquare,
+      fromCache: false,
+    };
     return {
       pair,
       kind: 'local',

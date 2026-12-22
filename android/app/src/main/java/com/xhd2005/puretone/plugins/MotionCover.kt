@@ -106,6 +106,51 @@ object MotionCover {
         return false
     }
 
+    /** 同資料夾 tall/square 自動成對：檔名 token 判定版本。 */
+    enum class Variant { SQUARE, TALL, GENERIC }
+    data class Pair(val square: String, val tall: String)
+
+    fun variantOf(displayName: String): Variant {
+        val base = displayName.substringBeforeLast('.').trim().lowercase()
+        val tokens = base.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        if (tokens.any { it in setOf("tall", "portrait", "vertical") } ||
+            base.contains("3x4") || base.contains("3-4")) return Variant.TALL
+        if (tokens.any { it == "square" } || base.contains("1x1")) return Variant.SQUARE
+        return Variant.GENERIC
+    }
+
+    /** tall/square 各選一支，缺的版本用通用 cover 補；都沒有回 null。 */
+    fun choosePair(candidates: List<Candidate>, folderName: String = ""): Pair? {
+        val matched = candidates
+            .filter { isMotionCoverCandidate(it.displayName, it.sizeBytes) }
+            .filter { isAlbumMatchedCover(it.displayName, folderName) }
+        if (matched.isEmpty()) return null
+        val square = choose(matched.filter { variantOf(it.displayName) == Variant.SQUARE }, folderName)
+        val tall = choose(matched.filter { variantOf(it.displayName) == Variant.TALL }, folderName)
+        val generic = choose(matched.filter { variantOf(it.displayName) == Variant.GENERIC }, folderName)
+        val sq = square?.uri ?: generic?.uri ?: tall?.uri ?: return null
+        val ta = tall?.uri ?: generic?.uri ?: square?.uri ?: return null
+        return Pair(sq, ta)
+    }
+
+    fun inheritFolderPair(folder: String, chosenByFolder: Map<String, Pair>): Pair? {
+        val byLower = HashMap<String, Pair>(chosenByFolder.size)
+        for ((key, value) in chosenByFolder) {
+            val lower = key.trim().trim('/').lowercase()
+            if (!byLower.containsKey(lower)) byLower[lower] = value
+        }
+        var current = folder.trim().trim('/')
+        var hops = 0
+        while (current.isNotEmpty() && hops <= 1) {
+            hops += 1
+            byLower[current.lowercase()]?.let { return it }
+            val cut = current.lastIndexOf('/')
+            if (cut < 0) break
+            current = current.substring(0, cut)
+        }
+        return null
+    }
+
     fun choose(candidates: List<Candidate>, folderName: String = ""): Candidate? =
         candidates
             .filter { isMotionCoverCandidate(it.displayName, it.sizeBytes) }
@@ -127,7 +172,7 @@ object MotionCover {
      */
     fun isCoverNamed(displayName: String): Boolean {
         val base = displayName.substringBeforeLast('.').trim().lowercase()
-        if (base in setOf("cover", "folder", "artwork", "animated", "motion", "front")) {
+        if (base in setOf("cover", "folder", "artwork", "animated", "motion", "front", "tall", "square")) {
             return true
         }
         val tokens = base.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }

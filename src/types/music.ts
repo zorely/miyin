@@ -61,6 +61,8 @@ export interface Song {
    * never a remote URL (local playback stays zero-network).
    */
   motionCover?: string;
+  motionCoverSquare?: string;
+  motionCoverTall?: string;
   /** iTunes purchase-atom evidence in the file (codec layer detection). */
   isItunesPurchase?: boolean;
   /** Apple Digital Master file-atom evidence; never inferred from purchase alone. */
