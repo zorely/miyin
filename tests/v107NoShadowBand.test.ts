@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.7 去陰影帶＋整體下移', () => {
   it('版號 1.0.10 / versionCode 13', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.27');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.28');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.27"');
-    expect(g).toContain('versionCode 28');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.27');
+    expect(g).toContain('versionName "1.0.28"');
+    expect(g).toContain('versionCode 29');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.28');
   });
   it('scrim 延伸覆蓋控制區到螢幕底部，無 0.97 黑帶硬邊', () => {
     const np = read('src/components/NowPlayingSheet.vue');

@@ -11,7 +11,7 @@ export const APP_REPO = 'zorely/miyin';
 export const APP_REPO_URL = `https://github.com/${APP_REPO}`;
 export const APP_RELEASES_URL = `${APP_REPO_URL}/releases`;
 export const APP_AUTHOR = 'zorely';
-export const FALLBACK_APP_VERSION = '1.0.27';
+export const FALLBACK_APP_VERSION = '1.0.28';
 
 const LAST_CHECK_KEY = 'update.lastCheckAt.v1';
 const SKIPPED_VERSION_KEY = 'update.skippedVersion.v1';

@@ -3632,7 +3632,7 @@ onUnmounted(() => {
               >{{ word.text }}</span>
             </span>
             <span v-else-if="liveLyricLine" class="np-live-lyric-text is-sung">{{ liveLyricLine.text }}</span>
-            <span v-if="liveLyricLine?.next" class="np-live-lyric-neighbor" data-np-live-lyric-next>{{ liveLyricLine.next }}</span>
+            <!-- 1.0.28 翻譯/發音緊跟當前主歌詞下面，不被下一句隔開 -->
             <span
               v-if="liveLyricLine?.romanization"
               class="np-live-lyric-sub"
@@ -3643,6 +3643,7 @@ onUnmounted(() => {
               class="np-live-lyric-sub"
               data-np-live-lyric-translation
             >{{ liveLyricLine.translation }}</span>
+            <span v-if="liveLyricLine?.next" class="np-live-lyric-neighbor" data-np-live-lyric-next>{{ liveLyricLine.next }}</span>
           </button>
 
           <!-- Clean Monochrome Footer Tools + Plugin Footer Actions (max 2) -->
