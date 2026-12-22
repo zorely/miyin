@@ -4177,6 +4177,49 @@ class EchoSystemPlugin : Plugin() {
         }
     }
 
+    // 1.0.25 自拍錄歌保存：WebView 對 <a download> blob 連結無反應
+    // （無 DownloadListener），保存鈕按了沒動靜。改原生寫入
+    // MediaStore.Video（Movies/Mein），相簿直接看得到。
+    @PluginMethod
+    fun saveVideoToGallery(call: PluginCall) {
+        val rawB64 = call.getString("base64Video")?.trim() ?: ""
+        if (rawB64.isEmpty()) { call.reject("Missing base64Video"); return }
+        val rawName = call.getString("fileName")?.trim().takeIf { !it.isNullOrBlank() }
+            ?: "mein-selfie-sing-${System.currentTimeMillis()}.mp4"
+        val mime = call.getString("mimeType")?.trim().takeIf { !it.isNullOrBlank() } ?: "video/mp4"
+        ioExecutor.execute {
+            val bytes = try {
+                Base64.decode(rawB64.substringAfter("base64,", rawB64), Base64.DEFAULT)
+            } catch (e: Exception) {
+                call.reject("Invalid base64 video", e); return@execute
+            }
+            val safeName = rawName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val saved = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, safeName)
+                        put(MediaStore.Video.Media.MIME_TYPE, mime)
+                        put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Mein")
+                        put(MediaStore.Video.Media.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                    if (uri == null) false else {
+                        resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        values.clear(); values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null); true
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Mein")
+                    if (!dir.exists()) dir.mkdirs()
+                    File(dir, safeName).writeBytes(bytes); true
+                }
+            } catch (_: Exception) { false }
+            call.resolve(JSObject().put("saved", saved))
+        }
+    }
+
     @PluginMethod
     fun shareImage(call: PluginCall) {
         val rawB64 = call.getString("base64Image")?.trim() ?: ""

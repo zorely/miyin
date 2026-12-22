@@ -6,7 +6,7 @@ describe('1.0.13 橫屏浮條縮小變薄一行＋自動隱藏', () => {
     expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe('1.0.24');
     const g = readFileSync('android/app/build.gradle', 'utf8');
     expect(g).toContain('versionName "1.0.24"');
-    expect(g).toContain('versionCode 25');
+    expect(g).toContain('versionCode 26');
   });
   it('浮條單行薄條', () => {
     const tail = ls.slice(ls.indexOf('1.0.13 橫屏浮條'));

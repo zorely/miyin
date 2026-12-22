@@ -50,7 +50,7 @@ describe('v2.7.1-beta.6 APK Slimming, Cloud Accompany/Effects, Settings Refactor
     ).toBe(false);
 
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 25');
+    expect(gradle).toContain('versionCode 26');
     expect(gradle).toContain('versionName "1.0.24"');
     expect(gradle).not.toContain('onnxruntime-android');
 

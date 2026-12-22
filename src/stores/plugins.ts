@@ -583,9 +583,8 @@ export const usePluginsStore = defineStore('plugins', () => {
     // K 歌插件有沒有裝（舊版沒插件滑桿完全沒效果）。插件若在，
     // 同步通知保持狀態一致。
     await echoPlayer.setVocalRemovalConfig({ enabled: strength > 0.01, strength });
-    if (!safeMode.value) {
-      await pluginRuntime.setAudioEffectStrength(Math.max(0.1, strength)).catch(() => false);
-    }
+    // 1.0.25 不再同步通知 K 歌插件：插件 handler 會回寫
+    // setVocalRemoval 把原生值覆蓋掉，滑桿看似沒效果。內置 DSP 為準。
     runtimeTick.value += 1;
     return true;
   }

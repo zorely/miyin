@@ -15,7 +15,7 @@ describe('1.0.20 浮條左對齊／詞軸面板完整／歌詞隨機漸變／刪
     expect(JSON.parse(read('package.json')).version).toBe('1.0.24');
     const g = read('android/app/build.gradle');
     expect(g).toContain('versionName "1.0.24"');
-    expect(g).toContain('versionCode 25');
+    expect(g).toContain('versionCode 26');
     expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
   });
 

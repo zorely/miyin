@@ -180,15 +180,24 @@ async function setQuality(next: SelfieQuality) {
   hasStream.value = false;
   await startCamera();
 }
-function saveRecording() {
-  if (!recordedUrl.value) return;
-  const ext = recordedBlob?.type.includes('mp4') ? 'mp4' : 'webm';
-  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-  const a = document.createElement('a');
-  a.href = recordedUrl.value;
-  a.download = `mein-selfie-sing-${stamp}.${ext}`;
-  a.click();
-  savedOnce.value = true;
+const saving = ref(false);
+async function saveRecording() {
+  // 1.0.25 根因：<a download> blob 連結在 Android WebView 無反應。
+  // 改走原生 MediaStore 保存，並給成功/失敗回饋，不再按了沒動靜。
+  if (!recordedBlob || saving.value) return;
+  saving.value = true;
+  errorText.value = '';
+  try {
+    const ext = recordedBlob.type.includes('mp4') ? 'mp4' : 'webm';
+    const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const ok = await echoSystem.saveVideoToGallery(recordedBlob, `mein-selfie-sing-${stamp}.${ext}`);
+    if (ok) savedOnce.value = true;
+    else errorText.value = '保存失敗，請再試一次';
+  } catch {
+    errorText.value = '保存失敗，請再試一次';
+  } finally {
+    saving.value = false;
+  }
 }
 async function shootNext() {
   // 拍下一個：清掉上一段預覽，回到前鏡頭待錄（串流還活著就直接接回）
@@ -197,7 +206,11 @@ async function shootNext() {
   recordedBlob = null;
   savedOnce.value = false;
   elapsedSec.value = 0;
-  if (!stream) {
+  errorText.value = '';
+  // 串流軌道若已結束（錄製後被系統回收），重開鏡頭，否則接回黑畫面像沒反應
+  if (!stream || stream.getVideoTracks().every((t) => t.readyState === 'ended')) {
+    stream = null;
+    hasStream.value = false;
     await startCamera();
     return;
   }
@@ -345,7 +358,7 @@ onUnmounted(stopCamera);
           class="selfie-sing-save am-tap"
           data-selfie-save-btn
           @click="saveRecording"
-        >{{ savedOnce ? '已保存' : '保存影片' }}</button>
+        >{{ saving ? '保存中…' : savedOnce ? '已保存到相簿' : '保存影片' }}</button>
         <button
           type="button"
           class="selfie-sing-next am-tap"
@@ -386,7 +399,7 @@ onUnmounted(stopCamera);
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
 .selfie-sing-bottom {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
   display: flex; flex-direction: column; align-items: center; gap: 16px;
   padding: 64px 24px calc(max(var(--safe-bottom, 0px), 20px) + 8px);
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.72) 0%, transparent 100%);

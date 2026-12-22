@@ -8,7 +8,7 @@ describe('1.0.5 批次', () => {
     expect(JSON.parse(read('package.json')).version).toBe('1.0.24');
     const gradle = read('android/app/build.gradle');
     expect(gradle).toContain('versionName "1.0.24"');
-    expect(gradle).toContain('versionCode 25');
+    expect(gradle).toContain('versionCode 26');
     expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
   });
 

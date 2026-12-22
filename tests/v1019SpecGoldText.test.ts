@@ -6,7 +6,7 @@ describe('1.0.19 規格金字無框無底／右上切換按鈕取消', () => {
     expect(JSON.parse(read('package.json')).version).toBe('1.0.24');
     const g = read('android/app/build.gradle');
     expect(g).toContain('versionName "1.0.24"');
-    expect(g).toContain('versionCode 25');
+    expect(g).toContain('versionCode 26');
     expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
   });
   it('橫屏規格金字無框無底，24Bit 48kHz 上 ALAC 下', () => {

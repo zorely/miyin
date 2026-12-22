@@ -1997,10 +1997,13 @@ const selfieSingOpen = ref(false);
 // pointer 拖動以座標直接算百分比（不依賴原生垂直 range），
 // strength 延遲合併送出、放開立即送。
 const karaokeVocalLocal = ref<number | null>(null);
-const karaokeVocalPct = computed(() =>
-  karaokeVocalLocal.value ??
-  Math.round((1 - (plugins.karaokeState?.strength ?? 1)) * 100),
+// 1.0.25 初始顯示修正：無插件時 karaokeState 為 null，舊版預設
+// strength=1 顯示人聲 0%（與實際原唱相反）。改記住上次人聲%，
+// 預設 100%（原唱），滑到底 0% 為伴奏。
+const karaokeVocalStored = ref(
+  Math.max(0, Math.min(100, Number(localStorage.getItem('mein-karaoke-vocal') ?? 100) || 0)),
 );
+const karaokeVocalPct = computed(() => karaokeVocalLocal.value ?? karaokeVocalStored.value);
 let karaokeCommitTimer: ReturnType<typeof setTimeout> | null = null;
 let karaokeClearTimer: ReturnType<typeof setTimeout> | null = null;
 function commitKaraokeVocal() {
@@ -2015,6 +2018,8 @@ function commitKaraokeVocal() {
 }
 function setKaraokeVocal(vocal: number, immediate = false) {
   karaokeVocalLocal.value = Math.max(0, Math.min(100, Math.round(vocal)));
+  karaokeVocalStored.value = karaokeVocalLocal.value;
+  try { localStorage.setItem('mein-karaoke-vocal', String(karaokeVocalLocal.value)); } catch { /* ignore */ }
   if (karaokeCommitTimer) clearTimeout(karaokeCommitTimer);
   if (immediate) commitKaraokeVocal();
   else karaokeCommitTimer = setTimeout(commitKaraokeVocal, 120);

@@ -6,7 +6,7 @@ describe('1.0.15 浮條縮小/隱藏/歌詞繁體/方形放大', () => {
     expect(JSON.parse(read('package.json')).version).toBe('1.0.24');
     const g = read('android/app/build.gradle');
     expect(g).toContain('versionName "1.0.24"');
-    expect(g).toContain('versionCode 25');
+    expect(g).toContain('versionCode 26');
     expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
     expect(read('CHANGELOG.md')).toContain('## v1.0.15');
   });

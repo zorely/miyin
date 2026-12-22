@@ -865,7 +865,8 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
         } else {
             currentPreset == "flat"
         }
-        val isBitPerfect = dopPassthrough || bitPerfectBypass || (eqFlat &&
+        // 1.0.25 人聲滑桿啟用時不得 bit-perfect 繞過 DSP，否則拖了沒效果
+        val isBitPerfect = dopPassthrough || (bitPerfectBypass && vocalRemovalStrength < 0.005 && vocalRemovalSmoothed < 0.005) || (eqFlat &&
             !convolver.isActive() &&
             !compressor.isActive() &&
             !pitchShifter.isActive() &&
@@ -1226,7 +1227,12 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
         // 依 strength 抽掉 mid 的中高頻、保留低頻與 side（伴奏立體聲），
         // 平滑係數避免拖動爆音。滑桿頂=原唱（strength 0）、底=伴奏（1）。
         if (channels == 2 && (vocalRemovalStrength > 0.005 || vocalRemovalSmoothed > 0.005)) {
-            vocalRemovalSmoothed += (vocalRemovalStrength - vocalRemovalSmoothed) * 0.002
+            // 1.0.25 人聲↔伴奏漸變：約 0.8 秒平滑過渡（參考 K 歌
+            // 專案 MDX-Net/UVR 與 sing-for-android 雙向滑桿的漸變
+            // 手感；即時分離模型過重，先以中置消除＋漸變實現），
+            // 拖動時人聲逐漸淡出/淡入，不爆音、不跳變。
+            val gradAlpha = 1.0 - kotlin.math.exp(-1.0 / (0.8 * tapSampleRateHz.coerceAtLeast(8000)))
+            vocalRemovalSmoothed += (vocalRemovalStrength - vocalRemovalSmoothed) * gradAlpha
             val s = vocalRemovalSmoothed.coerceIn(0.0, 1.0)
             if (s > 0.005) {
                 val mid = (samples[0] + samples[1]) * 0.5

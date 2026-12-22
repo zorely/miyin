@@ -95,7 +95,7 @@ describe('MELUNE v2.8.2 Android Hotfix — Zero-Overlap NowPlaying Cover & Top-B
     expect(pkg.version).toBe('1.0.24');
     expect(FALLBACK_APP_VERSION).toBe('1.0.24');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(gradle).toContain('versionCode 25');
+    expect(gradle).toContain('versionCode 26');
     expect(gradle).toContain('versionName "1.0.24"');
 
     // Desktop remains isolated at 2.8.1 (no redundant desktop release)

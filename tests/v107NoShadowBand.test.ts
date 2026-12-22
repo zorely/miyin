@@ -6,7 +6,7 @@ describe('1.0.7 去陰影帶＋整體下移', () => {
     expect(JSON.parse(read('package.json')).version).toBe('1.0.24');
     const g = read('android/app/build.gradle');
     expect(g).toContain('versionName "1.0.24"');
-    expect(g).toContain('versionCode 25');
+    expect(g).toContain('versionCode 26');
     expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
   });
   it('scrim 延伸覆蓋控制區到螢幕底部，無 0.97 黑帶硬邊', () => {

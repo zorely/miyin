@@ -262,7 +262,7 @@ describe('MELUNE v2.7.4-beta.1 — 5-Pillar Architecture & Guardrails', () => {
     const gradle = read('android/app/build.gradle');
     expect(pkg.version).toBe('1.0.24');
     expect(FALLBACK_APP_VERSION).toBe('1.0.24');
-    expect(gradle).toContain('versionCode 25');
+    expect(gradle).toContain('versionCode 26');
     expect(gradle).toContain('versionName "1.0.24"');
   });
 

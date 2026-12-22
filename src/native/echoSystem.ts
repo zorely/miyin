@@ -436,6 +436,7 @@ export interface EchoSystemPluginInterface {
     message?: string;
   }>;
   saveImageToGallery(options: { base64Image: string; fileName?: string }): Promise<{ saved: boolean }>;
+  saveVideoToGallery(options: { base64Video: string; fileName?: string; mimeType?: string }): Promise<{ saved: boolean }>;
   shareImage(options: { base64Image: string; title?: string }): Promise<{ launched: boolean; message?: string }>;
   shareQrToWeChat(options: { base64Image: string }): Promise<{ launched: boolean; message?: string }>;
   startAudioMatchCapture(options?: {
@@ -1302,6 +1303,32 @@ export const echoSystem = {
       a.href = base64Image;
       a.download = fileName || `Mein_Poster_${Date.now()}.png`;
       a.click();
+      return true;
+    }
+    return false;
+  },
+
+  // 1.0.25 自拍錄歌保存走原生 MediaStore（WebView download 連結無效）
+  async saveVideoToGallery(blob: Blob, fileName: string): Promise<boolean> {
+    if (Capacitor.isNativePlatform()) {
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let binary = '';
+      const CHUNK = 0x8000;
+      for (let i = 0; i < buf.length; i += CHUNK) {
+        binary += String.fromCharCode(...buf.subarray(i, i + CHUNK));
+      }
+      const res = await EchoSystemNative.saveVideoToGallery({
+        base64Video: btoa(binary),
+        fileName,
+        mimeType: blob.type || 'video/mp4',
+      }).catch(() => ({ saved: false }));
+      return Boolean(res?.saved);
+    }
+    if (typeof document !== 'undefined') {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = fileName; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
       return true;
     }
     return false;

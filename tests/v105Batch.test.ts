@@ -6,7 +6,7 @@ describe('1.0.5 真機截圖修正', () => {
     expect(JSON.parse(read('package.json')).version).toBe('1.0.24');
     const g = read('android/app/build.gradle');
     expect(g).toContain('versionName "1.0.24"');
-    expect(g).toContain('versionCode 25');
+    expect(g).toContain('versionCode 26');
     expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
   });
   it('沉浸歌名貼舞台底部、靜幀自然比例無硬邊', () => {

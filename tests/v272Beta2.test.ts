@@ -163,7 +163,7 @@ describe('MELUNE v2.7.2-beta.2 Unified Wave A + Wave B Release', () => {
     expect(pkg.version).toBe('1.0.24');
     expect(FALLBACK_APP_VERSION).toBe('1.0.24');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 25');
+    expect(gradle).toContain('versionCode 26');
     expect(gradle).toContain('versionName "1.0.24"');
 
     const notes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');

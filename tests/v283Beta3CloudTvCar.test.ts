@@ -201,7 +201,7 @@ describe('MELUNE v2.8.3-beta.3 — Flagship Cloud Disk + Android TV 10-Foot Shel
 
     expect(pkg.version).toBe('1.0.24');
     expect(FALLBACK_APP_VERSION).toBe('1.0.24');
-    expect(gradle).toContain('versionCode 25');
+    expect(gradle).toContain('versionCode 26');
     expect(gradle).toContain('versionName "1.0.24"');
     expect(tauri.version).toBe('1.0.0');
     expect(cargo).toContain('version = "1.0.0"');

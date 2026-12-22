@@ -452,7 +452,7 @@ describe('MELUNE v2.8.3-beta.2 — Issues #14/#19, Discussion #17, glisse Optica
 
     expect(pkg.version).toBe('1.0.24');
     expect(FALLBACK_APP_VERSION).toBe('1.0.24');
-    expect(gradle).toContain('versionCode 25');
+    expect(gradle).toContain('versionCode 26');
     expect(gradle).toContain('versionName "1.0.24"');
     expect(gradle).toContain('applicationId "com.meinmusic"');
     expect(tauri.version).toBe('1.0.0');

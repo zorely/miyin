@@ -6,7 +6,7 @@ describe('1.0.5 各介面各自佈局', () => {
     expect(JSON.parse(read('package.json')).version).toBe('1.0.24');
     const g = read('android/app/build.gradle');
     expect(g).toContain('versionName "1.0.24"');
-    expect(g).toContain('versionCode 25');
+    expect(g).toContain('versionCode 26');
     expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
   });
   it('控制區入流、HUD 隱藏退出流，不共用猜測預留', () => {
