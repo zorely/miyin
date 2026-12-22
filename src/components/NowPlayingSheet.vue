@@ -2774,17 +2774,19 @@ onUnmounted(() => {
             @touchend.stop
             @click.stop
           >
-            <button
-              type="button"
-              class="np-motion-diag-close am-tap"
-              :aria-label="t('common.close')"
-              data-np-motion-diag-close
-              @click.stop="motionDiagOpen = false"
-            >
-              {{ t('common.close') }}
-            </button>
-            <div class="np-static-cover-diag" data-np-static-cover-diag>
-              靜態封面來源：{{ staticCoverSource }}
+            <div class="np-motion-diag-head">
+              <div class="np-static-cover-diag" data-np-static-cover-diag>
+                靜態封面來源：{{ staticCoverSource }}
+              </div>
+              <button
+                type="button"
+                class="np-motion-diag-close am-tap"
+                :aria-label="t('common.close')"
+                data-np-motion-diag-close
+                @click.stop="motionDiagOpen = false"
+              >
+                {{ t('common.close') }}
+              </button>
             </div>
             <MotionCoverDiagnostics :active="motionDiagOpen" />
           </div>
@@ -4961,7 +4963,13 @@ onUnmounted(() => {
     rgba(8, 8, 12, 0.92) 100%
   );
 }
-/* 長按封面診斷 sheet：下半部卡片，可捲動，封面主體仍看得到。 */
+/* 長按封面診斷 sheet：下半部卡片，可捲動，封面主體仍看得到。
+   sheet 在 stage host 內，控制區（.np-controls，z-index 25）是
+   stage host 的兄弟節點——不抬高 stage host，進度／播放按鈕會
+   直接蓋在診斷列上重疊。診斷開啟時整層抬到控制區之上。 */
+.np-stage-host:has(.np-motion-diag-sheet) {
+  z-index: 40;
+}
 .np-motion-diag-sheet {
   display: flex;
   flex-direction: column;
@@ -4978,13 +4986,27 @@ onUnmounted(() => {
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   color: var(--text-primary);
 }
-.np-motion-diag-close {
+/* 頂列整條 sticky 實底：捲動時診斷標題／重新偵測從底下通過，
+   不再與關閉按鈕、靜態封面來源文字重疊。 */
+.np-motion-diag-head {
   position: sticky;
-  top: 8px;
-  align-self: flex-end;
-  flex: none;
+  top: 0;
   z-index: 2;
-  margin: 8px 8px 0 0;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 8px 16px;
+  background: var(--bg-card, rgba(24, 24, 28, 0.96));
+  border-radius: 20px 20px 0 0;
+}
+.np-motion-diag-head .np-static-cover-diag {
+  padding: 0;
+  min-width: 0;
+}
+.np-motion-diag-close {
+  flex: none;
   height: 32px;
   padding: 0 14px;
   border: 0;

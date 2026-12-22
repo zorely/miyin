@@ -30,6 +30,10 @@
 import { ref } from 'vue';
 import { echoSystem, motionCoverNative } from '@/native/echoSystem';
 import {
+  ensureItunesMetaLoaded,
+  getItunesMetaOverride,
+} from '@/services/itunes/itunesMeta';
+import {
   convertToTraditionalChars,
   ensureZhConvertLoaded,
   zhConvertVersion,
@@ -546,6 +550,52 @@ export function pairFromCacheFiles(
   return { square, tall, fromCache: true };
 }
 
+export interface ArtworkLookupForms {
+  artists: string[];
+  albums: string[];
+}
+
+/**
+ * 快取對應的查詢名稱形式：歌曲標籤之外，iTunes 補齊覆寫紀錄裡的
+ * 歌手／專輯／英文名也要算——顯示層（播放頁、歌曲列）都讀覆寫
+ * 紀錄，唯獨來源判定只看標籤時，抓取當下用補齊名稱存的快取在
+ * 播放時就對不上，診斷只剩「來源：無、未找到影片」。
+ * override 參數供測試注入；省略時讀覆寫紀錄（純本地 kv）。
+ */
+export function animatedArtworkLookupForms(
+  song: MotionCoverSongInput,
+  override?: {
+    artist?: string | null;
+    album?: string | null;
+    artistEnglishName?: string | null;
+  } | null,
+): ArtworkLookupForms {
+  const forms = (values: Array<string | null | undefined>): string[] => {
+    const out: string[] = [];
+    for (const value of values) {
+      const clean = String(value || '').trim();
+      if (clean && !out.includes(clean)) out.push(clean);
+    }
+    return out;
+  };
+  if (!song) return { artists: [], albums: [] };
+  const record =
+    override === undefined
+      ? getItunesMetaOverride(
+          song as Parameters<typeof getItunesMetaOverride>[0],
+        )
+      : override;
+  return {
+    artists: forms([
+      song.artist,
+      song.artistEnglishName,
+      record?.artist,
+      record?.artistEnglishName,
+    ]),
+    albums: forms([song.album, record?.album]),
+  };
+}
+
 /**
  * 原生播放器目前載著的檔是否屬於這首歌的來源。切歌後播放器
  * 保溫殘留上一首的 aa-… 檔時回 false，診斷據此標「殘留、
@@ -554,15 +604,7 @@ export function pairFromCacheFiles(
  */
 export function isNativeMotionCoverFileForSong(
   nativeFileName: string,
-  song:
-    | {
-        motionCover?: string | null;
-        artist?: string | null;
-        album?: string | null;
-        artistEnglishName?: string | null;
-      }
-    | null
-    | undefined,
+  song: MotionCoverSongInput,
   pair: MotionCoverPair,
 ): boolean {
   const name = motionCoverFileNameOf(nativeFileName);
@@ -573,15 +615,15 @@ export function isNativeMotionCoverFileForSong(
   ) {
     return true;
   }
-  const keys = animatedArtworkCandidateKeys(
-    song.artist || '',
-    song.album || '',
-    song.artistEnglishName,
-  );
-  return keys.some(
-    (key) =>
-      name === animatedArtworkFileName(key, 'square') ||
-      name === animatedArtworkFileName(key, 'tall'),
+  const { artists, albums } = animatedArtworkLookupForms(song);
+  return artists.some((artist) =>
+    albums.some((album) =>
+      animatedArtworkCandidateKeys(artist, album).some(
+        (key) =>
+          name === animatedArtworkFileName(key, 'square') ||
+          name === animatedArtworkFileName(key, 'tall'),
+      ),
+    ),
   );
 }
 
@@ -726,6 +768,11 @@ export type MotionCoverSongInput =
       artist?: string | null;
       album?: string | null;
       artistEnglishName?: string | null;
+      /** 以下供 iTunes 補齊覆寫紀錄對應查詢（名稱形式補齊）。 */
+      id?: string | null;
+      hash?: string | null;
+      localFilePath?: string | null;
+      resolvedUrl?: string | null;
     }
   | null
   | undefined;
@@ -763,9 +810,17 @@ export function motionCoverSourceForSong(
   }
   if (!animatedArtworkEnabled) return none;
   const knownFiles = files ?? (cacheFilesLoaded ? cacheFiles : undefined);
-  let record = getAnimatedArtworkRecord(song.artist || '', song.album || '');
-  if (!record && song.artistEnglishName) {
-    record = getAnimatedArtworkRecord(song.artistEnglishName, song.album || '');
+  // 覆寫紀錄載入後 itunesMetaVersion 遞增，讀取端 computed 重查，
+  // 補齊名稱形式才會進到對應判定（純本地 kv，不連網）。
+  void ensureItunesMetaLoaded();
+  const { artists, albums } = animatedArtworkLookupForms(song);
+  let record: AnimatedArtworkRecord | null = null;
+  for (const artist of artists) {
+    for (const album of albums) {
+      record = getAnimatedArtworkRecord(artist, album);
+      if (record) break;
+    }
+    if (record) break;
   }
   if (record && (record.squarePath || record.tallPath)) {
     let pair = resolveMotionCoverPair({}, record);
@@ -793,12 +848,16 @@ export function motionCoverSourceForSong(
     }
   }
   if (knownFiles?.length) {
-    const pair = pairFromCacheFiles(
-      song.artist || '',
-      song.album || '',
-      song.artistEnglishName,
-      knownFiles,
-    );
+    // 所有名稱形式（標籤／英文名／iTunes 補齊名）逐一認對應檔，
+    // 方形與直式可能分別以不同形式存檔，合併成同一組 pair。
+    const pair: MotionCoverPair = { square: '', tall: '', fromCache: true };
+    for (const artist of artists) {
+      for (const album of albums) {
+        const foundPair = pairFromCacheFiles(artist, album, null, knownFiles);
+        if (!pair.square && foundPair.square) pair.square = foundPair.square;
+        if (!pair.tall && foundPair.tall) pair.tall = foundPair.tall;
+      }
+    }
     if (pair.square || pair.tall) {
       return {
         pair,

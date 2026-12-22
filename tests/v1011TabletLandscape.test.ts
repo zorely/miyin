@@ -88,7 +88,9 @@ describe('1.0.11 平板橫屏修復', () => {
     expect(kt).toContain('LOAD_MAX_RETRIES = 2');
     expect(kt).toContain('if (bufferedMs > 0L) return LoadAction.WAIT');
     const np = read('src/components/NowPlayingSheet.vue');
-    expect(np).toContain('align-self: flex-end');
+    // 關閉鈕在診斷頂列右端（space-between），不再 float／單獨 sticky 重疊
+    expect(np).toContain('.np-motion-diag-head');
+    expect(np).toContain('justify-content: space-between');
     expect(np).not.toContain('float: right;\n  margin: 8px 8px 0 0;');
   });
 

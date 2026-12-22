@@ -15,6 +15,7 @@ import {
   motionCoverSourceForSong,
   refreshAnimatedArtworkCacheFiles,
 } from '@/services/animatedArtwork/animatedArtwork';
+import { useAnimatedArtworkFetch } from '@/composables/useAnimatedArtworkFetch';
 
 /**
  * Motion-cover diagnostics (Settings + now-playing long-press sheet):
@@ -92,6 +93,36 @@ const nativeStaleFile = computed(() => {
     ? ''
     : st.fileName;
 });
+
+// 抓取觸發（與歌曲選單／專輯頁同一條件）：診斷看到「來源：無」
+// 時可直接在這裡抓，不必繞回專輯頁找入口。只在使用者按下時
+// 連線，抓到存快取後 refresh 立即認來源、封面同框動起來。
+const { fetchingArtwork, fetchAnimatedArtworkFor } = useAnimatedArtworkFetch();
+const showFetchArtwork = computed(() => {
+  const s = song.value;
+  return Boolean(
+    supported &&
+      settings.animatedArtworkEnabled &&
+      s &&
+      isLocalSong(s) &&
+      s.artist &&
+      s.album,
+  );
+});
+const fetchArtworkLabel = computed(() =>
+  fetchingArtwork.value
+    ? t('animatedArtwork.fetching')
+    : found.value
+      ? t('animatedArtwork.refetch')
+      : t('animatedArtwork.fetch'),
+);
+async function onFetchArtwork() {
+  const s = song.value;
+  if (!s) return;
+  echoSystem.haptic('light');
+  await fetchAnimatedArtworkFor(s.artist, s.album);
+  await refresh();
+}
 
 const sourceText = computed(() => {
   if (!song.value) return t('settings.motionCoverDiagNoSong');
@@ -291,17 +322,30 @@ const rows = computed(() => [
     >
       {{ t('settings.motionCoverDiagUnsupported') }}
     </p>
-    <dl v-else class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[12.5px] m-0">
+    <dl
+      v-else
+      class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[12.5px] m-0"
+    >
       <template v-for="row in rows" :key="row.label">
-        <dt class="text-[var(--text-secondary)]">{{ row.label }}</dt>
+        <dt class="text-[var(--text-secondary)] whitespace-nowrap">{{ row.label }}</dt>
         <dd
-          class="text-right font-semibold text-[var(--text-primary)] m-0 break-all"
+          class="text-right font-semibold text-[var(--text-primary)] m-0 break-all min-w-0"
           data-motion-cover-diag-row
         >
           {{ row.value }}
         </dd>
       </template>
     </dl>
+    <button
+      v-if="showFetchArtwork"
+      type="button"
+      class="w-full h-9 rounded-full bg-[var(--bg-subtle)] text-[12.5px] font-semibold am-accent-text border-0 am-tap disabled:opacity-50"
+      :disabled="fetchingArtwork"
+      data-motion-cover-diag-fetch
+      @click="onFetchArtwork"
+    >
+      {{ fetchArtworkLabel }}
+    </button>
     <button
       v-if="supported && videoGranted === false"
       type="button"
