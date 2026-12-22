@@ -200,12 +200,12 @@ describe('MELUNE v2.7.2-beta.6 Permanent Anti-Flicker CI Guard, 78vh Sheet Parit
 
   it('aligns version metadata & CHANGELOG notes cleanly', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.version).toBe('1.0.24');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.24');
+    expect(pkg.version).toBe('1.0.25');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.25');
 
     const gradle = read('android/app/build.gradle');
     expect(gradle).toContain('versionCode 26');
-    expect(gradle).toContain('versionName "1.0.24"');
+    expect(gradle).toContain('versionName "1.0.25"');
 
     const stableNotes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
     expect(stableNotes).toContain('迷音 Mein 1.0.8');

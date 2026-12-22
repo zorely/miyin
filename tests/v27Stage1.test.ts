@@ -38,8 +38,8 @@ describe('v2.7 version', () => {
   it('versionCode 1 / 2.7 everywhere', () => {
     const gradle = read('android/app/build.gradle');
     expect(gradle).toContain('versionCode 26');
-    expect(gradle).toContain('versionName "1.0.24"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
+    expect(gradle).toContain('versionName "1.0.25"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.25');
   });
 });
 

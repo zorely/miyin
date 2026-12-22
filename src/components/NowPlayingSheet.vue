@@ -5531,14 +5531,14 @@ onUnmounted(() => {
   gap: 4px;
   white-space: nowrap;
 }
-/* 1.0.19 規格：金字無框無底、不加粗；跳轉副歌維持金邊毛玻璃白字 */
+/* 1.0.25 規格膠囊漸變玻璃：金色漸變毛玻璃底＋金邊＋金字、不加粗 */
 .np-capsule--spec-gold-text {
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  color: #f0c96a;
-  border: 0;
-  box-shadow: none;
+  background: linear-gradient(135deg, rgba(240, 201, 106, 0.32), rgba(255, 255, 255, 0.10) 55%, rgba(217, 164, 65, 0.22));
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  color: #f7dc8f;
+  border: 1px solid rgba(240, 201, 106, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 16px rgba(217, 164, 65, 0.20);
   font-weight: 500;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
@@ -6069,8 +6069,9 @@ onUnmounted(() => {
    （safe-top+92px），歌詞從標題下方開始；HUD 自動隱藏
    （is-lyrics-hud-visible 移除）才滿屏沉浸。標題列加頂部漸層
    承托，歌手改跑馬燈完整顯示、不被規格擠成「陳…」。 */
+/* 1.0.25 歌詞下移至標題列下方，不與標題重疊 */
 .np-content.is-lyrics-mode.is-lyrics-hud-visible .np-pane-lyrics {
-  padding-top: 88px;
+  padding-top: 118px;
 }
 .np-content.is-lyrics-mode .np-mini-header {
   /* 1.0.24 標題無背景、與背景融為一體：不加深色漸層帶/圓角，

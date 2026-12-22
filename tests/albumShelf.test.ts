@@ -101,7 +101,7 @@ describe('album shelf (唱片架) display mode', () => {
     const gradle = read('android/app/build.gradle');
     expect(gradle).toContain('applicationId "com.meinmusic"');
     expect(gradle).toContain('versionCode 26');
-    expect(gradle).toContain('versionName "1.0.24"');
+    expect(gradle).toContain('versionName "1.0.25"');
   });
 });
 

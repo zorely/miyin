@@ -28,4 +28,9 @@ describe('1.0.25 錄歌保存/下一個/人聲伴奏漸變', () => {
     expect(dsp).toContain('bitPerfectBypass && vocalRemovalStrength < 0.005');
     expect(dsp).toContain('0.8 * tapSampleRateHz');
   });
+  it('規格膠囊漸變玻璃、歌詞下移標題下', () => {
+    expect(read('src/components/NowPlayingSheet.vue')).toContain('規格膠囊漸變玻璃');
+    expect(read('src/components/LandscapeStudioStage.vue')).toContain('np-capsule--spec-glass');
+    expect(read('src/components/NowPlayingSheet.vue')).toContain('padding-top: 118px');
+  });
 });

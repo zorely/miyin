@@ -1030,7 +1030,7 @@ onUnmounted(() => {
             <div v-if="currentSpecLabel" class="ls-deck-spec flex justify-center">
               <button
                 type="button"
-                class="np-capsule np-capsule--frosted am-tap shrink-0"
+                class="np-capsule np-capsule--frosted np-capsule--spec-glass am-tap shrink-0"
                 data-landscape-spec-label
                 aria-label="切換音質"
                 @click="emit('spec-tap')"
@@ -1969,13 +1969,22 @@ onUnmounted(() => {
 .ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule--frosted {
   height: 38px; padding: 4px 10px; border-radius: 14px;
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  /* 1.0.19 規格：金字無框無底、不加粗，上「24Bit 48kHz」下「ALAC」 */
-  background: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border: 0;
-  box-shadow: none;
-  color: #f0c96a; text-align: center; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  /* 1.0.25 規格膠囊漸變玻璃、不加粗，上「24Bit 48kHz」下「ALAC」 */
+  background: linear-gradient(135deg, rgba(240, 201, 106, 0.32), rgba(255, 255, 255, 0.10) 55%, rgba(217, 164, 65, 0.22));
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  border: 1px solid rgba(240, 201, 106, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 16px rgba(217, 164, 65, 0.20);
+  color: #f7dc8f; text-align: center; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+/* 1.0.25 橫屏規格膠囊漸變玻璃（與直屏同款） */
+.ls-deck-spec .np-capsule--spec-glass {
+  background: linear-gradient(135deg, rgba(240, 201, 106, 0.32), rgba(255, 255, 255, 0.10) 55%, rgba(217, 164, 65, 0.22));
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  color: #f7dc8f;
+  border: 1px solid rgba(240, 201, 106, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 16px rgba(217, 164, 65, 0.20);
 }
 .ls-spec-row { display: block; font-size: 10px; line-height: 1.25; font-weight: 500; text-align: center; white-space: nowrap; }
 @media (max-width: 899px) {
