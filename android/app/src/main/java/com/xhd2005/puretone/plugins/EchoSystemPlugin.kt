@@ -2778,7 +2778,7 @@ class EchoSystemPlugin : Plugin() {
             queue.addLast(Triple(rootDocId, baseRelPath, 0))
             // Album-folder motion covers by folder, so disc subfolders
             // inherit the album root's cover.mp4 (BFS: parents first).
-            val motionCoverByFolder = HashMap<String, MotionCover.Pair>()
+            val motionCoverByFolder = HashMap<String, MotionCover.CoverPair>()
 
             while (queue.isNotEmpty()) {
                 if (android.os.SystemClock.elapsedRealtime() > deadlineMs) break
@@ -3099,7 +3099,7 @@ class EchoSystemPlugin : Plugin() {
             if (!useRelativePath) break // legacy path scanned the whole index once
         }
         if (candidatesByFolder.isEmpty()) return
-        val uriByFolder = HashMap<String, MotionCover.Pair>()
+        val uriByFolder = HashMap<String, MotionCover.CoverPair>()
         for ((folder, candidates) in candidatesByFolder) {
             val pair = MotionCover.choosePair(candidates, folder) ?: continue
             uriByFolder[folder] = pair

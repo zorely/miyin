@@ -108,7 +108,7 @@ object MotionCover {
 
     /** 同資料夾 tall/square 自動成對：檔名 token 判定版本。 */
     enum class Variant { SQUARE, TALL, GENERIC }
-    data class Pair(val square: String, val tall: String)
+    data class CoverPair(val square: String, val tall: String)
 
     fun variantOf(displayName: String): Variant {
         val base = displayName.substringBeforeLast('.').trim().lowercase()
@@ -120,7 +120,7 @@ object MotionCover {
     }
 
     /** tall/square 各選一支，缺的版本用通用 cover 補；都沒有回 null。 */
-    fun choosePair(candidates: List<Candidate>, folderName: String = ""): Pair? {
+    fun choosePair(candidates: List<Candidate>, folderName: String = ""): CoverPair? {
         val matched = candidates
             .filter { isMotionCoverCandidate(it.displayName, it.sizeBytes) }
             .filter { isAlbumMatchedCover(it.displayName, folderName) }
@@ -130,11 +130,11 @@ object MotionCover {
         val generic = choose(matched.filter { variantOf(it.displayName) == Variant.GENERIC }, folderName)
         val sq = square?.uri ?: generic?.uri ?: tall?.uri ?: return null
         val ta = tall?.uri ?: generic?.uri ?: square?.uri ?: return null
-        return Pair(sq, ta)
+        return CoverPair(sq, ta)
     }
 
-    fun inheritFolderPair(folder: String, chosenByFolder: Map<String, Pair>): Pair? {
-        val byLower = HashMap<String, Pair>(chosenByFolder.size)
+    fun inheritFolderPair(folder: String, chosenByFolder: Map<String, CoverPair>): CoverPair? {
+        val byLower = HashMap<String, CoverPair>(chosenByFolder.size)
         for ((key, value) in chosenByFolder) {
             val lower = key.trim().trim('/').lowercase()
             if (!byLower.containsKey(lower)) byLower[lower] = value
