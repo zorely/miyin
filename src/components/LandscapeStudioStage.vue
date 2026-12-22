@@ -251,14 +251,21 @@ function revealHud(autoHide = true) {
 // 1.0.15 根層點按只負責喚出：舊版根層 @click 無條件 revealHud，
  // 歌詞 tap-blank 的 toggleHud 隱藏後事件冒泡到根層立刻又喚出，
  // 左上/右上/浮條永遠隱藏不了。
+// 1.0.18 右上隱藏根因：歌詞 tap-blank 先 toggleHud 隱藏，同一 click
+// 冒泡到根層 onRootTap 看到已隱藏又立刻喚出，右上永遠隱藏不了。
+// toggle 後短時間內根層點按不喚出，擋掉同一次 click。
+let lastHudToggleAt = 0;
 function onRootTap() {
+  if (Date.now() - lastHudToggleAt < 400) return;
   if (!hudVisible.value) revealHud(true);
 }
 
 function toggleHud() {
+  lastHudToggleAt = Date.now();
   if (hudVisible.value) {
     clearHudTimer();
     hudVisible.value = false;
+    showOffsetBar.value = false;
   } else {
     revealHud(true);
   }
@@ -542,7 +549,7 @@ function nudgeOffset(deltaMs: number) {
   const key = currentTrackOffsetKey.value;
   if (!key) return;
   echoSystem.haptic('selection');
-  revealHud(false);
+  revealHud(true); // 1.0.18 詞軸調整後也要自動隱藏，舊版不排自動隱藏計時器永不隱藏
   settings.adjustLyricOffset(key, deltaMs);
 }
 
@@ -550,6 +557,7 @@ function resetOffset() {
   const key = currentTrackOffsetKey.value;
   if (!key) return;
   echoSystem.haptic('light');
+  revealHud(true);
   settings.resetLyricOffset(key);
   ui.showToast(t('np.lyricOffsetReset'));
 }
@@ -679,6 +687,11 @@ onUnmounted(() => {
 
 <template>
   <div v-if="player.currentSong" class="ls-root" :class="{ 'is-hud-hidden': !hudVisible }" :style="lsCoverFusionStyle" data-landscape-studio @click="onRootTap">
+    <!-- 1.0.18 右邊融合：同一張專輯圖真圖模糊放大鋪底（不用 CSS 變數
+         url，data/blob/file 路徑易失效），右欄顏色直接來自封面。 -->
+    <div v-if="displayedCoverUrl" class="ls-fusion-bg" data-landscape-fusion-bg aria-hidden="true">
+      <img :src="displayedCoverUrl" alt="" decoding="async" />
+    </div>
     <!-- Minimal Auto-Hiding Corner Capsule HUD (ZERO center top-bar occlusion!) -->
     <div
       class="ls-corner-hud"
@@ -1992,11 +2005,13 @@ onUnmounted(() => {
 .ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule--frosted {
   height: 38px; padding: 4px 10px; border-radius: 14px;
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  /* 1.0.17 規格與跳轉副歌同色：白字金底金邊、不加粗 */
-  background: linear-gradient(135deg, #e9c46a 0%, #d4af37 55%, #b8912f 100%);
-  border: 1px solid #d4af37; /* 金邊 */
-  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  color: #ffffff; text-align: center; font-weight: 500; text-shadow: 0 1px 2px rgba(120, 85, 10, 0.45);
+  /* 1.0.18 規格：金邊毛玻璃白字、不加粗（使用者定版圖） */
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  border: 1.5px solid #d9a441; /* 金邊 */
+  box-shadow: 0 2px 10px rgba(217, 164, 65, 0.22);
+  color: #ffffff; text-align: center; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 .ls-spec-row { display: block; font-size: 10px; line-height: 1.25; font-weight: 500; text-align: center; white-space: nowrap; }
 @media (max-width: 899px) {
@@ -2054,4 +2069,12 @@ onUnmounted(() => {
 /* 歌名右移一點點（歌手居中同步右移） */
 .ls-compact-deck.ls-compact-deck .ls-deck-title,
 .ls-compact-deck.ls-compact-deck > div.ls-deck-artist { margin-left: 8px; }
+</style>
+
+<style>
+/* 1.0.18 融合真圖層（見上方說明） */
+.ls-root::before { display: none !important; }
+.ls-root > .ls-fusion-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.ls-fusion-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center; transform: scale(1.28) scaleX(-1); filter: blur(64px) saturate(1.45) brightness(0.98); opacity: 1; }
+.ls-fusion-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,0.06) 0%, transparent 36%, color-mix(in srgb, var(--fluid-3, #101418) 16%, transparent) 72%, color-mix(in srgb, var(--fluid-3, #101418) 30%, transparent) 100%), linear-gradient(0deg, rgba(0,0,0,0.30) 0%, transparent 34%); }
 </style>

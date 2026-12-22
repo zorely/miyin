@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { echoSystem } from '@/native/echoSystem';
 import { usePlayerStore } from '@/stores/player';
 
 // 1.0.17 自拍即唱：全屏前鏡頭、歌詞疊在下方、歌詞下方紅色錄製鈕。
@@ -13,6 +14,8 @@ const errorText = ref('');
 const recording = ref(false);
 const recordedUrl = ref('');
 const elapsedSec = ref(0);
+const hasStream = ref(false);
+const requesting = ref(false);
 let stream: MediaStream | null = null;
 let recorder: MediaRecorder | null = null;
 let chunks: Blob[] = [];
@@ -42,24 +45,49 @@ const elapsedLabel = computed(() => {
 });
 
 async function startCamera() {
+  if (requesting.value || stream) return;
+  requesting.value = true;
   errorText.value = '';
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user' },
-      audio: true,
-    });
+    // 1.0.18 自拍權限根因：舊版直接 getUserMedia，Capacitor 申請的
+    // MODIFY_AUDIO_SETTINGS 未宣告於 manifest，整批被拒、永遠開不了。
+    // 先走原生申請相機＋麥克風，授權後再進 WebView。
+    const granted = await echoSystem.requestSelfieSingPermission();
+    if (!granted) {
+      errorText.value = '無法開啟前鏡頭，請允許相機與麥克風權限';
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: true,
+      });
+    } catch {
+      // 麥克風被拒時退到只錄影像，不整頁失敗。
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: false,
+      });
+      errorText.value = '麥克風未允許，只錄影像';
+    }
+    hasStream.value = true;
+    await nextTick();
     if (videoRef.value) {
       videoRef.value.srcObject = stream;
       await videoRef.value.play().catch(() => undefined);
     }
   } catch {
+    hasStream.value = false;
     errorText.value = '無法開啟前鏡頭，請允許相機與麥克風權限';
+  } finally {
+    requesting.value = false;
   }
 }
 function stopCamera() {
   if (recording.value) stopRecording();
   stream?.getTracks().forEach((track) => track.stop());
   stream = null;
+  hasStream.value = false;
   if (videoRef.value) videoRef.value.srcObject = null;
 }
 function startRecording() {
@@ -114,12 +142,23 @@ onUnmounted(stopCamera);
   <div v-if="open" class="selfie-sing" data-selfie-sing>
     <video
       v-if="!recordedUrl"
+      v-show="hasStream"
       ref="videoRef"
       class="selfie-sing-video"
       autoplay
       muted
       playsinline
     />
+    <div v-if="!recordedUrl && !hasStream" class="selfie-sing-placeholder">
+      <span>{{ requesting ? '正在開啟前鏡頭…' : '前鏡頭未開啟' }}</span>
+      <button
+        v-if="errorText && !requesting"
+        type="button"
+        class="selfie-sing-retry am-tap"
+        data-selfie-retry-btn
+        @click="startCamera"
+      >重新申請權限</button>
+    </div>
     <video v-else :src="recordedUrl" class="selfie-sing-video" controls playsinline />
     <button type="button" class="selfie-sing-close am-tap" aria-label="關閉自拍即唱" @click="close">✕</button>
     <div v-if="recording" class="selfie-sing-timer tabular-nums">● {{ elapsedLabel }}</div>
@@ -154,6 +193,16 @@ onUnmounted(stopCamera);
 </template>
 
 <style scoped>
+.selfie-sing-placeholder {
+  position: absolute; inset: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  color: rgba(255, 255, 255, 0.75); font-size: 15px;
+  background: linear-gradient(180deg, #23262b 0%, #101114 100%);
+}
+.selfie-sing-retry {
+  padding: 10px 22px; border-radius: 999px; color: #fff; font-size: 14px;
+  background: rgba(255, 255, 255, 0.12); border: 1.5px solid #d9a441;
+}
 .selfie-sing {
   position: fixed; inset: 0; z-index: 120; background: #000; overflow: hidden;
 }

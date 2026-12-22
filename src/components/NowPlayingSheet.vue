@@ -3117,28 +3117,50 @@ onUnmounted(() => {
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0 pt-1">
+                <!-- 1.0.18 相機移到愛心位、愛心換話筒、三點與話筒同大小縮小 -->
                 <button
                   type="button"
-                  class="np-circle-btn np-glass-chip am-tap"
-                  :aria-label="t('player.favoriteAdd')"
-                  @click="handleFavoriteButtonClick"
+                  class="np-circle-btn np-meta-circle-btn np-glass-chip am-tap"
+                  data-np-selfie-sing-btn
+                  aria-label="自拍即唱"
+                  @click.stop="selfieSingOpen = true"
                 >
-                  <Icon
-                    :icon="player.isCurrentFavorite ? iconHeartFilled : iconHeart"
-                    class="w-7 h-7 transition-transform duration-200"
-                    :class="[
-                      player.isCurrentFavorite ? 'text-[#ff375f] scale-108' : 'text-white/95',
-                      heartPopAnim ? 'is-heart-pop' : '',
-                    ]"
-                  />
+                  <Icon :icon="iconCamera" class="w-5 h-5 text-white/95" />
                 </button>
+                <span class="np-karaoke-mic-wrap">
+                  <button
+                    type="button"
+                    class="np-circle-btn np-meta-circle-btn np-glass-chip am-tap"
+                    :class="{ 'is-on': karaokeSliderOpen || plugins.karaokeState?.enabled }"
+                    data-np-karaoke-mic-btn
+                    aria-label="K歌人聲"
+                    :aria-expanded="karaokeSliderOpen"
+                    @click.stop="karaokeSliderOpen = !karaokeSliderOpen"
+                  >
+                    <Icon :icon="iconMicrophone2" class="w-5 h-5 text-white/95" />
+                  </button>
+                  <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop>
+                    <span class="np-karaoke-slider-label">人聲</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="90"
+                      step="5"
+                      :value="karaokeVocalPct"
+                      class="np-karaoke-vslider"
+                      aria-label="人聲大小"
+                      @input="onKaraokeVocalInput"
+                    />
+                    <span class="np-karaoke-slider-val tabular-nums">{{ karaokeVocalPct }}%</span>
+                  </span>
+                </span>
                 <button
                   type="button"
-                  class="np-circle-btn np-glass-chip am-tap"
+                  class="np-circle-btn np-meta-circle-btn np-glass-chip am-tap"
                   :aria-label="t('player.moreOptions')"
                   @click="ui.openSongActions(player.currentSong)"
                 >
-                  <Icon :icon="iconDots" class="w-7 h-7 text-white/95" />
+                  <Icon :icon="iconDots" class="w-5 h-5 text-white/95" />
                 </button>
               </div>
             </div>
@@ -3415,42 +3437,6 @@ onUnmounted(() => {
                   @click.stop="jumpToChorus"
                 >
                   <span>{{ t('np.chorusJump') }}</span>
-                </button>
-                <span v-if="plugins.hasKaraokeCapability" class="np-karaoke-mic-wrap">
-                  <button
-                    type="button"
-                    class="np-karaoke-mic-btn am-tap"
-                    :class="{ 'is-on': karaokeSliderOpen || plugins.karaokeState?.enabled }"
-                    data-np-karaoke-mic-btn
-                    aria-label="K歌人聲"
-                    :aria-expanded="karaokeSliderOpen"
-                    @click.stop="karaokeSliderOpen = !karaokeSliderOpen"
-                  >
-                    <Icon :icon="iconMicrophone2" class="w-3.5 h-3.5" />
-                  </button>
-                  <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop" data-np-karaoke-slider @click.stop>
-                    <span class="np-karaoke-slider-label">人聲</span>
-                    <input
-                      type="range"
-                      min="0"
-                      max="90"
-                      step="5"
-                      :value="karaokeVocalPct"
-                      class="np-karaoke-vslider"
-                      aria-label="人聲大小"
-                      @input="onKaraokeVocalInput"
-                    />
-                    <span class="np-karaoke-slider-val tabular-nums">{{ karaokeVocalPct }}%</span>
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  class="np-karaoke-mic-btn am-tap shrink-0"
-                  data-np-selfie-sing-btn
-                  aria-label="自拍即唱"
-                  @click.stop="selfieSingOpen = true"
-                >
-                  <Icon :icon="iconCamera" class="w-3.5 h-3.5" />
                 </button>
               </div>
               <span>-{{ fmtTime(displayRemainingMs) }}</span>
@@ -3748,28 +3734,50 @@ onUnmounted(() => {
                   >
                     <Icon :icon="playModeIcon" class="w-[18px] h-[18px]" />
                   </button>
+                  <!-- 1.0.18 相機移到愛心位、愛心換話筒、三點與話筒同大小縮小 -->
                   <button
                     type="button"
-                    class="np-circle-btn np-glass-chip am-tap"
-                    :aria-label="t('player.favoriteAdd')"
-                    @click="handleFavoriteButtonClick"
+                    class="np-circle-btn np-meta-circle-btn np-glass-chip am-tap"
+                    data-np-selfie-sing-btn
+                    aria-label="自拍即唱"
+                    @click.stop="selfieSingOpen = true"
                   >
-                    <Icon
-                      :icon="player.isCurrentFavorite ? iconHeartFilled : iconHeart"
-                      class="w-[20px] h-[20px]"
-                      :class="[
-                        player.isCurrentFavorite ? 'text-[#ff375f]' : 'text-white/95',
-                        heartPopAnim ? 'is-heart-pop' : '',
-                      ]"
-                    />
+                    <Icon :icon="iconCamera" class="w-5 h-5 text-white/95" />
                   </button>
+                  <span class="np-karaoke-mic-wrap">
+                    <button
+                      type="button"
+                      class="np-circle-btn np-meta-circle-btn np-glass-chip am-tap"
+                      :class="{ 'is-on': karaokeSliderOpen || plugins.karaokeState?.enabled }"
+                      data-np-karaoke-mic-btn
+                      aria-label="K歌人聲"
+                      :aria-expanded="karaokeSliderOpen"
+                      @click.stop="karaokeSliderOpen = !karaokeSliderOpen"
+                    >
+                      <Icon :icon="iconMicrophone2" class="w-5 h-5 text-white/95" />
+                    </button>
+                    <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop>
+                      <span class="np-karaoke-slider-label">人聲</span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="90"
+                        step="5"
+                        :value="karaokeVocalPct"
+                        class="np-karaoke-vslider"
+                        aria-label="人聲大小"
+                        @input="onKaraokeVocalInput"
+                      />
+                      <span class="np-karaoke-slider-val tabular-nums">{{ karaokeVocalPct }}%</span>
+                    </span>
+                  </span>
                   <button
                     type="button"
-                    class="np-circle-btn np-glass-chip am-tap"
+                    class="np-circle-btn np-meta-circle-btn np-glass-chip am-tap"
                     :aria-label="t('player.moreOptions')"
                     @click="ui.openSongActions(player.currentSong)"
                   >
-                    <Icon :icon="iconDots" class="w-[20px] h-[20px] text-white/95" />
+                    <Icon :icon="iconDots" class="w-5 h-5 text-white/95" />
                   </button>
                 </div>
               </div>
@@ -5384,14 +5392,16 @@ onUnmounted(() => {
   gap: 4px;
   white-space: nowrap;
 }
-/* 1.0.17 規格／跳轉副歌同色：白字金底金邊、不加粗 */
+/* 1.0.18 規格／跳轉副歌：金邊毛玻璃白字、不加粗（使用者定版圖） */
 .np-capsule--gold {
-  background: linear-gradient(135deg, #e9c46a 0%, #d4af37 55%, #b8912f 100%);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
   color: #ffffff;
-  border: 1px solid #d4af37;
-  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  border: 1.5px solid #d9a441;
+  box-shadow: 0 2px 10px rgba(217, 164, 65, 0.22);
   font-weight: 500;
-  text-shadow: 0 1px 2px rgba(120, 85, 10, 0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 /* 1.0.17 K歌話筒圓鈕＋垂直人聲滑桿 */
 .np-karaoke-mic-wrap { position: relative; display: inline-flex; flex: none; }
@@ -5401,6 +5411,10 @@ onUnmounted(() => {
   display: inline-flex; align-items: center; justify-content: center;
 }
 .np-karaoke-mic-btn.is-on { background: linear-gradient(135deg, #e9c46a, #d4af37 55%, #b8912f); border: 1px solid #d4af37; }
+/* 1.0.18 相機/話筒/三點同大小縮小一點（38px -> 34px） */
+.np-meta-circle-btn { width: 34px; height: 34px; flex: none; }
+.np-meta-circle-btn.is-on { background: rgba(217, 164, 65, 0.28); border: 1.5px solid #d9a441; }
+.np-karaoke-slider-pop--down { bottom: auto; top: calc(100% + 10px); z-index: 70; }
 .np-karaoke-slider-pop {
   position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
   z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 6px;

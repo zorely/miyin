@@ -44,10 +44,10 @@ describe('v2.4 now-playing immersive cover', () => {
 });
 
 describe('v2.4 now-playing transport', () => {
-  it('meta row keeps only favorite + more; play mode moves to transport flanks', () => {
+  it('meta row keeps camera + mic + more (1.0.18 愛心換話筒); play mode moves to transport flanks', () => {
     const src = np();
     const metaIdx = src.indexOf('class="np-meta-row"');
-    const favIdx = src.indexOf(":aria-label=\"t('player.favoriteAdd')\"");
+    const favIdx = src.indexOf('data-np-karaoke-mic-btn') // 1.0.18 愛心換話筒;
     const shuffleIdx = src.indexOf('data-np-shuffle-btn');
     const repeatIdx = src.indexOf('data-np-repeat-btn');
     expect(metaIdx).toBeGreaterThan(-1);

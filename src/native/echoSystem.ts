@@ -384,6 +384,7 @@ export interface EchoSystemPluginInterface {
     apiLevel?: number;
   }>;
   requestLocalAudioPermission(): Promise<{ granted: boolean }>;
+  requestSelfieSingPermission(): Promise<{ granted: boolean }>;
   pickLocalAudioFolder(): Promise<PickedLocalFolderResult>;
   pickLocalAudioFiles(): Promise<PickedLocalFilesResult>;
   probeUploadAudioFile(options: { uri: string }): Promise<UploadAudioProbeResult>;
@@ -893,6 +894,15 @@ export const echoSystem = {
       return Boolean(res?.granted);
     }
     return false;
+  },
+
+  /** 自拍即唱：先走原生申請相機＋麥克風，再進 WebView getUserMedia。 */
+  async requestSelfieSingPermission(): Promise<boolean> {
+    if (Capacitor.isNativePlatform()) {
+      const res = await EchoSystemNative.requestSelfieSingPermission().catch(() => ({ granted: false }));
+      return Boolean(res?.granted);
+    }
+    return true; // 網頁/桌面由瀏覽器 getUserMedia 自行詢問
   },
 
   async pickLocalAudioFolder(): Promise<PickedLocalFolderResult> {

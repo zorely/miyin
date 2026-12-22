@@ -242,9 +242,9 @@ describe('v2.6.4-beta.2 Canvas 1:1 Fix, Portrait 3-Tab Navigation, Kinetic Folia
     const nowPlaying = readRepo('src/components/NowPlayingSheet.vue');
     const metaIdx = nowPlaying.indexOf('class="np-meta-row"');
     // v2.4 Apple-style layout: play mode moved from the meta row to the
-    // shuffle/repeat transport flanks; meta keeps favorite + more.
+    // shuffle/repeat transport flanks; meta keeps camera + mic + more (1.0.18).
     const shuffleIdx = nowPlaying.indexOf('data-np-shuffle-btn');
-    const favIdx = nowPlaying.indexOf(":aria-label=\"t('player.favoriteAdd')\"");
+    const favIdx = nowPlaying.indexOf('data-np-karaoke-mic-btn') // 1.0.18 愛心換話筒;
     expect(metaIdx).toBeGreaterThan(-1);
     expect(favIdx).toBeGreaterThan(metaIdx);
     expect(shuffleIdx).toBeGreaterThan(favIdx);

@@ -223,6 +223,10 @@ private object SensitiveKvCipher {
         Permission(strings = [Manifest.permission.READ_EXTERNAL_STORAGE], alias = "legacyStorage"),
         Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = "microphone"),
         Permission(strings = [Manifest.permission.CAMERA], alias = "camera"),
+        Permission(
+            strings = [Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO],
+            alias = "selfieSing",
+        ),
     ],
 )
 class EchoSystemPlugin : Plugin() {
@@ -1060,6 +1064,31 @@ class EchoSystemPlugin : Plugin() {
     @PermissionCallback
     private fun localAudioPermissionCallback(call: PluginCall) {
         call.resolve(JSObject().put("granted", isLocalAudioPermissionGranted()))
+    }
+
+    private fun isSelfieSingPermissionGranted(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    @PluginMethod
+    fun requestSelfieSingPermission(call: PluginCall) {
+        if (isSelfieSingPermissionGranted()) {
+            call.resolve(JSObject().put("granted", true))
+            return
+        }
+        requestPermissionForAlias("selfieSing", call, "selfieSingPermissionCallback")
+    }
+
+    @PermissionCallback
+    private fun selfieSingPermissionCallback(call: PluginCall) {
+        call.resolve(JSObject().put("granted", isSelfieSingPermissionGranted()))
     }
 
     private fun isMicrophonePermissionGranted(): Boolean {
