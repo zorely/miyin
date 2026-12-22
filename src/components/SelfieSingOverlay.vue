@@ -2,12 +2,14 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { echoSystem } from '@/native/echoSystem';
 import { usePlayerStore } from '@/stores/player';
+import { usePluginsStore } from '@/stores/plugins';
 
 // 1.0.17 自拍即唱：全屏前鏡頭、歌詞疊在下方、歌詞下方紅色錄製鈕。
 // 錄製用 MediaRecorder（鏡頭＋麥克風），停止後可預覽／儲存影片。
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const player = usePlayerStore();
+const plugins = usePluginsStore();
 
 const videoRef = ref<HTMLVideoElement | null>(null);
 const errorText = ref('');
@@ -30,6 +32,22 @@ const quality = ref<SelfieQuality>(
 const zoom = ref(1);
 const nativeZoomSupported = ref(false);
 const savedOnce = ref(false);
+// 1.0.26 Apple Sing 式自拍錄歌：最多 1 分鐘、錄完音效/剪輯/咪高風音量後保存
+const MAX_RECORD_SEC = 60;
+type SingEffect = 'none' | 'ambience' | 'reverb' | 'echo' | 'distortion';
+const SING_EFFECTS: { id: SingEffect; label: string }[] = [
+  { id: 'none', label: '無' }, { id: 'ambience', label: '氛圍' },
+  { id: 'reverb', label: '殘響' }, { id: 'echo', label: '回音' },
+  { id: 'distortion', label: '破音' },
+];
+const singEffect = ref<SingEffect>('none');
+const micVolume = ref(100);
+const trimStartSec = ref(0);
+const trimEndSec = ref(0);
+const recordedDurationSec = ref(0);
+const processing = ref(false);
+const vocalPct = ref(Number(localStorage.getItem('mein-karaoke-vocal-pct') ?? 100) || 100);
+const vocalOpen = ref(false);
 let recordedBlob: Blob | null = null;
 let stream: MediaStream | null = null;
 let recorder: MediaRecorder | null = null;
@@ -51,7 +69,7 @@ const visibleLyrics = computed(() => {
   const idx = activeLyricIndex.value;
   return [idx - 1, idx, idx + 1]
     .filter((i) => i >= 0 && i < lines.length)
-    .map((i) => ({ i, text: lines[i].text, active: i === idx }));
+    .map((i) => ({ i, text: lines[i].text, translation: lines[i].translation || '', active: i === idx }));
 });
 const elapsedLabel = computed(() => {
   const m = Math.floor(elapsedSec.value / 60);
@@ -181,23 +199,104 @@ async function setQuality(next: SelfieQuality) {
   await startCamera();
 }
 const saving = ref(false);
+function makeImpulse(ctx: AudioContext, seconds: number, decay: number) {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch += 1) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < len; i += 1) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+  }
+  return buf;
+}
+// 保存時真的套音效＋剪輯＋咪高風音量重編（canvas+WebAudio），不是只改介面。
+async function processRecording(): Promise<Blob> {
+  if (!recordedBlob) throw new Error('no blob');
+  const needProcess = singEffect.value !== 'none' || micVolume.value !== 100
+    || trimStartSec.value > 0.05
+    || (trimEndSec.value > 0 && trimEndSec.value < recordedDurationSec.value - 0.05);
+  if (!needProcess) return recordedBlob;
+  const url = URL.createObjectURL(recordedBlob);
+  const video = document.createElement('video');
+  video.src = url; video.playsInline = true; video.crossOrigin = 'anonymous';
+  await new Promise<void>((res, rej) => { video.onloadedmetadata = () => res(); video.onerror = () => rej(new Error('load')); });
+  const dur = Number.isFinite(video.duration) ? video.duration : recordedDurationSec.value;
+  const start = Math.max(0, Math.min(trimStartSec.value, dur - 0.1));
+  const end = trimEndSec.value > start ? Math.min(trimEndSec.value, dur) : dur;
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth || 720; canvas.height = video.videoHeight || 1280;
+  const cctx = canvas.getContext('2d'); if (!cctx) throw new Error('canvas');
+  const actx = new AudioContext();
+  const src = actx.createMediaElementSource(video);
+  const gain = actx.createGain(); gain.gain.value = micVolume.value / 100;
+  const dest = actx.createMediaStreamDestination();
+  src.connect(gain);
+  if (singEffect.value === 'reverb' || singEffect.value === 'ambience') {
+    const conv = actx.createConvolver();
+    conv.buffer = makeImpulse(actx, singEffect.value === 'reverb' ? 2.4 : 1.4, 2.2);
+    const wet = actx.createGain(); wet.gain.value = singEffect.value === 'reverb' ? 0.55 : 0.3;
+    gain.connect(dest); gain.connect(conv); conv.connect(wet); wet.connect(dest);
+  } else if (singEffect.value === 'echo') {
+    const delay = actx.createDelay(1); delay.delayTime.value = 0.28;
+    const fb = actx.createGain(); fb.gain.value = 0.35;
+    const wet = actx.createGain(); wet.gain.value = 0.4;
+    gain.connect(dest); gain.connect(delay); delay.connect(fb); fb.connect(delay);
+    delay.connect(wet); wet.connect(dest);
+  } else if (singEffect.value === 'distortion') {
+    const shaper = actx.createWaveShaper();
+    const curve = new Float32Array(512);
+    for (let i = 0; i < 512; i += 1) { const x = (i / 256) - 1; curve[i] = Math.tanh(3 * x); }
+    shaper.curve = curve; gain.connect(shaper); shaper.connect(dest);
+  } else gain.connect(dest);
+  const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  const mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: QUALITY_PRESETS[quality.value].bitrate });
+  const out: Blob[] = [];
+  rec.ondataavailable = (e) => { if (e.data.size) out.push(e.data); };
+  const done = new Promise<Blob>((res) => { rec.onstop = () => res(new Blob(out, { type: mime })); });
+  video.currentTime = start;
+  await new Promise<void>((res) => { video.onseeked = () => res(); setTimeout(res, 800); });
+  rec.start(250);
+  await video.play();
+  await new Promise<void>((res) => {
+    const draw = () => {
+      cctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (video.currentTime >= end || video.ended) { res(); return; }
+      requestAnimationFrame(draw);
+    };
+    draw();
+  });
+  video.pause(); rec.stop();
+  const blob = await done;
+  await actx.close().catch(() => undefined);
+  URL.revokeObjectURL(url);
+  if (!blob.size) throw new Error('empty');
+  return blob;
+}
 async function saveRecording() {
-  // 1.0.25 根因：<a download> blob 連結在 Android WebView 無反應。
-  // 改走原生 MediaStore 保存，並給成功/失敗回饋，不再按了沒動靜。
-  if (!recordedBlob || saving.value) return;
+  if (!recordedBlob || saving.value || processing.value) return;
   saving.value = true;
   errorText.value = '';
   try {
-    const ext = recordedBlob.type.includes('mp4') ? 'mp4' : 'webm';
+    processing.value = true;
+    let blob = recordedBlob;
+    try { blob = await processRecording(); }
+    catch { errorText.value = '音效處理失敗，已保存原片'; blob = recordedBlob; }
+    processing.value = false;
+    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-    const ok = await echoSystem.saveVideoToGallery(recordedBlob, `mein-selfie-sing-${stamp}.${ext}`);
+    const ok = await echoSystem.saveVideoToGallery(blob, `mein-selfie-sing-${stamp}.${ext}`);
     if (ok) savedOnce.value = true;
     else errorText.value = '保存失敗，請再試一次';
   } catch {
     errorText.value = '保存失敗，請再試一次';
   } finally {
-    saving.value = false;
+    saving.value = false; processing.value = false;
   }
+}
+function onVocalInput(event: Event) {
+  vocalPct.value = Number((event.target as HTMLInputElement).value);
+  try { localStorage.setItem('mein-karaoke-vocal-pct', String(vocalPct.value)); } catch { /* ignore */ }
+  void plugins.setKaraokeStrength(1 - vocalPct.value / 100);
 }
 async function shootNext() {
   // 拍下一個：清掉上一段預覽，回到前鏡頭待錄（串流還活著就直接接回）
@@ -205,7 +304,7 @@ async function shootNext() {
   recordedUrl.value = '';
   recordedBlob = null;
   savedOnce.value = false;
-  elapsedSec.value = 0;
+  elapsedSec.value = 0; recordedDurationSec.value = 0; trimStartSec.value = 0; trimEndSec.value = 0; singEffect.value = 'none'; micVolume.value = 100;
   errorText.value = '';
   // 串流軌道若已結束（錄製後被系統回收），重開鏡頭，否則接回黑畫面像沒反應
   if (!stream || stream.getVideoTracks().every((t) => t.readyState === 'ended')) {
@@ -242,11 +341,14 @@ function startRecording() {
     const blob = new Blob(chunks, { type: recorder?.mimeType || 'video/webm' });
     recordedBlob = blob;
     recordedUrl.value = URL.createObjectURL(blob);
+    recordedDurationSec.value = Math.max(1, elapsedSec.value);
+    trimStartSec.value = 0;
+    trimEndSec.value = recordedDurationSec.value;
   };
   recorder.start(250);
   recording.value = true;
   elapsedSec.value = 0;
-  timer = setInterval(() => { elapsedSec.value += 1; }, 1000);
+  timer = setInterval(() => { elapsedSec.value += 1; if (elapsedSec.value >= MAX_RECORD_SEC) stopRecording(); }, 1000);
 }
 function stopRecording() {
   if (timer) { clearInterval(timer); timer = null; }
@@ -302,7 +404,15 @@ onUnmounted(stopCamera);
          播放三角＋圖片圖示）蓋住前鏡頭。改 v-else-if 有錄影才顯示。 -->
     <video v-else-if="recordedUrl" :src="recordedUrl" class="selfie-sing-video" controls playsinline data-selfie-recorded-video />
     <button type="button" class="selfie-sing-close am-tap" aria-label="關閉自拍即唱" @click="close">✕</button>
-    <div v-if="recording" class="selfie-sing-timer tabular-nums">● {{ elapsedLabel }}</div>
+    <div v-if="recording" class="selfie-sing-timer tabular-nums">● {{ elapsedLabel }} / 1:00</div>
+    <!-- 1.0.26 Apple Sing 式小封面＋歌名歌手（左側，融在畫面上無背景框） -->
+    <div class="selfie-sing-song" data-selfie-song-header>
+      <img v-if="player.currentSong?.coverUrl" :src="player.currentSong.coverUrl" alt="" class="selfie-sing-song-cover" />
+      <div class="selfie-sing-song-text">
+        <strong>{{ player.currentDisplayTitle }}</strong>
+        <span>{{ player.currentDisplayArtist }}</span>
+      </div>
+    </div>
     <!-- 1.0.22 畫質選擇＋焦距調整 -->
     <div v-if="!recordedUrl" class="selfie-sing-camera-controls" data-selfie-camera-controls>
       <div class="selfie-sing-quality" role="group" aria-label="拍攝畫質">
@@ -338,7 +448,7 @@ onUnmounted(stopCamera);
           v-for="line in visibleLyrics"
           :key="line.i"
           :class="{ 'is-active': line.active }"
-        >{{ line.text }}</p>
+        >{{ line.text }}<small v-if="line.translation" class="selfie-sing-translation">{{ line.translation }}</small></p>
         <p v-if="!errorText && !visibleLyrics.length" class="is-active">{{ player.currentDisplayTitle }}</p>
       </div>
       <button
@@ -351,6 +461,27 @@ onUnmounted(stopCamera);
       >
         <span class="selfie-sing-record-dot" />
       </button>
+      <!-- 1.0.26 右下話筒膠囊：點開垂直人聲滑桿（上人聲下伴奏） -->
+      <div v-if="!recordedUrl" class="selfie-sing-vocal" data-selfie-vocal>
+        <div v-if="vocalOpen" class="selfie-sing-vocal-panel">
+          <span>人聲</span>
+          <input type="range" min="0" max="100" step="1" :value="vocalPct" class="selfie-sing-vocal-slider" data-selfie-vocal-slider aria-label="人聲大小" @input="onVocalInput" />
+          <span>伴奏</span>
+        </div>
+        <button type="button" class="selfie-sing-vocal-btn am-tap" data-selfie-vocal-btn aria-label="人聲伴奏" @click="vocalOpen = !vocalOpen">🎤</button>
+      </div>
+      <!-- 1.0.26 錄完編輯：音效/剪輯/咪高風音量 -->
+      <div v-if="recordedUrl && !recording" class="selfie-sing-edit" data-selfie-edit-panel>
+        <div class="selfie-sing-effects" role="group" aria-label="演唱音效">
+          <button v-for="fx in SING_EFFECTS" :key="fx.id" type="button" class="selfie-sing-effect-btn am-tap" :class="{ 'is-on': singEffect === fx.id }" :data-selfie-effect="fx.id" @click="singEffect = fx.id">{{ singEffect === fx.id ? '✓ ' : '' }}{{ fx.label }}</button>
+        </div>
+        <label class="selfie-sing-edit-row"><span>咪高風音量 {{ micVolume }}%</span>
+          <input type="range" min="0" max="150" step="5" v-model.number="micVolume" data-selfie-mic-volume aria-label="咪高風音量" /></label>
+        <label class="selfie-sing-edit-row"><span>剪輯開始 {{ trimStartSec.toFixed(0) }}s</span>
+          <input type="range" min="0" :max="Math.max(0, recordedDurationSec - 1)" step="1" v-model.number="trimStartSec" data-selfie-trim-start aria-label="剪輯開始" /></label>
+        <label class="selfie-sing-edit-row"><span>剪輯結束 {{ trimEndSec.toFixed(0) }}s / {{ recordedDurationSec }}s</span>
+          <input type="range" min="1" :max="recordedDurationSec" step="1" v-model.number="trimEndSec" data-selfie-trim-end aria-label="剪輯結束" /></label>
+      </div>
       <!-- 1.0.22 錄完保存與拍下一個 -->
       <div v-if="recordedUrl && !recording" class="selfie-sing-done-actions">
         <button
@@ -358,7 +489,7 @@ onUnmounted(stopCamera);
           class="selfie-sing-save am-tap"
           data-selfie-save-btn
           @click="saveRecording"
-        >{{ saving ? '保存中…' : savedOnce ? '已保存到相簿' : '保存影片' }}</button>
+        >{{ processing ? '處理音效中…' : saving ? '保存中…' : savedOnce ? '已保存到相簿' : '保存演唱片段' }}</button>
         <button
           type="button"
           class="selfie-sing-next am-tap"
@@ -404,7 +535,22 @@ onUnmounted(stopCamera);
   padding: 64px 24px calc(max(var(--safe-bottom, 0px), 20px) + 8px);
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.72) 0%, transparent 100%);
 }
-.selfie-sing-lyrics { text-align: center; min-height: 96px; }
+.selfie-sing-song { position:absolute; left:20px; top:38%; z-index:3; display:flex; gap:10px; align-items:center; text-shadow:0 1px 8px rgba(0,0,0,.7); }
+.selfie-sing-song-cover { width:52px; height:52px; border-radius:8px; object-fit:cover; }
+.selfie-sing-song-text { display:flex; flex-direction:column; color:#fff; }
+.selfie-sing-song-text strong { font-size:17px; } .selfie-sing-song-text span { font-size:14px; opacity:.85; }
+.selfie-sing-lyrics { text-align: left; align-self: stretch; min-height: 96px; }
+.selfie-sing-translation { display:block; font-size:14px; font-weight:500; opacity:.75; margin-top:2px; }
+.selfie-sing-vocal { position:absolute; right:18px; bottom:calc(max(var(--safe-bottom,0px),20px) + 8px); z-index:6; display:flex; flex-direction:column; align-items:center; gap:10px; }
+.selfie-sing-vocal-btn { width:52px; height:76px; border-radius:999px; border:0; background:#fff; font-size:22px; }
+.selfie-sing-vocal-panel { display:flex; flex-direction:column; align-items:center; gap:6px; color:#fff; font-size:12px; background:rgba(0,0,0,.5); border-radius:999px; padding:12px 8px; }
+.selfie-sing-vocal-slider { writing-mode: vertical-lr; direction: rtl; height:150px; accent-color:#ff3b30; }
+.selfie-sing-edit { align-self:stretch; display:flex; flex-direction:column; gap:10px; background:rgba(28,28,32,.72); backdrop-filter:blur(18px); border-radius:24px; padding:16px; }
+.selfie-sing-effects { display:flex; gap:8px; flex-wrap:wrap; }
+.selfie-sing-effect-btn { padding:9px 16px; border-radius:999px; border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); color:#fff; font-size:14px; }
+.selfie-sing-effect-btn.is-on { background:#fff; color:#111; font-weight:700; }
+.selfie-sing-edit-row { display:flex; align-items:center; gap:12px; color:#fff; font-size:13px; }
+.selfie-sing-edit-row span { min-width:118px; } .selfie-sing-edit-row input { flex:1; accent-color:#fff; }
 .selfie-sing-lyrics p {
   margin: 6px 0; font-size: 19px; font-weight: 600; color: rgba(255, 255, 255, 0.55);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
