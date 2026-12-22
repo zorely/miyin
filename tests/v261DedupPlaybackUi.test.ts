@@ -74,7 +74,7 @@ describe('v2.6.1 wiring', () => {
     expect(ls).not.toContain('data-landscape-hr-badge'); // 1.0.16 浮條不要 HR 圖標
     expect(ls).not.toContain('spec-line');
     // Special (non-spec) source tags still surface beside the title.
-    expect(ls).not.toContain('data-landscape-source-tag'); // 1.0.23 同上
+    expect(ls).not.toContain('data-landscape-source-tag'); // 1.0.24 同上
   });
 
   it('AudioBadges: JOC text suppressed beside the Atmos badge', () => {

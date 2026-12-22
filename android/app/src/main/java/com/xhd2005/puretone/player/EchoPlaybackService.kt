@@ -987,6 +987,10 @@ class EchoPlaybackService : MediaLibraryService() {
         mainHandler.post {
             when (focusChange) {
                 AudioManager.AUDIOFOCUS_LOSS -> {
+                    if (selfieSingActive) {
+                        PlaybackFlightRecorder.record(applicationContext, "AUDIOFOCUS_LOSS", "Selfie-sing active -> keep playing")
+                        return@post
+                    }
                     if (v27Config.usb.releaseOnAudioFocusLoss) releaseUsbDriver()
                     hasAudioFocus = false
                     pausedByTransientFocusLoss = false
@@ -995,6 +999,10 @@ class EchoPlaybackService : MediaLibraryService() {
                     pauseAllDecksForInterrupt(notifyJs = true)
                 }
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                    if (selfieSingActive) {
+                        PlaybackFlightRecorder.record(applicationContext, "AUDIOFOCUS_TRANSIENT", "Selfie-sing active -> keep playing")
+                        return@post
+                    }
                     if (v27Config.usb.releaseOnTransientFocusLoss) releaseUsbDriver()
                     val wasActive = isPlayerReady() && exoPlayer.playWhenReady
                     pausedByTransientFocusLoss = wasActive
@@ -5296,6 +5304,7 @@ class EchoPlaybackService : MediaLibraryService() {
             deck.dsp.clearSpatialEffect()
         }
         deck.dsp.setCompressorConfig(compressorConfig)
+        deck.dsp.setVocalRemovalStrength(vocalRemovalStrength)
         deck.dsp.setPitchRatio(pitchRatio)
         deck.dsp.setDitherEnabled(ditherEnabled)
         deck.dsp.setVolumeLeveling(volumeLevelingEnabled)
@@ -6417,16 +6426,31 @@ class EchoPlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Legacy no-op shim retained for cached melune-karaoke <3.2.0 plugin safety (local vocal removal removed). */
+    // 1.0.24 內置人聲/伴奏：舊版是 no-op shim，滑桿拖了沒效果。
+    // 改接 DSP 中置人聲消除，兩 deck 同步，切歌新 deck 由
+    // applyDspSettingsToDeck 帶入保存值。
+    @Volatile
+    var vocalRemovalStrength: Double = 0.0
+        private set
+
     fun setVocalRemovalConfig(
-        @Suppress("UNUSED_PARAMETER") enabled: Boolean,
-        @Suppress("UNUSED_PARAMETER") strength: Double,
+        enabled: Boolean,
+        strength: Double,
         @Suppress("UNUSED_PARAMETER") lowCutHz: Double,
         @Suppress("UNUSED_PARAMETER") highCutHz: Double,
         @Suppress("UNUSED_PARAMETER") bassBoostDb: Double,
     ) {
-        // Local time-domain vocal removal has been retired in favor of cloud multi-track stems.
+        vocalRemovalStrength = if (enabled) strength.coerceIn(0.0, 1.0) else 0.0
+        if (isPlayerReady()) {
+            for (deck in decks) deck.dsp.setVocalRemovalStrength(vocalRemovalStrength)
+        }
     }
+
+    // 1.0.24 自拍即唱：開前鏡頭/麥克風會觸發 audio focus loss，
+    // 舊版直接 pauseAllDecks，歌曲中斷、歌詞不動。自拍期間忽略
+    // focus loss 暫停，歌曲繼續播、歌詞繼續走。
+    @Volatile
+    var selfieSingActive: Boolean = false
 
     private fun resolveCurrentTrackKeyInternal(): String {
         val existingKey = if (isPlayerReady()) activeDeck.trackKey else ""

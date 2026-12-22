@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 
-describe('1.0.23 歌詞不壓標題／相機自拍／話筒滑桿／歌名完整', () => {
-  it('version 1.0.23 / versionCode 24', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.23');
+describe('1.0.24 歌詞不壓標題／相機自拍／話筒滑桿／歌名完整', () => {
+  it('version 1.0.24 / versionCode 25', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.24');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.23"');
-    expect(g).toContain('versionCode 24');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.23');
+    expect(g).toContain('versionName "1.0.24"');
+    expect(g).toContain('versionCode 25');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
   });
 
   it('全屏歌詞 HUD 顯示時頂部預留標題列，歌詞不壓標題；隱藏才滿屏', () => {
@@ -17,7 +17,7 @@ describe('1.0.23 歌詞不壓標題／相機自拍／話筒滑桿／歌名完整
     expect(np).toContain("'is-lyrics-hud-visible': ui.nowPlayingMode === 'lyrics' && !isLyricsImmersive");
     const tail = np.slice(np.indexOf('1.0.21 全屏歌詞不壓標題'));
     expect(tail).toContain('.np-content.is-lyrics-mode.is-lyrics-hud-visible .np-pane-lyrics');
-    expect(tail).toContain('padding-top: calc(var(--safe-top) + 92px);');
+    expect(tail).toContain('padding-top: 88px;');
     // 歌手跑馬燈完整顯示，不被規格擠成截斷
     expect(np).toContain('data-np-mini-artist');
   });

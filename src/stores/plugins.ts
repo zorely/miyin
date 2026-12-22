@@ -577,11 +577,17 @@ export const usePluginsStore = defineStore('plugins', () => {
   }
 
   async function setKaraokeStrength(strengthPctOrRatio: number): Promise<boolean> {
-    if (safeMode.value) return false;
     const ratio = strengthPctOrRatio > 1 ? strengthPctOrRatio / 100 : strengthPctOrRatio;
-    const ok = await pluginRuntime.setAudioEffectStrength(Math.max(0.1, Math.min(1, ratio)));
+    const strength = Math.max(0, Math.min(1, ratio));
+    // 1.0.24 內置人聲/伴奏：直接接原生 DSP 中置消人聲，不依賴
+    // K 歌插件有沒有裝（舊版沒插件滑桿完全沒效果）。插件若在，
+    // 同步通知保持狀態一致。
+    await echoPlayer.setVocalRemovalConfig({ enabled: strength > 0.01, strength });
+    if (!safeMode.value) {
+      await pluginRuntime.setAudioEffectStrength(Math.max(0.1, strength)).catch(() => false);
+    }
     runtimeTick.value += 1;
-    return ok;
+    return true;
   }
 
   async function cycleKaraokeMode(): Promise<boolean> {

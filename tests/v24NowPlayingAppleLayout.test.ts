@@ -47,7 +47,7 @@ describe('v2.4 now-playing transport', () => {
   it('meta row keeps camera + mic + more (1.0.19 愛心換話筒); play mode moves to transport flanks', () => {
     const src = np();
     const metaIdx = src.indexOf('class="np-meta-row"');
-    const favIdx = src.indexOf('data-np-karaoke-mic-btn', metaIdx) // 1.0.23 守衛字串在前，從 meta 後找 // 1.0.19 愛心換話筒;
+    const favIdx = src.indexOf('data-np-karaoke-mic-btn', metaIdx) // 1.0.24 守衛字串在前，從 meta 後找 // 1.0.19 愛心換話筒;
     const shuffleIdx = src.indexOf('data-np-shuffle-btn');
     const repeatIdx = src.indexOf('data-np-repeat-btn');
     expect(metaIdx).toBeGreaterThan(-1);

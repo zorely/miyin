@@ -59,10 +59,15 @@ const elapsedLabel = computed(() => {
   return `${m}:${String(s).padStart(2, '0')}`;
 });
 
+let retriedBasicConstraints = false;
 async function startCamera() {
   if (requesting.value || stream) return;
   requesting.value = true;
   errorText.value = '';
+  // 1.0.24 先通知原生自拍中（忽略 focus loss 暫停），歌曲不中斷；
+  // 若進來前已被暫停且原本在播，開鏡後自動續播，歌詞繼續走。
+  const wasPlaying = player.isPlaying;
+  await echoSystem.setSelfieSingActive(true);
   try {
     // 1.0.18 自拍權限根因：舊版直接 getUserMedia，Capacitor 申請的
     // MODIFY_AUDIO_SETTINGS 未宣告於 manifest，整批被拒、永遠開不了。
@@ -73,16 +78,19 @@ async function startCamera() {
       return;
     }
     const preset = QUALITY_PRESETS[quality.value];
+    // 1.0.24 自拍黑屏根因之一：直式前鏡頭卻要求橫式 1920x1080，
+    // 部分裝置回黑幀。改直式約束（寬高互換）。
     const videoConstraints: MediaTrackConstraints = {
       facingMode: 'user',
-      width: { ideal: preset.width },
-      height: { ideal: preset.height },
+      width: { ideal: preset.height },
+      height: { ideal: preset.width },
       frameRate: { ideal: 30 },
     };
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         video: videoConstraints,
-        audio: true,
+        // 關閉通話式處理，避免切到 MODE_IN_COMMUNICATION 把歌曲壓掉/暫停
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
     } catch {
       // 麥克風被拒時退到只錄影像，不整頁失敗。
@@ -100,6 +108,34 @@ async function startCamera() {
       videoRef.value.srcObject = stream;
       await videoRef.value.play().catch(() => undefined);
     }
+    if (wasPlaying && !player.isPlaying) void player.togglePlay(true);
+    // 黑屏自救：1.5 秒後仍無畫面（videoWidth=0），用最基本約束重開一次
+    setTimeout(() => {
+      if (!props.open || recordedUrl.value) return;
+      if (videoRef.value && videoRef.value.videoWidth === 0 && !retriedBasicConstraints) {
+        retriedBasicConstraints = true;
+        stream?.getTracks().forEach((track) => track.stop());
+        stream = null;
+        hasStream.value = false;
+        void (async () => {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: 'user' },
+              audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+            });
+          } catch {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }).catch(() => null);
+          }
+          if (!stream) { errorText.value = '無法開啟前鏡頭，請允許相機與麥克風權限'; return; }
+          hasStream.value = true;
+          await nextTick();
+          if (videoRef.value) {
+            videoRef.value.srcObject = stream;
+            await videoRef.value.play().catch(() => undefined);
+          }
+        })();
+      }
+    }, 1500);
   } catch {
     hasStream.value = false;
     errorText.value = '無法開啟前鏡頭，請允許相機與麥克風權限';
@@ -108,6 +144,7 @@ async function startCamera() {
   }
 }
 function stopCamera() {
+  void echoSystem.setSelfieSingActive(false);
   if (recording.value) stopRecording();
   stream?.getTracks().forEach((track) => track.stop());
   stream = null;

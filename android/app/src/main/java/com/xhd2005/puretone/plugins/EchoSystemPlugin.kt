@@ -1086,6 +1086,15 @@ class EchoSystemPlugin : Plugin() {
         requestPermissionForAlias("selfieSing", call, "selfieSingPermissionCallback")
     }
 
+    // 1.0.24 自拍期間歌曲不中斷：通知播放服務忽略麥克風引發的
+    // audio focus loss，不要暫停歌曲（歌詞才會繼續走）。
+    @PluginMethod
+    fun setSelfieSingActive(call: PluginCall) {
+        val active = call.getBoolean("active", false) ?: false
+        EchoPlaybackService.activeService?.selfieSingActive = active
+        call.resolve(JSObject().put("active", active))
+    }
+
     @PermissionCallback
     private fun selfieSingPermissionCallback(call: PluginCall) {
         call.resolve(JSObject().put("granted", isSelfieSingPermissionGranted()))

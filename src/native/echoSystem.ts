@@ -385,6 +385,7 @@ export interface EchoSystemPluginInterface {
   }>;
   requestLocalAudioPermission(): Promise<{ granted: boolean }>;
   requestSelfieSingPermission(): Promise<{ granted: boolean }>;
+  setSelfieSingActive(options: { active: boolean }): Promise<{ active: boolean }>;
   pickLocalAudioFolder(): Promise<PickedLocalFolderResult>;
   pickLocalAudioFiles(): Promise<PickedLocalFilesResult>;
   probeUploadAudioFile(options: { uri: string }): Promise<UploadAudioProbeResult>;
@@ -903,6 +904,13 @@ export const echoSystem = {
       return Boolean(res?.granted);
     }
     return true; // 網頁/桌面由瀏覽器 getUserMedia 自行詢問
+  },
+
+  /** 1.0.24 自拍期間歌曲不中斷（原生忽略 focus loss 暫停）。 */
+  async setSelfieSingActive(active: boolean): Promise<void> {
+    if (Capacitor.isNativePlatform()) {
+      await EchoSystemNative.setSelfieSingActive({ active }).catch(() => undefined);
+    }
   },
 
   async pickLocalAudioFolder(): Promise<PickedLocalFolderResult> {

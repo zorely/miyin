@@ -295,6 +295,19 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
         configVersion.incrementAndGet()
     }
 
+    // 1.0.24 內置 K 歌人聲/伴奏：中置人聲消除（mid/side），
+    // strength 0=原唱、1=伴奏；低頻（<150Hz）保留不抽掉貝斯。
+    @Volatile
+    var vocalRemovalStrength: Double = 0.0
+        private set
+    private var vocalRemovalSmoothed: Double = 0.0
+    private var vocalBassLpState: Double = 0.0
+
+    fun setVocalRemovalStrength(strength: Double) {
+        vocalRemovalStrength = if (strength.isFinite()) strength.coerceIn(0.0, 1.0) else 0.0
+        configVersion.incrementAndGet()
+    }
+
     fun setMonoEnabled(enabled: Boolean) {
         monoEnabled = enabled
         configVersion.incrementAndGet()
@@ -859,6 +872,7 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
             !crossfeed.isActive() &&
             abs(balance) < 0.005 &&
             !monoEnabled &&
+            vocalRemovalStrength < 0.005 && vocalRemovalSmoothed < 0.005 &&
             replayGainAppliedDb == null &&
             !(tpdfDitherEnabled && outputEncoding == C.ENCODING_PCM_16BIT &&
                 inputEncoding != C.ENCODING_PCM_16BIT) &&
@@ -1206,6 +1220,25 @@ class PureToneDspAudioProcessor : BaseAudioProcessor() {
         // Stage 1.75: feed-forward compressor (after EQ/reverb, before AGC)
         if (compressor.isActive()) {
             compressor.processFrame(samples, channels)
+        }
+
+        // Stage 1.85 (1.0.24): 內置人聲/伴奏滑桿。中置（mid）多為人聲，
+        // 依 strength 抽掉 mid 的中高頻、保留低頻與 side（伴奏立體聲），
+        // 平滑係數避免拖動爆音。滑桿頂=原唱（strength 0）、底=伴奏（1）。
+        if (channels == 2 && (vocalRemovalStrength > 0.005 || vocalRemovalSmoothed > 0.005)) {
+            vocalRemovalSmoothed += (vocalRemovalStrength - vocalRemovalSmoothed) * 0.002
+            val s = vocalRemovalSmoothed.coerceIn(0.0, 1.0)
+            if (s > 0.005) {
+                val mid = (samples[0] + samples[1]) * 0.5
+                val side = (samples[0] - samples[1]) * 0.5
+                val alpha = 1.0 - kotlin.math.exp(-2.0 * Math.PI * 150.0 / tapSampleRateHz.coerceAtLeast(8000))
+                vocalBassLpState += alpha * (mid - vocalBassLpState)
+                val midKept = vocalBassLpState + (mid - vocalBassLpState) * (1.0 - s)
+                // 伴奏補償：抽掉 mid 後整體變小，依 strength 微補 side
+                val sideGain = 1.0 + 0.35 * s
+                samples[0] = midKept + side * sideGain
+                samples[1] = midKept - side * sideGain
+            }
         }
 
         // Stage 1.9 (v2.7): crossfeed, then mono/balance.

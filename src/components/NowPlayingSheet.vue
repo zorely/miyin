@@ -2014,7 +2014,7 @@ function commitKaraokeVocal() {
   });
 }
 function setKaraokeVocal(vocal: number, immediate = false) {
-  karaokeVocalLocal.value = Math.max(0, Math.min(90, Math.round(vocal)));
+  karaokeVocalLocal.value = Math.max(0, Math.min(100, Math.round(vocal)));
   if (karaokeCommitTimer) clearTimeout(karaokeCommitTimer);
   if (immediate) commitKaraokeVocal();
   else karaokeCommitTimer = setTimeout(commitKaraokeVocal, 120);
@@ -2030,7 +2030,7 @@ function onKaraokeSliderPointer(event: PointerEvent) {
   const rect = track.getBoundingClientRect();
   if (rect.height <= 0) return;
   const ratio = (rect.bottom - event.clientY) / rect.height;
-  setKaraokeVocal(ratio * 90, event.type === 'pointerup');
+  setKaraokeVocal(ratio * 100, event.type === 'pointerup');
   if (event.type === 'pointerdown') {
     try { pop.setPointerCapture(event.pointerId); } catch { /* noop */ }
   }
@@ -6065,10 +6065,15 @@ onUnmounted(() => {
    （is-lyrics-hud-visible 移除）才滿屏沉浸。標題列加頂部漸層
    承托，歌手改跑馬燈完整顯示、不被規格擠成「陳…」。 */
 .np-content.is-lyrics-mode.is-lyrics-hud-visible .np-pane-lyrics {
-  padding-top: calc(var(--safe-top) + 92px);
+  padding-top: 88px;
 }
 .np-content.is-lyrics-mode .np-mini-header {
-  background: linear-gradient(to bottom, rgba(10, 8, 14, 0.72) 0%, rgba(10, 8, 14, 0.38) 72%, transparent 100%);
-  border-radius: 0 0 20px 20px;
+  /* 1.0.24 標題無背景、與背景融為一體：不加深色漸層帶/圓角，
+     只靠文字陰影保可讀；top 不再疊 safe-top（舞台已在安全區內），
+     切換歌詞時標題直接貼頂顯示、不被推到畫面中段。 */
+  background: transparent;
+  border-radius: 0;
+  top: 6px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
 }
 </style>

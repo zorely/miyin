@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.19 規格金字無框無底／右上切換按鈕取消', () => {
-  it('version 1.0.19 / versionCode 24', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.23');
+  it('version 1.0.19 / versionCode 25', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.24');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.23"');
-    expect(g).toContain('versionCode 24');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.23');
+    expect(g).toContain('versionName "1.0.24"');
+    expect(g).toContain('versionCode 25');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.24');
   });
   it('橫屏規格金字無框無底，24Bit 48kHz 上 ALAC 下', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
