@@ -56,6 +56,7 @@ import {
 } from '@/services/playback/hiResBadge';
 import { isLocalSong } from '@/services/playback/localOfflineGuard';
 import {
+  animatedArtworkVersion,
   ensureAnimatedArtworkLoaded,
   motionCoverPairForSong,
   pickMotionCoverSrc,
@@ -234,6 +235,8 @@ function scheduleHudAutoHide() {
   // 不需 active 守衛；只在拖進度時暫緩。
   if (scrubbing.value) return;
   hudHideTimer = setTimeout(() => {
+    // 1.0.13 選單開著／待播清單時不隱藏，關閉後重新計時
+    if (lsMenuOpen.value || rightPane.value === 'queue') { scheduleHudAutoHide(); return; }
     if (!scrubbing.value) {
       hudVisible.value = false;
     }
@@ -566,6 +569,10 @@ const playModeLabel = computed(() => {
 // badge right after the title, no volume row like immersive portrait).
 void ensureAnimatedArtworkLoaded();
 const motionCoverSrc = computed(() => {
+  // 1.0.13 橫屏動態封面要動：快取非同步載入完成後必須重算，
+  // 舊版沒訂閱 animatedArtworkVersion，進橫屏時快取未載完就
+  // 永遠算出空來源、封面靜止（直屏有訂閱所以會動）。
+  void animatedArtworkVersion.value;
   const song = player.currentSong;
   if (!settings.motionCoverEnabled || !song || !isLocalSong(song)) return '';
   // 橫屏方形框用 square；本地影片優先，沒有才用抓取快取
@@ -808,9 +815,9 @@ onUnmounted(() => {
             <!-- Tiny Corner Toggle: Cover <-> Vinyl -->
             <button
               type="button"
-              class="ls-art-style-btn am-tap"
+              class="ls-art-style-btn am-tap" :class="{ 'is-hidden': !hudVisible }" data-landscape-art-style-btn
               :aria-label="artStyle === 'cover' ? t('np.landscapeArtVinyl') : t('np.landscapeArtCover')"
-              @click.stop="toggleArtStyle"
+              @click.stop="toggleArtStyle(); revealHud(true)"
             >
               <Icon :icon="artStyle === 'cover' ? iconDisc : iconPhoto" class="w-3.5 h-3.5" />
             </button>
@@ -822,7 +829,7 @@ onUnmounted(() => {
         <div class="ls-right-col">
           <!-- Duo 排版：左大封面＋左欄歌名歌手（只一處），右欄純歌詞；
                右上只留星號與選單，不再重複歌名歌手。 -->
-          <div class="ls-right-header" data-landscape-right-header @click.stop>
+          <div class="ls-right-header" :class="{ 'is-hidden': !hudVisible && !lsMenuOpen }" data-landscape-right-header @click.stop>
             <div class="min-w-0 flex-1" />
             <button
               type="button"
@@ -957,7 +964,7 @@ onUnmounted(() => {
         </div>
           <!-- 底部浮條：掛在舞台根層（非左欄內），left:50% 以全屏為準置中；
                歌名/歌手左、進度/規格中、傳輸右，手機平板自適應。 -->
-          <div class="ls-compact-deck" data-landscape-deck @click.stop>
+          <div class="ls-compact-deck" :class="{ 'is-hidden': !hudVisible }" data-landscape-deck @click.stop="revealHud(true)">
             <div class="ls-deck-title title-badge-row text-white" data-title-badge-row="landscape">
               <MarqueeTitle
                 :text="player.currentDisplayTitle"
@@ -1747,5 +1754,53 @@ onUnmounted(() => {
 }
 @media (min-width: 900px) {
   .ls-compact-deck { width: min(980px, calc(100vw - var(--safe-left) - var(--safe-right) - 64px)); }
+}
+
+/* ===== 1.0.13 橫屏浮條縮小變薄一行＋自動隱藏 =====
+   舊版兩列約 110px 高佔下半屏且沒綁 HUD 永不隱藏。
+   改單行薄條：歌名/歌手左（歌手小字同行）、進度中（時間條兩端同行）、
+   規格小膠囊、傳輸右；高度約 54px。3 秒自動隱藏下滑淡出，
+   點按畫面喚出（根層 click revealHud），左上切換鈕與右上星號選單同步。 */
+.ls-compact-deck {
+  grid-template-columns: minmax(120px, 0.9fr) minmax(170px, 1.7fr) auto auto;
+  grid-template-rows: 1fr;
+  column-gap: clamp(10px, 2vw, 22px); row-gap: 0;
+  padding: 7px 16px; border-radius: 999px;
+  transition: opacity 260ms ease, transform 300ms var(--spring-ease, ease);
+}
+.ls-compact-deck.is-hidden {
+  opacity: 0; pointer-events: none;
+  transform: translateX(-50%) translateY(calc(100% + 18px));
+}
+.ls-compact-deck .ls-deck-title { grid-column: 1; grid-row: 1; }
+.ls-compact-deck .ls-deck-title .title-badge-row__title { font-size: 14px; }
+.ls-compact-deck .ls-deck-title { transform: translateY(-8px); }
+.ls-compact-deck .ls-deck-artist { grid-column: 1; grid-row: 1; transform: translateY(13px); }
+.ls-compact-deck .ls-deck-artist button { font-size: 11px; line-height: 1.2; }
+.ls-compact-deck .ls-scrub-block { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 8px; }
+.ls-compact-deck .ls-scrub-hit { flex: 1; min-width: 0; }
+.ls-compact-deck .ls-scrub-times { display: contents; font-size: 11px; }
+.ls-compact-deck .ls-scrub-times span:first-child { order: -1; }
+.ls-compact-deck .ls-deck-spec { grid-column: 3; grid-row: 1; }
+.ls-compact-deck .ls-deck-spec .np-capsule { padding: 3px 8px; font-size: 10.5px; }
+.ls-compact-deck .ls-transport-row { grid-column: 4; grid-row: 1; gap: 2px; }
+.ls-compact-deck .ls-mini-btn { width: 34px; height: 34px; }
+.ls-compact-deck .ls-play-btn { width: 40px; height: 40px; }
+.ls-art-style-btn { transition: opacity 240ms ease, transform 280ms var(--spring-ease, ease); }
+.ls-art-style-btn.is-hidden { opacity: 0; pointer-events: none; transform: translateY(-8px); }
+.ls-right-header { transition: opacity 240ms ease, transform 280ms var(--spring-ease, ease); }
+.ls-right-header.is-hidden { opacity: 0; pointer-events: none; transform: translateY(-8px); }
+@media (max-width: 899px) {
+  .ls-compact-deck {
+    grid-template-columns: minmax(84px, 0.8fr) minmax(120px, 1.5fr) auto;
+    padding: 6px 12px;
+  }
+  .ls-compact-deck .ls-deck-spec { display: none; }
+  .ls-compact-deck .ls-transport-row { grid-column: 3; }
+  .ls-compact-deck .ls-mini-btn { width: 30px; height: 30px; }
+  .ls-compact-deck .ls-play-btn { width: 36px; height: 36px; }
+}
+@media (min-width: 900px) {
+  .ls-compact-deck { padding: 8px 20px; }
 }
 </style>

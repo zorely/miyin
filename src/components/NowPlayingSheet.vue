@@ -2669,7 +2669,7 @@ onUnmounted(() => {
         <LandscapeStudioStage
           v-if="landscapeStageMounted && plugins.hasLandscapeCapability"
           v-show="effectiveLandscape"
-          :active="ui.nowPlayingOpen && effectiveLandscape && orientationPhase === 'idle'"
+          :active="ui.nowPlayingOpen && effectiveLandscape"
           :displayed-cover-url="displayedCoverUrl"
           :climax-range="climaxRange"
           @mode-change="(m) => { activeLandscapeMode = m; }"
