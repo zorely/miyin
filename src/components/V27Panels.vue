@@ -873,7 +873,7 @@ const titleClass = 'text-[15px] font-bold text-[var(--text-primary)]';
         @click="openUpnpEntry(entry)"
       >
         {{ entry.isContainer ? '📁' : '♪' }} {{ entry.title }}
-        <span v-if="entry.artist" class="text-[11px] text-[var(--text-secondary)]"> — {{ entry.artist }}</span>
+        <span v-if="entry.artist" class="text-[11px] text-[var(--text-secondary)]"> — {{ player.displayArtistOf(entry) }}</span>
       </button>
       <p v-if="upnpBrowsed && !upnpBusy && upnpEntries.length === 0" :class="hintClass">
         {{ upnpSearched ? t('v27.upnpNoResults') : t('v27.upnpEmpty') }}

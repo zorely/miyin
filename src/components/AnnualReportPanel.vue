@@ -8,10 +8,12 @@ import iconMusic from '@iconify/icons-tabler/music';
 import iconPlayerPlay from '@iconify/icons-tabler/player-play';
 import iconUser from '@iconify/icons-tabler/user';
 import { useStatsStore } from '@/stores/stats';
+import { usePlayerStore } from '@/stores/player';
 import { useI18n, type I18nKey } from '@/i18n';
 import { buildAnnualReport, listAnnualReportYears } from '@/utils/annualReport';
 
 const stats = useStatsStore();
+const player = usePlayerStore();
 const { t } = useI18n();
 
 /** libraryV26.* keys with a zh-TW fallback until messages.ts carries them. */
@@ -47,6 +49,12 @@ const report = computed(() =>
     { topSongLimit: 10, topArtistLimit: 10, topAlbumLimit: 10 },
   ),
 );
+
+// 最常聽歌手只有名字計數；英文名從同報告歌曲紀錄對照，查不到不編。
+const topArtistDisplay = (name: string) => {
+  const hit = report.value.topSongs.find((s) => s.artist === name && s.artistEnglishName);
+  return player.displayArtistOf({ artist: name, artistEnglishName: hit?.artistEnglishName });
+};
 
 const maxMonthSeconds = computed(() =>
   Math.max(1, ...report.value.monthly.map((point) => point.seconds)),
@@ -230,7 +238,7 @@ const hasTopData = computed(
                 {{ song.title }}
               </span>
               <span class="block truncate text-[11px] text-[var(--text-secondary)]">
-                {{ song.artist }}<template v-if="song.album"> · {{ song.album }}</template>
+                {{ player.displayArtistOf(song) }}<template v-if="song.album"> · {{ song.album }}</template>
               </span>
             </span>
             <span class="text-[11.5px] font-semibold text-[var(--text-secondary)] tabular-nums shrink-0">
@@ -256,7 +264,7 @@ const hasTopData = computed(
               {{ idx + 1 }}
             </span>
             <span class="flex-1 min-w-0 truncate text-[13px] font-semibold text-[var(--text-primary)]">
-              {{ artist.name }}
+              {{ topArtistDisplay(artist.name) }}
             </span>
             <span class="text-[11.5px] font-semibold text-[var(--text-secondary)] tabular-nums shrink-0">
               {{ tt('libraryV26.annualPlaysUnit', '{count} 次', { count: artist.count }) }}
@@ -292,7 +300,7 @@ const hasTopData = computed(
                 {{ album.album }}
               </span>
               <span v-if="album.artist" class="block truncate text-[11px] text-[var(--text-secondary)]">
-                {{ album.artist }}
+                {{ player.displayArtistOf(album) }}
               </span>
             </span>
             <span class="text-[11.5px] font-semibold text-[var(--text-secondary)] tabular-nums shrink-0">

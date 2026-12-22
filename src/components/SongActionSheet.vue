@@ -38,7 +38,6 @@ import { useI18n, type I18nKey } from '@/i18n';
 import { getLocalFileUri, isLocalSong, visibleCoverUrlFor } from '@/services/playback/localOfflineGuard';
 import ItunesMetaSheet from './ItunesMetaSheet.vue';
 import CastMenuSection from './CastMenuSection.vue';
-import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
 import { getItunesMetaOverride } from '@/services/itunes/itunesMeta';
 import { folderOfPath, isHiddenTrack, normalizeLibraryPath, songKeyOf } from '@/utils/libraryManagement';
 import { useDraggableSheet } from '@/composables/useDraggableSheet';
@@ -470,7 +469,7 @@ async function openExternalTagEditor() {
                   </span>
                 </div>
                 <div class="text-[13px] truncate text-[var(--text-secondary)] mt-0.5">
-                  {{ formatArtistDisplayName(player.displayTextOf(song.artist), song.artistEnglishName) }}<template v-if="song.album"> · {{ player.displayTextOf(song.album) }}</template><template v-if="song.releaseDate"> · {{ song.releaseDate }}</template>
+                  {{ player.displayArtistOf(song) }}<template v-if="song.album"> · {{ player.displayTextOf(song.album) }}</template><template v-if="song.releaseDate"> · {{ song.releaseDate }}</template>
                 </div>
               </div>
               <button

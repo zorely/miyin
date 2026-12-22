@@ -64,7 +64,7 @@ import { convertNameText, convertToTraditional, ensureZhConvertLoaded, isZhConve
 import { DEFAULT_APPLE_PALETTE, extractPaletteFromCoverUrl, resolveAccentForeground } from '@/services/playback/coverPalette';
 import { getTrackKey } from '@/services/playback/trackUtils';
 import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
-import { getItunesMetaOverride } from '@/services/itunes/itunesMeta';
+import { ensureItunesMetaLoaded, getItunesMetaOverride } from '@/services/itunes/itunesMeta';
 import { pluginRuntime } from '@/services/plugins/pluginRuntime';
 import {
   prependSongsToPlaylistSnapshot,
@@ -451,15 +451,27 @@ export const usePlayerStore = defineStore('player', () => {
     return convertNameText(text || '', resolveEffectiveLocale(settingsStore.locale));
   };
   const currentDisplayTitle = computed(() => displayTextOf(currentSong.value?.title));
-  // iTunes 跨區合併：台區中文名＋美區英文名「中文名 (英文名)」，
-  // 查不到英文不編（formatArtistDisplayName 守衛）。
-  const currentDisplayArtist = computed(() =>
-    formatArtistDisplayName(
-      displayTextOf(currentSong.value?.artist),
-      currentSong.value?.artistEnglishName ||
-        (currentSong.value ? getItunesMetaOverride(currentSong.value)?.artistEnglishName : undefined),
-    ),
-  );
+  // 歌手顯示名全介面統一入口（1.0.12）：中文名 (英文名)。
+  // 英文名只認歌曲欄位 / iTunes 補齊覆寫紀錄，查不到不編、不憑記憶補；
+  // 中文名走 displayTextOf（繁體顯示轉換，原始標籤不改）。
+  // 覆寫紀錄在 store 建立時就載入，任一介面先開都能同步到英文名，
+  // 載入完成後 itunesMetaVersion 會讓各 computed 自動刷新。
+  void ensureItunesMetaLoaded();
+  const displayArtistOf = (
+    song:
+      | (Partial<Song> & { artist?: string | null; artistEnglishName?: string | null })
+      | { artist?: string | null; artistEnglishName?: string | null }
+      | null
+      | undefined,
+  ): string => {
+    if (!song) return '';
+    const record = getItunesMetaOverride(song as Partial<Song>);
+    return formatArtistDisplayName(
+      displayTextOf(song.artist || record?.artist),
+      song.artistEnglishName || record?.artistEnglishName,
+    );
+  };
+  const currentDisplayArtist = computed(() => displayArtistOf(currentSong.value));
   const currentDisplayAlbum = computed(() => displayTextOf(currentSong.value?.album));
 
   // Actual-spec display: file metadata (song.codec/bitDepth/sampleRate/
@@ -3971,6 +3983,7 @@ export const usePlayerStore = defineStore('player', () => {
     currentDisplayArtist,
     currentDisplayAlbum,
     displayTextOf,
+    displayArtistOf,
     upcomingNextSong,
     playMode,
     fmMode,

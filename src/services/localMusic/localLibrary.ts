@@ -112,20 +112,28 @@ function groupBy(
   return groups;
 }
 
-export function groupByAlbum(tracks: LocalAudioTrackInfo[]): LocalGroup[] {
+// artistDisplayOf：顯示層注入的歌手顯示名（中文名 (英文名)），
+// 分組鍵仍用原始歌手名，避免英文名有無造成同歌手拆組。
+export function groupByAlbum(
+  tracks: LocalAudioTrackInfo[],
+  artistDisplayOf: (t: LocalAudioTrackInfo) => string = trackArtist,
+): LocalGroup[] {
   return groupBy(
     tracks,
     (t) => `${trackAlbum(t)}::${trackArtist(t)}`,
     (t) => trackAlbum(t),
-    (ts) => `${trackArtist(ts[0])} · ${ts.length} 首`,
+    (ts) => `${artistDisplayOf(ts[0])} · ${ts.length} 首`,
   );
 }
 
-export function groupByArtist(tracks: LocalAudioTrackInfo[]): LocalGroup[] {
+export function groupByArtist(
+  tracks: LocalAudioTrackInfo[],
+  artistDisplayOf: (t: LocalAudioTrackInfo) => string = trackArtist,
+): LocalGroup[] {
   return groupBy(
     tracks,
     (t) => trackArtist(t),
-    (t) => trackArtist(t),
+    (t) => artistDisplayOf(t),
     (ts) => `${ts.length} 首`,
   );
 }
@@ -151,4 +159,71 @@ export function filterTracks(
       .toLowerCase()
       .includes(kw),
   );
+}
+
+/**
+ * 定位目前播放歌曲在本地曲庫的索引（1.0.12）。
+ * 只比 id 會漏：重掃後原生 id 可能變、佇列還原的歌曲 id 格式也可能
+ * 不同，按鈕就整顆消失。依序比 id → 本地路徑/contentUri →
+ * 檔名＋歌名/歌手，任一命中即定位；都找不到回 -1。
+ */
+export function findCurrentLocalIndex(
+  tracks: LocalAudioTrackInfo[],
+  current:
+    | {
+        id?: string;
+        localFilePath?: string;
+        resolvedUrl?: string;
+        localFileName?: string;
+        title?: string;
+        artist?: string;
+      }
+    | null
+    | undefined,
+): number {
+  if (!current || !tracks.length) return -1;
+  const norm = (v: unknown) => {
+    let s = String(v || '').trim();
+    try {
+      s = decodeURIComponent(s);
+    } catch {
+      // 非 URI 編碼字串原樣比
+    }
+    return s.toLowerCase();
+  };
+  const curId = norm(current.id);
+  if (curId) {
+    const i = tracks.findIndex(
+      (t) => norm(t.id) === curId || norm(`local_${t.fileName}_${t.sizeBytes}`) === curId,
+    );
+    if (i >= 0) return i;
+  }
+  const curPaths = [current.localFilePath, current.resolvedUrl].map(norm).filter(Boolean);
+  if (curPaths.length) {
+    const i = tracks.findIndex((t) => curPaths.includes(norm(t.contentUri)));
+    if (i >= 0) return i;
+  }
+  // 檔名/歌名比對只用在本地歌曲，避免線上同名歌誤定位到本地副本。
+  const looksLocal = Boolean(
+    current.localFilePath ||
+      current.localFileName ||
+      curId.startsWith('local_') ||
+      /^(content|file):/.test(norm(current.resolvedUrl)),
+  );
+  if (!looksLocal) return -1;
+  const curFile = norm(current.localFileName);
+  const curTitle = norm(current.title);
+  const curArtist = norm(current.artist);
+  if (curFile || curTitle) {
+    const i = tracks.findIndex((t) => {
+      if (curFile && norm(t.fileName) === curFile) return true;
+      return Boolean(
+        curTitle &&
+          norm(trackTitle(t)) === curTitle &&
+          (!curArtist || norm(trackArtist(t)) === curArtist),
+      );
+    });
+    if (i >= 0) return i;
+  }
+  return -1;
 }

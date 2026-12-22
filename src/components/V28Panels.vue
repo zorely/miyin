@@ -842,7 +842,7 @@ onMounted(() => {
           @click="playSongList(subsonicSongsList.map(subsonicToSong), i)"
         >
           <span class="truncate">{{ song.track ? `${song.track}. ` : '' }}{{ song.title }}</span>
-          <span class="shrink-0 text-[11px] text-[var(--text-secondary)]">{{ song.artist }}</span>
+          <span class="shrink-0 text-[11px] text-[var(--text-secondary)]">{{ player.displayArtistOf(song) }}</span>
         </button>
       </div>
       <div v-else-if="subsonicTab === 'artists' && subsonicArtistsList.length" class="space-y-1.5">
@@ -850,7 +850,7 @@ onMounted(() => {
           v-for="artist in subsonicArtistsList" :key="artist.id" :class="rowClass"
           @click="subsonicOpenArtist(artist)"
         >
-          <span class="truncate">{{ artist.name }}</span>
+          <span class="truncate">{{ player.displayArtistOf({ artist: artist.name }) }}</span>
           <span class="shrink-0 text-[11px] text-[var(--text-secondary)]">
             {{ artist.albumCount }} {{ t('v28.albums') }}
           </span>
@@ -862,7 +862,7 @@ onMounted(() => {
           @click="subsonicOpenAlbum(album)"
         >
           <span class="truncate">{{ album.name }}</span>
-          <span class="shrink-0 text-[11px] text-[var(--text-secondary)]">{{ album.artist }}</span>
+          <span class="shrink-0 text-[11px] text-[var(--text-secondary)]">{{ player.displayArtistOf(album) }}</span>
         </button>
       </div>
       <div v-else-if="subsonicPlaylistsList.length" class="space-y-1.5">

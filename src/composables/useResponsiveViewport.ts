@@ -27,6 +27,24 @@ export function evaluateViewportLayout(width: number, height: number): Responsiv
   };
 }
 
+/**
+ * 物理旋轉自動 Duo 判定：播放頁開著、視窗已橫向、使用者未按退出
+ * 抑制、且有橫屏舞台能力時，舞台立即跟視窗方向同步，不等編排提交。
+ */
+export function shouldAutoLandscape(options: {
+  nowPlayingOpen: boolean;
+  viewportLandscape: boolean;
+  suppressed: boolean;
+  hasLandscapeCapability: boolean;
+}): boolean {
+  return Boolean(
+    options.nowPlayingOpen &&
+      options.viewportLandscape &&
+      !options.suppressed &&
+      options.hasLandscapeCapability,
+  );
+}
+
 export function useResponsiveViewport() {
   const width = ref(typeof window !== 'undefined' ? window.innerWidth : 390);
   const height = ref(typeof window !== 'undefined' ? window.innerHeight : 844);
@@ -54,6 +72,7 @@ export function useResponsiveViewport() {
 
   const layout = computed(() => evaluateViewportLayout(width.value, height.value));
   const isTablet = computed(() => layout.value.isTablet);
+  const isLandscapeViewport = computed(() => layout.value.isLandscape);
   const isTabletLandscapeSplit = computed(() => layout.value.isTabletLandscapeSplit);
 
   return {
@@ -61,6 +80,7 @@ export function useResponsiveViewport() {
     height,
     layout,
     isTablet,
+    isLandscapeViewport,
     isTabletLandscapeSplit,
   };
 }

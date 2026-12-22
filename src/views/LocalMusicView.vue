@@ -22,6 +22,7 @@ import {
   LOCAL_SCAN_CACHE_KEY,
   dedupeTracks,
   filterTracks,
+  findCurrentLocalIndex,
   groupByAlbum,
   groupByArtist,
   groupByFolder,
@@ -97,8 +98,9 @@ function toggleBlockedFolder(path: string) {
 
 const filtered = computed(() => filterTracks(tracks.value, keyword.value));
 const groups = computed<LocalGroup[]>(() => {
-  if (tab.value === 'albums') return groupByAlbum(filtered.value);
-  if (tab.value === 'artists') return groupByArtist(filtered.value);
+  const artistDisplayOf = (t: LocalAudioTrackInfo) => player.displayArtistOf(toSong(t));
+  if (tab.value === 'albums') return groupByAlbum(filtered.value, artistDisplayOf);
+  if (tab.value === 'artists') return groupByArtist(filtered.value, artistDisplayOf);
   if (tab.value === 'folders') return groupByFolder(filtered.value);
   return [];
 });
@@ -248,29 +250,30 @@ function openGroup(g: LocalGroup) {
   activeGroup.value = g;
 }
 // 定位到當前播放歌曲：切回歌曲分頁、清搜尋、展開到該首，
-// 平滑捲動置中並閃爍高亮。當前歌曲不在本地曲庫時按鈕不顯示。
+// 平滑捲動置中並閃爍高亮。按鈕常駐可見；不在曲庫時點按給提示。
 const locateFlashId = ref('');
 let locateFlashTimer: ReturnType<typeof setTimeout> | null = null;
-const currentLocalIndex = computed(() => {
-  const cur = player.currentSong;
-  if (!cur) return -1;
-  return tracks.value.findIndex((tr) => toSong(tr).id === cur.id);
-});
+const currentLocalIndex = computed(() =>
+  findCurrentLocalIndex(tracks.value, player.currentSong),
+);
 async function locateCurrentSong() {
   const idx = currentLocalIndex.value;
-  if (idx < 0) return;
+  if (idx < 0) {
+    ui.showToast(
+      player.currentSong
+        ? '目前播放歌曲不在本地曲庫'
+        : '目前沒有正在播放的歌曲',
+    );
+    return;
+  }
   echoSystem.haptic('selection');
   tab.value = 'songs';
   activeGroup.value = null;
   keyword.value = '';
   virtualStart.value = idx;
   await nextTick();
-  const scroller = document.querySelector('[data-local-scroll]');
-  const list = listScrollRef.value;
-  if (scroller && list) {
-    scroller.scrollTo({ top: list.offsetTop + idx * ROW_H - 240, behavior: 'smooth' });
-  }
-  await nextTick();
+  // 只用 scrollIntoView 一次捲動置中；先前再加 scrollTo 會互相打架，
+  // 虛擬清單在捲動中重算窗格，目標列可能被卸載而定位失敗。
   const id = toSong(tracks.value[idx]).id;
   const el = document.querySelector(`[data-local-song-id="${CSS.escape(id)}"]`);
   el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -592,9 +595,10 @@ onMounted(async () => {
 
     <!-- 定位到當前播放歌曲 -->
     <button
-      v-if="currentLocalIndex >= 0"
+      v-if="tracks.length"
       type="button"
       class="local-locate-btn am-tap"
+      :class="{ 'has-mini': Boolean(player.currentSong), 'is-unavailable': currentLocalIndex < 0 }"
       aria-label="定位到當前播放歌曲"
       data-local-locate-btn
       @click="locateCurrentSong"
@@ -609,8 +613,11 @@ onMounted(async () => {
 .local-locate-btn {
   position: absolute;
   right: 16px;
-  bottom: calc(var(--safe-bottom) + 96px);
-  z-index: 20;
+  /* 避開 tabbar＋迷你播放器（與歌單頁 locate-fab 同公式）；
+     寫死 96px 時正好被迷你播放器蓋住，看不到也點不到。 */
+  bottom: calc(var(--safe-bottom) + var(--tabbar-height) + 22px);
+  z-index: 25;
+  transition: bottom 320ms var(--spring-ease);
   height: 40px;
   padding: 0 14px;
   border-radius: 999px;
@@ -623,6 +630,20 @@ onMounted(async () => {
   font-size: 13px;
   font-weight: 600;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+.local-locate-btn.has-mini {
+  bottom: calc(var(--safe-bottom) + var(--tabbar-height) + var(--miniplayer-height) + 32px);
+}
+.local-locate-btn.is-unavailable {
+  opacity: 0.55;
+}
+@media (min-width: 768px) {
+  .local-locate-btn {
+    bottom: calc(var(--safe-bottom) + 24px);
+  }
+  .local-locate-btn.has-mini {
+    bottom: calc(var(--safe-bottom) + var(--miniplayer-height) + 30px);
+  }
 }
 .local-locate-flash {
   animation: local-locate-flash 1.8s ease;

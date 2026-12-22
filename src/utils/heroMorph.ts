@@ -20,6 +20,36 @@ export interface HeroFlipPlan {
 export const HERO_MORPH_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 /**
+ * Clamps a square artwork rect so its bottom edge never crosses
+ * `limitBottom` (the cover-lyrics preview top minus a gap). Shifts the
+ * square up first; only shrinks it when shifting alone cannot fit.
+ * Guarantees the floating cover can never press over the first lyric
+ * line, even with a stale/collapsed measurement after rotation.
+ */
+export function clampSquareAboveLimit(
+  rect: BoxRect,
+  limitBottom: number,
+  minTop: number,
+): BoxRect {
+  if (!Number.isFinite(limitBottom) || rect.top + rect.height <= limitBottom) {
+    return rect;
+  }
+  const side = rect.width;
+  const shiftedTop = Math.max(minTop, limitBottom - side);
+  if (shiftedTop + side <= limitBottom + 0.01) {
+    return { ...rect, top: Number(shiftedTop.toFixed(2)) };
+  }
+  const shrunkSide = Math.max(0, limitBottom - minTop);
+  const centerX = rect.left + rect.width / 2;
+  return {
+    left: Number((centerX - shrunkSide / 2).toFixed(2)),
+    top: Number(minTop.toFixed(2)),
+    width: Number(shrunkSide.toFixed(2)),
+    height: Number(shrunkSide.toFixed(2)),
+  };
+}
+
+/**
  * Computes the largest centered 1:1 square strictly inscribed inside `bounds` (capped at `maxSide`).
  * Guarantees floating artwork slots (`scale3d(1, 1, 1)` in playing state) can never overflow
  * vertically into mini-lyrics or top controls on any viewport height or legacy Chromium WebView.

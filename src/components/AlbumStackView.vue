@@ -5,11 +5,13 @@ import HrBadge from './HrBadge.vue';
 import DolbyAtmosBadge from './DolbyAtmosBadge.vue';
 import MotionCover from './MotionCover.vue';
 import { coverUrlAtSize } from '@/utils/coverImage';
+import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
 
 export interface AlbumStackItem {
   id: string;
   name: string;
   artist: string;
+  artistEnglishName?: string;
   coverUrl: string;
   /** Album-level badges (utils/albumBadges policy), set by the caller. */
   isHr?: boolean;
@@ -132,7 +134,9 @@ function sampleSpineColor(item: AlbumStackItem) {
 function spineText(item: AlbumStackItem): string {
   void zhConvertVersion.value;
   const name = convertToTraditionalChars(item.name || '');
-  const artist = convertToTraditionalChars(item.artist || '');
+  const artist = convertToTraditionalChars(
+    formatArtistDisplayName(item.artist || '', item.artistEnglishName),
+  );
   return artist ? `${name} · ${artist}` : name;
 }
 

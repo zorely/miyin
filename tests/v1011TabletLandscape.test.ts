@@ -25,7 +25,7 @@ describe('1.0.11 平板橫屏修復', () => {
 
   it('平板分欄不透出整張封面背景', () => {
     const np = read('src/components/NowPlayingSheet.vue');
-    expect(np).toContain("!renderedLandscape && !isTabletLandscapeSplit");
+    expect(np).toContain("!effectiveLandscape && !showTabletSplit");
     expect(np).toContain('background: rgba(16, 16, 22, 0.52)');
   });
 

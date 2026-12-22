@@ -125,7 +125,7 @@ function platformBadge(cand: UnblockCandidate): string {
                 <span>{{ t('sources.sheetTitle') }}</span>
               </div>
               <p class="text-[13px] text-[var(--text-secondary)] truncate mt-0.5">
-                {{ ui.unblockModalSong.title }} · {{ ui.unblockModalSong.artist }}
+                {{ ui.unblockModalSong.title }} · {{ player.displayArtistOf(ui.unblockModalSong) }}
               </p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -215,7 +215,7 @@ function platformBadge(cand: UnblockCandidate): string {
                     <span class="text-[15px] font-semibold truncate text-[var(--text-primary)]">{{ cand.title }}</span>
                   </div>
                   <div class="text-[12px] text-[var(--text-secondary)] truncate mt-1">
-                    {{ cand.artist }}<template v-if="cand.album"> · {{ cand.album }}</template> · {{ Math.round(cand.score * 100) }}%
+                    {{ player.displayArtistOf(cand) }}<template v-if="cand.album"> · {{ cand.album }}</template> · {{ Math.round(cand.score * 100) }}%
                   </div>
                 </div>
 

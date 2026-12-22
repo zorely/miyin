@@ -37,6 +37,7 @@ import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
+import { useResponsiveViewport } from '@/composables/useResponsiveViewport';
 import KrcLyricsView from './KrcLyricsView.vue';
 import SpectrumBars from './SpectrumBars.vue';
 import MotionCover from './MotionCover.vue';
@@ -80,6 +81,15 @@ const plugins = usePluginsStore();
 const settings = useSettingsStore();
 const ui = useUiStore();
 const { t } = useI18n();
+const { width: viewportWidth } = useResponsiveViewport();
+/** Duo 歌詞字級平板自適應：寬屏適度放大，手機吃使用者設定值。 */
+const duoLyricFontPx = computed(() =>
+  viewportWidth.value >= 1100
+    ? Math.max(settings.lyricFontSizePx, 30)
+    : viewportWidth.value >= 900
+      ? Math.max(settings.lyricFontSizePx, 27)
+      : settings.lyricFontSizePx,
+);
 
 type LandscapeMode = 'studio' | 'mosaic' | 'coverflow';
 
@@ -203,6 +213,10 @@ watch(
 
 let hudHideTimer: ReturnType<typeof setTimeout> | null = null;
 let heartBurstTimer: ReturnType<typeof setTimeout> | null = null;
+// scrubbing 必須在 scheduleHudAutoHide 之前宣告：舞台以 active=true
+// 掛載時 immediate watcher 會同步呼叫 revealHud，晚宣告會 TDZ 崩潰
+// 整個橫屏舞台（旋轉後空白/錯亂根因）。
+const scrubbing = ref(false);
 
 function clearHudTimer() {
   if (hudHideTimer) {
@@ -264,17 +278,24 @@ function toggleArtStyle() {
 }
 
 function exitLandscape() {
+  const wasExplicit = ui.nowPlayingLandscape;
+  // 退出即抑制自動 Duo：視窗轉回直向之前不被旋轉邏輯拉回橫屏。
+  ui.autoLandscapeSuppressed = true;
   ui.setNowPlayingLandscape(false);
+  if (!wasExplicit) {
+    // 物理旋轉自動 Duo 沒有編排 watcher 接手，直接請原生轉回直向；
+    // 平板/網頁轉不回去時退到分欄/直屏舞台，抑制旗標防立即跳回。
+    void echoSystem.setScreenOrientation('portrait', { useCurtain: true, autoDismissMs: 320 });
+  }
 }
 
 watch(
   () => props.active,
   (isAct) => {
     if (!isAct) {
+      // 1.0.12 轉向不重建：轉回直向只停 HUD 計時，保留舞台模式、
+      // 右欄分頁與封面樣式，再轉回橫屏原樣接續，不重置錯位。
       clearHudTimer();
-      hudVisible.value = true;
-      userOverrodeModeInSession = false;
-      mode.value = clampAvailableMode(settings.landscapeDefaultMode);
       return;
     }
     syncRequestedOrDefaultStage();
@@ -423,7 +444,6 @@ function onArtTouchEnd(e: TouchEvent) {
 
 // ---- Scrubber & Helpers ----
 
-const scrubbing = ref(false);
 const scrubRatio = ref(0);
 let scrubPointerId: number | null = null;
 
@@ -796,123 +816,6 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <!-- 左欄控制區：與封面同寬一欄對齊；歌名列全寬（徽章緊跟歌名），
-               歌手列全寬（左側愛心／⋯已移除，右上星號／⋯保留），規格獨立一行，進度與控制同寬。 -->
-          <div class="ls-compact-deck" @click.stop>
-            <div class="title-badge-row text-white" data-title-badge-row="landscape">
-              <MarqueeTitle
-                :text="player.currentDisplayTitle"
-                class="title-badge-row__title text-[18px] font-bold text-white leading-tight"
-                data-landscape-title-marquee
-              />
-              <DolbyAtmosBadge v-if="currentIsAtmos" class="shrink-0" data-landscape-atmos-badge />
-              <HrBadge
-                v-if="currentTitleBadge"
-                class="shrink-0"
-                :kind="currentTitleBadge"
-                :data-landscape-hr-badge="currentTitleBadge === 'hr' ? '' : undefined"
-                :data-landscape-hifi-badge="currentTitleBadge === 'hifi' ? '' : undefined"
-                data-landscape-quality-badge
-              />
-              <TitleMarkerBadges :song="player.currentSong" />
-              <span
-                v-if="specialSourceTag"
-                class="px-1.5 py-0.5 rounded-[5px] bg-white/15 text-white/90 text-[9px] font-semibold shrink-0 inline-flex items-center gap-1"
-                data-landscape-source-tag
-              >
-                {{ specialSourceTag }}
-              </span>
-            </div>
-            <div class="flex items-center justify-between gap-2 min-w-0">
-              <button
-                type="button"
-                class="flex-1 min-w-0 bg-transparent border-0 p-0 text-[14px] text-white/65 active:text-white text-left"
-                data-landscape-artist
-                @click="openCurrentArtist"
-              >
-                <!-- 歌手名完整顯示：溢出跑馬燈，不截斷成 Tere… -->
-                <MarqueeTitle :text="player.currentDisplayArtist" />
-              </button>
-            </div>
-            <div v-if="hasPurchaseBadge" class="text-white/85" data-landscape-badges>
-              <AudioBadges :spec="player.displayAudioSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
-            </div>
-            <SpectrumBars
-              v-if="settings.spectrumBarsEnabled"
-              :active="active && mode === 'studio'"
-              :max-height-px="32"
-            />
-
-            <!-- 進度條與時間同欄寬：條全寬，時間在條下兩端對齊條的左右緣 -->
-            <div class="ls-scrub-block" data-landscape-scrub-block>
-              <div
-                class="ls-scrub-hit"
-                @pointerdown="onScrubDown"
-                @pointermove="onScrubMove"
-                @pointerup="finishScrub($event, true)"
-                @pointercancel="finishScrub($event, false)"
-              >
-                <div class="ls-scrub-track" :class="{ 'is-scrubbing': scrubbing }">
-                  <div v-if="climaxBarStyle" class="ls-scrub-climax" :style="climaxBarStyle" />
-                  <div class="ls-scrub-fill" :style="{ transform: `scaleX(${progressRatio})` }" />
-                </div>
-              </div>
-              <div class="ls-scrub-times" data-landscape-scrub-times>
-                <span class="tabular-nums">{{ fmtTime(displayElapsedMs) }}</span>
-                <span class="tabular-nums">-{{ fmtTime(displayRemainingMs) }}</span>
-              </div>
-            </div>
-
-            <!-- 規格標籤各模式統一：進度條下置中膠囊（與直屏同款），一處顯示 -->
-            <div v-if="currentSpecLabel" class="flex justify-center">
-              <button
-                type="button"
-                class="np-capsule am-tap shrink-0"
-                data-landscape-spec-label
-                aria-label="切換音質"
-                @click="emit('spec-tap')"
-              >
-                <span class="tabular-nums">{{ currentSpecLabel }}</span>
-              </button>
-            </div>
-
-            <div class="ls-transport-row">
-              <button
-                type="button"
-                class="ls-mini-btn am-tap text-white/75"
-                :aria-label="playModeLabel"
-                data-landscape-playmode-btn data-landscape-shuffle-btn
-                @click="player.cyclePlayMode()"
-              >
-                <Icon :icon="playModeIcon" class="w-4.5 h-4.5" />
-              </button>
-              <button type="button" class="ls-mini-btn am-tap text-white" aria-label="Previous" @click="player.previous(true)">
-                <Icon :icon="iconPlayerTrackPrevFilled" class="w-7 h-7" />
-              </button>
-              <button
-                type="button"
-                class="ls-play-btn am-tap"
-                :aria-label="player.isPlaying ? 'Pause' : 'Play'"
-                @click="player.togglePlay()"
-              >
-                <Icon :icon="player.isPlaying ? iconPlayerPauseFilled : iconPlayerPlayFilled" class="w-7 h-7" />
-              </button>
-              <button type="button" class="ls-mini-btn am-tap text-white" aria-label="Next" @click="player.next()">
-                <Icon :icon="iconPlayerTrackNextFilled" class="w-7 h-7" />
-              </button>
-              <button
-                type="button"
-                class="ls-mini-btn am-tap"
-                :class="rightPane === 'queue' ? 'text-white' : 'text-white/75'"
-                aria-label="Up Next"
-                data-landscape-queue-btn
-                @click="echoSystem.haptic('selection'); rightPane = rightPane === 'queue' ? 'lyrics' : 'queue'; revealHud(rightPane === 'lyrics')"
-              >
-                <Icon :icon="iconPlaylist" class="w-4.5 h-4.5" />
-              </button>
-            </div>
-
-          </div>
         </div>
 
         <!-- Right Column (58%): Full-Height 120Hz Canvas Lyrics OR Queue -->
@@ -984,16 +887,17 @@ onUnmounted(() => {
           </Transition>
 
           <Transition name="ls-pane-fade" mode="out-in">
-            <div v-if="rightPane === 'lyrics'" key="ls-lyrics" class="flex-1 min-h-0">
+            <div v-if="rightPane === 'lyrics'" key="ls-lyrics" class="ls-lyrics-pane flex-1 min-h-0">
               <KrcLyricsView
                 :active="active && mode === 'studio' && rightPane === 'lyrics'"
                 :centered="true"
+                :font-size-px="duoLyricFontPx"
                 @user-scroll="revealHud(true)"
                 @tap-blank="toggleHud"
               />
             </div>
 
-            <div v-else key="ls-queue" class="flex-1 min-h-0 flex flex-col" @click.stop>
+            <div v-else key="ls-queue" class="ls-queue-pane flex-1 min-h-0 flex flex-col" @click.stop>
               <div class="flex items-center justify-between gap-2 pb-2 shrink-0">
                 <div class="text-[13.5px] font-bold text-white">
                   {{ t('np.upNext') }}
@@ -1032,7 +936,7 @@ onUnmounted(() => {
                   <div class="min-w-0 flex-1">
                     <div class="text-[13px] font-medium text-white truncate">{{ player.displayTextOf(row.item.title) }}</div>
                     <div class="text-[11px] text-white/55 truncate">
-                      {{ player.displayTextOf(row.item.artist) }}
+                      {{ player.displayArtistOf(row.item) }}
                       <span
                         v-if="row.item.queueInsert"
                         class="ml-1 px-1.5 py-px rounded-full bg-white/16 text-white/85 text-[9.5px] font-semibold align-middle"
@@ -1051,6 +955,123 @@ onUnmounted(() => {
             </div>
           </Transition>
         </div>
+          <!-- 底部浮條：掛在舞台根層（非左欄內），left:50% 以全屏為準置中；
+               歌名/歌手左、進度/規格中、傳輸右，手機平板自適應。 -->
+          <div class="ls-compact-deck" data-landscape-deck @click.stop>
+            <div class="ls-deck-title title-badge-row text-white" data-title-badge-row="landscape">
+              <MarqueeTitle
+                :text="player.currentDisplayTitle"
+                class="title-badge-row__title text-[18px] font-bold text-white leading-tight"
+                data-landscape-title-marquee
+              />
+              <DolbyAtmosBadge v-if="currentIsAtmos" class="shrink-0" data-landscape-atmos-badge />
+              <HrBadge
+                v-if="currentTitleBadge"
+                class="shrink-0"
+                :kind="currentTitleBadge"
+                :data-landscape-hr-badge="currentTitleBadge === 'hr' ? '' : undefined"
+                :data-landscape-hifi-badge="currentTitleBadge === 'hifi' ? '' : undefined"
+                data-landscape-quality-badge
+              />
+              <TitleMarkerBadges :song="player.currentSong" />
+              <span
+                v-if="specialSourceTag"
+                class="px-1.5 py-0.5 rounded-[5px] bg-white/15 text-white/90 text-[9px] font-semibold shrink-0 inline-flex items-center gap-1"
+                data-landscape-source-tag
+              >
+                {{ specialSourceTag }}
+              </span>
+            </div>
+            <div class="ls-deck-artist flex items-center justify-between gap-2 min-w-0">
+              <button
+                type="button"
+                class="flex-1 min-w-0 bg-transparent border-0 p-0 text-[14px] text-white/65 active:text-white text-left"
+                data-landscape-artist
+                @click="openCurrentArtist"
+              >
+                <!-- 歌手名完整顯示：溢出跑馬燈，不截斷成 Tere… -->
+                <MarqueeTitle :text="player.currentDisplayArtist" />
+              </button>
+            </div>
+            <div v-if="hasPurchaseBadge" class="text-white/85" data-landscape-badges>
+              <AudioBadges :spec="player.displayAudioSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
+            </div>
+            <SpectrumBars
+              v-if="settings.spectrumBarsEnabled"
+              :active="active && mode === 'studio'"
+              :max-height-px="32"
+            />
+
+            <!-- 進度條與時間同欄寬：條全寬，時間在條下兩端對齊條的左右緣 -->
+            <div class="ls-scrub-block" data-landscape-scrub-block>
+              <div
+                class="ls-scrub-hit"
+                @pointerdown="onScrubDown"
+                @pointermove="onScrubMove"
+                @pointerup="finishScrub($event, true)"
+                @pointercancel="finishScrub($event, false)"
+              >
+                <div class="ls-scrub-track" :class="{ 'is-scrubbing': scrubbing }">
+                  <div v-if="climaxBarStyle" class="ls-scrub-climax" :style="climaxBarStyle" />
+                  <div class="ls-scrub-fill" :style="{ transform: `scaleX(${progressRatio})` }" />
+                </div>
+              </div>
+              <div class="ls-scrub-times" data-landscape-scrub-times>
+                <span class="tabular-nums">{{ fmtTime(displayElapsedMs) }}</span>
+                <span class="tabular-nums">-{{ fmtTime(displayRemainingMs) }}</span>
+              </div>
+            </div>
+
+            <!-- 規格標籤各模式統一：進度條下置中膠囊（與直屏同款），一處顯示 -->
+            <div v-if="currentSpecLabel" class="ls-deck-spec flex justify-center">
+              <button
+                type="button"
+                class="np-capsule am-tap shrink-0"
+                data-landscape-spec-label
+                aria-label="切換音質"
+                @click="emit('spec-tap')"
+              >
+                <span class="tabular-nums">{{ currentSpecLabel }}</span>
+              </button>
+            </div>
+
+            <div class="ls-transport-row">
+              <button
+                type="button"
+                class="ls-mini-btn am-tap text-white/75"
+                :aria-label="playModeLabel"
+                data-landscape-playmode-btn data-landscape-shuffle-btn
+                @click="player.cyclePlayMode()"
+              >
+                <Icon :icon="playModeIcon" class="w-4.5 h-4.5" />
+              </button>
+              <button type="button" class="ls-mini-btn am-tap text-white" aria-label="Previous" @click="player.previous(true)">
+                <Icon :icon="iconPlayerTrackPrevFilled" class="w-7 h-7" />
+              </button>
+              <button
+                type="button"
+                class="ls-play-btn am-tap"
+                :aria-label="player.isPlaying ? 'Pause' : 'Play'"
+                @click="player.togglePlay()"
+              >
+                <Icon :icon="player.isPlaying ? iconPlayerPauseFilled : iconPlayerPlayFilled" class="w-7 h-7" />
+              </button>
+              <button type="button" class="ls-mini-btn am-tap text-white" aria-label="Next" @click="player.next()">
+                <Icon :icon="iconPlayerTrackNextFilled" class="w-7 h-7" />
+              </button>
+              <button
+                type="button"
+                class="ls-mini-btn am-tap"
+                :class="rightPane === 'queue' ? 'text-white' : 'text-white/75'"
+                aria-label="Up Next"
+                data-landscape-queue-btn
+                @click="echoSystem.haptic('selection'); rightPane = rightPane === 'queue' ? 'lyrics' : 'queue'; revealHud(rightPane === 'lyrics')"
+              >
+                <Icon :icon="iconPlaylist" class="w-4.5 h-4.5" />
+              </button>
+            </div>
+
+          </div>
       </div>
 
       <!-- ==================== PLUGIN STAGE: FOLIA SINGLE-CANVAS MOSAIC ==================== -->
@@ -1659,4 +1680,72 @@ onUnmounted(() => {
 .ls-compact-deck > div:has(> .np-capsule) { grid-column: 2; grid-row: 2; }
 .ls-compact-deck .ls-transport-row { grid-column: 3; grid-row: 1 / span 2; width: auto; margin-top: 0; justify-content: flex-end; gap: clamp(4px, 1.2vw, 16px); }
 .ls-compact-deck .spectrum-bars { display: none; }
+
+/* ===== 1.0.12 橫屏 Duo 自適應（手機/平板）＋右歌詞填滿 =====
+   浮條已移出左欄掛舞台根層，left:50% 以全屏置中（舊版在左欄內
+   以左欄 50% 為準、寬度按全屏算，左右被裁切錯位）。
+   右欄純歌詞填滿全高：星號/選單與底部浮條都浮在歌詞上，
+   不再預留 124px 把歌詞擠成上半屏。平板左封面比例收窄、
+   歌詞欄更寬，浮條加寬；手機浮條欄寬收斂不溢出。 */
+.ls-split-grid { position: relative; grid-template-columns: 50% 50%; }
+.ls-right-col {
+  position: relative;
+  padding: 0 clamp(20px, 3.5vw, 44px) 0 clamp(8px, 2vw, 28px);
+}
+.ls-root.is-hud-hidden .ls-right-col { padding-top: 0; }
+.ls-right-header {
+  position: absolute;
+  top: calc(max(var(--safe-top), 10px) + 40px);
+  right: clamp(16px, 3vw, 36px);
+  z-index: 30;
+  padding-bottom: 0;
+}
+.ls-compact-deck .ls-deck-title { grid-column: 1; grid-row: 1; min-width: 0; }
+.ls-compact-deck .ls-deck-artist { grid-column: 1; grid-row: 2; min-width: 0; }
+.ls-compact-deck .ls-deck-spec { grid-column: 2; grid-row: 2; }
+.ls-compact-deck [data-landscape-badges] { display: none; }
+@media (max-width: 899px) {
+  .ls-compact-deck {
+    width: calc(100vw - 24px);
+    grid-template-columns: minmax(104px, 0.85fr) minmax(148px, 1.45fr) auto;
+    column-gap: 12px;
+    padding: 10px 14px;
+    border-radius: 22px;
+    bottom: max(var(--safe-bottom), 10px);
+  }
+  .ls-compact-deck .ls-transport-row { gap: 2px; }
+  .ls-compact-deck .ls-mini-btn { width: 32px; height: 32px; }
+  .ls-compact-deck .ls-play-btn { width: 42px; height: 42px; }
+}
+@media (min-width: 900px) {
+  .ls-split-grid { grid-template-columns: 46% 54%; }
+  .ls-compact-deck {
+    width: min(980px, calc(100vw - 64px));
+    grid-template-columns: minmax(190px, 1fr) minmax(260px, 1.7fr) auto;
+    padding: 14px 24px;
+    bottom: max(var(--safe-bottom), 20px);
+  }
+}
+@media (min-width: 1200px) and (min-height: 640px) {
+  .ls-split-grid { grid-template-columns: 44% 56%; }
+}
+.ls-queue-pane { padding-top: calc(max(var(--safe-top), 10px) + 84px); padding-bottom: 112px; }
+.ls-root {
+  background:
+    radial-gradient(70% 110% at 82% 0%, var(--fluid-2, #2e1c12) 0%, transparent 55%),
+    linear-gradient(100deg, var(--fluid-3, #160f0b) 0%, var(--fluid-3, #160f0b) 52%, #0d0a09 100%);
+}
+.ls-art-style-btn {
+  left: max(var(--safe-left), 12px);
+  right: auto;
+  top: calc(max(var(--safe-top), 10px) + 2px);
+  bottom: auto;
+}
+.ls-compact-deck { width: min(880px, calc(100vw - var(--safe-left) - var(--safe-right) - 32px)); }
+@media (max-width: 899px) {
+  .ls-compact-deck { width: calc(100vw - var(--safe-left) - var(--safe-right) - 24px); }
+}
+@media (min-width: 900px) {
+  .ls-compact-deck { width: min(980px, calc(100vw - var(--safe-left) - var(--safe-right) - 64px)); }
+}
 </style>
