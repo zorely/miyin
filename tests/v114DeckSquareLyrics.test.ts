@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.15 浮條縮小/隱藏/歌詞繁體/方形放大', () => {
-  it('版號 1.0.15 / versionCode 19', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.18');
+  it('版號 1.0.15 / versionCode 20', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.19');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.18"');
-    expect(g).toContain('versionCode 19');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.18');
+    expect(g).toContain('versionName "1.0.19"');
+    expect(g).toContain('versionCode 20');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.19');
     expect(read('CHANGELOG.md')).toContain('## v1.0.15');
   });
   it('浮條真單行薄條，歌手在條內不被切', () => {
@@ -23,7 +23,7 @@ describe('1.0.15 浮條縮小/隱藏/歌詞繁體/方形放大', () => {
     expect(ls).toContain('@click="onRootTap"');
     expect(ls).toContain('if (!hudVisible.value) revealHud(true);');
     expect(ls).toContain("ls-corner-hud\"\n      :class=\"{ 'is-hidden': !hudVisible }\"");
-    expect(ls).toContain("'is-hidden': !hudVisible }\" data-landscape-art-style-btn");
+    expect(ls).not.toContain('data-landscape-art-style-btn'); // 1.0.19 左上切換按鈕取消
     expect(ls).toContain('}, 2500);');
   });
   it('繁體介面歌詞一律繁體', () => {

@@ -3,24 +3,23 @@ import { readFileSync } from 'node:fs';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 
-describe('1.0.18 金邊毛玻璃／橫屏融合／右上隱藏／自拍權限', () => {
-  it('version 1.0.18 / versionCode 19', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.18');
+describe('1.0.19 金邊毛玻璃／橫屏融合／右上隱藏／自拍權限', () => {
+  it('version 1.0.19 / versionCode 20', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.19');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.18"');
-    expect(g).toContain('versionCode 19');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.18');
+    expect(g).toContain('versionName "1.0.19"');
+    expect(g).toContain('versionCode 20');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.19');
   });
 
   it('規格按定版圖：金邊毛玻璃白字，不是實心金', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
     const np = read('src/components/NowPlayingSheet.vue');
-    for (const src of [ls, np]) {
-      expect(src).toContain('金邊毛玻璃白字、不加粗');
-      expect(src).toContain('background: rgba(255, 255, 255, 0.12)');
-      expect(src).toContain('border: 1.5px solid #d9a441');
-      expect(src).toContain('backdrop-filter: blur(14px) saturate(1.5)');
-    }
+    // 1.0.19 起規格改金字無框無底；跳轉副歌（NP）維持金邊毛玻璃白字
+    expect(np).toContain('金邊毛玻璃白字、不加粗');
+    expect(np).toContain('background: rgba(255, 255, 255, 0.12)');
+    expect(np).toContain('border: 1.5px solid #d9a441');
+    expect(ls).toContain('金字無框無底、不加粗');
     // 規格膠囊不再用實心金漸層
     expect(ls).not.toContain('background: linear-gradient(135deg, #e9c46a 0%, #d4af37 55%, #b8912f 100%);\n  border: 1.5px');
     expect(np).not.toMatch(/\.np-capsule--gold \{[^}]*linear-gradient\(135deg, #e9c46a/);

@@ -3421,7 +3421,7 @@ onUnmounted(() => {
                 <button
                   v-if="currentSpecLabel && !player.specialSourceTag"
                   type="button"
-                  class="np-capsule np-capsule--gold am-tap shrink-0"
+                  class="np-capsule np-capsule--spec-gold-text am-tap shrink-0"
                   data-np-spec-pill
                   data-np-spec-label
                   aria-label="切換音質"
@@ -5392,7 +5392,18 @@ onUnmounted(() => {
   gap: 4px;
   white-space: nowrap;
 }
-/* 1.0.18 規格／跳轉副歌：金邊毛玻璃白字、不加粗（使用者定版圖） */
+/* 1.0.19 規格：金字無框無底、不加粗；跳轉副歌維持金邊毛玻璃白字 */
+.np-capsule--spec-gold-text {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: #f0c96a;
+  border: 0;
+  box-shadow: none;
+  font-weight: 500;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+/* 1.0.18 跳轉副歌：金邊毛玻璃白字、不加粗（使用者定版圖） */
 .np-capsule--gold {
   background: rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(14px) saturate(1.5);

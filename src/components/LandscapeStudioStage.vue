@@ -776,16 +776,7 @@ onUnmounted(() => {
         </button>
       </template>
 
-      <button
-        v-if="availableModes.length > 1"
-        type="button"
-        class="ls-chip-pill am-tap"
-        data-landscape-mode-switch
-        @click="toggleMode"
-      >
-        <Icon :icon="nextModeMeta.icon" class="w-3.5 h-3.5 shrink-0" />
-        <span>{{ nextModeMeta.label }}</span>
-      </button>
+      <!-- 1.0.19 右上切換按鈕取消（封面矩陣模式切換移除） -->
 
       <button
         type="button"
@@ -866,15 +857,7 @@ onUnmounted(() => {
               </Transition>
             </div>
 
-            <!-- Tiny Corner Toggle: Cover <-> Vinyl -->
-            <button
-              type="button"
-              class="ls-art-style-btn am-tap" :class="{ 'is-hidden': !hudVisible }" data-landscape-art-style-btn
-              :aria-label="artStyle === 'cover' ? t('np.landscapeArtVinyl') : t('np.landscapeArtCover')"
-              @click.stop="toggleArtStyle(); revealHud(true)"
-            >
-              <Icon :icon="artStyle === 'cover' ? iconDisc : iconPhoto" class="w-3.5 h-3.5" />
-            </button>
+            <!-- 1.0.19 左上切換按鈕取消（封面/黑膠切換移除） -->
           </div>
 
         </div>
@@ -2005,13 +1988,13 @@ onUnmounted(() => {
 .ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule--frosted {
   height: 38px; padding: 4px 10px; border-radius: 14px;
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  /* 1.0.18 規格：金邊毛玻璃白字、不加粗（使用者定版圖） */
-  background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(14px) saturate(1.5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
-  border: 1.5px solid #d9a441; /* 金邊 */
-  box-shadow: 0 2px 10px rgba(217, 164, 65, 0.22);
-  color: #ffffff; text-align: center; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  /* 1.0.19 規格：金字無框無底、不加粗，上「24Bit 48kHz」下「ALAC」 */
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  box-shadow: none;
+  color: #f0c96a; text-align: center; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 .ls-spec-row { display: block; font-size: 10px; line-height: 1.25; font-weight: 500; text-align: center; white-space: nowrap; }
 @media (max-width: 899px) {

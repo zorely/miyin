@@ -5,12 +5,12 @@ import { buildPaletteFromSamples, rgbToHsl, hexToRgb } from '@/services/playback
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷你展開', () => {
-  it('version 1.0.17 / versionCode 19', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.18');
+  it('version 1.0.19 / versionCode 20', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.19');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.18"');
-    expect(g).toContain('versionCode 19');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.18');
+    expect(g).toContain('versionName "1.0.19"');
+    expect(g).toContain('versionCode 20');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.19');
   });
 
   it('淡粉封面主色面積加權，不被小塊飽和紅染成深紅', () => {
@@ -43,7 +43,7 @@ describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷
     const ls = read('src/components/LandscapeStudioStage.vue');
     expect(ls).toContain('lsCoverFusionStyle');
     expect(ls).toContain('var(--ls-cover-url, none)');
-    expect(ls).toContain('filter: blur(64px) saturate(1.45) brightness(0.98)'); // 1.0.18 真圖融合
+    expect(ls).toContain('filter: blur(64px) saturate(1.45) brightness(0.98)'); // 1.0.19 真圖融合
     expect(ls).toContain('showOffsetBar = !showOffsetBar; revealHud(true)');
     expect(ls).not.toContain('revealHud(!showOffsetBar)');
     expect(ls).toContain('showOffsetBar.value = false;');
@@ -54,7 +54,7 @@ describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷
     expect(np.match(/np-capsule--gold am-tap shrink-0"\s+data-np-chorus-pill/g)?.length).toBe(2);
     expect(np).not.toMatch(/iconSparkles[^>]*>\s*<span>\{\{ t\('np\.chorusJump'\)/);
     const ls = read('src/components/LandscapeStudioStage.vue');
-    expect(ls).toContain('金邊毛玻璃白字、不加粗');
+    expect(ls).toContain('金字無框無底、不加粗'); // 1.0.19 規格改金字
     expect(np).toContain('金邊毛玻璃白字、不加粗');
   });
 
