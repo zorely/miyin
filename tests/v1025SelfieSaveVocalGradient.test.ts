@@ -33,4 +33,8 @@ describe('1.0.25 錄歌保存/下一個/人聲伴奏漸變', () => {
     expect(read('src/components/LandscapeStudioStage.vue')).toContain('np-capsule--spec-glass');
     expect(read('src/components/NowPlayingSheet.vue')).toContain('padding-top: 118px');
   });
+  it('浮條不被動態封面擋', () => {
+    expect(read('src/components/LandscapeStudioStage.vue')).toContain('浮條不被動態封面擋');
+    expect(read('src/components/LandscapeStudioStage.vue')).toContain('z-index: 80');
+  });
 });

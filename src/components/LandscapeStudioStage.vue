@@ -2111,4 +2111,6 @@ onUnmounted(() => {
 .ls-root > .ls-fusion-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .ls-fusion-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center; transform: scale(1.28) scaleX(-1); filter: blur(64px) saturate(1.45) brightness(0.98); opacity: 1; }
 .ls-fusion-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,0.06) 0%, transparent 36%, color-mix(in srgb, var(--fluid-3, #101418) 16%, transparent) 72%, color-mix(in srgb, var(--fluid-3, #101418) 30%, transparent) 100%), linear-gradient(0deg, rgba(0,0,0,0.30) 0%, transparent 34%); }
+/* 1.0.25 浮條不被動態封面擋：封面/融合層底層，浮條最上層＋不透明漸變玻璃底 */
+.ls-root .ls-compact-deck { z-index: 80; isolation: isolate; background: linear-gradient(135deg, rgba(28,24,20,0.88), rgba(18,18,22,0.82)); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); }
 </style>
