@@ -31,9 +31,9 @@ const read = (path: string) => readFileSync(path, 'utf8');
 describe('v2.8 version', () => {
   it('versionCode 1 / 2.8 everywhere', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 26');
-    expect(gradle).toContain('versionName "1.0.25"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.25');
+    expect(gradle).toContain('versionCode 27');
+    expect(gradle).toContain('versionName "1.0.26"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
   });
 
   it('new deps carry license notice', () => {

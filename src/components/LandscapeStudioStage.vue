@@ -483,6 +483,15 @@ const climaxBarStyle = computed(() => {
   return { left: `${startPct.toFixed(2)}%`, width: `${(endPct - startPct).toFixed(2)}%` };
 });
 
+// 1.0.26 浮條規格膠囊旁加「跳轉副歌」同款漸變玻璃膠囊（與直屏同邏輯）
+const showChorusJump = computed(() => {
+  const clx = props.climaxRange;
+  const dur = player.durationMs || (player.currentSong?.duration ? player.currentSong.duration * 1000 : 0);
+  if (!clx || !dur) return false;
+  return player.currentTimeMs < clx.startMs - 2000;
+});
+function jumpToChorus() { player.jumpToClimax(); }
+
 function fmtTime(ms: number): string {
   const sec = Math.max(0, Math.floor(ms / 1000));
   const m = Math.floor(sec / 60);
@@ -823,6 +832,8 @@ onUnmounted(() => {
                     :src="motionCoverSrc"
                     :active="active && mode === 'studio' && player.isPlaying"
                     :priority="MOTION_COVER_PRIORITY.nowPlaying"
+                    :fade-right="0.42"
+                    clip-out-selector="[data-landscape-deck]"
                     data-landscape-motion-cover
                   />
                 </div>
@@ -1027,15 +1038,25 @@ onUnmounted(() => {
             </div>
 
             <!-- 規格標籤各模式統一：進度條下置中膠囊（與直屏同款），一處顯示 -->
-            <div v-if="currentSpecLabel" class="ls-deck-spec flex justify-center">
+            <div v-if="currentSpecLabel || showChorusJump" class="ls-deck-spec flex justify-center items-center gap-1.5">
               <button
+                v-if="currentSpecLabel"
                 type="button"
-                class="np-capsule np-capsule--frosted np-capsule--spec-glass am-tap shrink-0"
+                class="np-capsule np-capsule--frosted np-capsule--gradient-glass am-tap shrink-0"
                 data-landscape-spec-label
                 aria-label="切換音質"
                 @click="emit('spec-tap')"
               >
                 <span v-for="line in currentSpecLines" :key="line" class="ls-spec-row tabular-nums">{{ line }}</span>
+              </button>
+              <button
+                v-if="showChorusJump"
+                type="button"
+                class="np-capsule np-capsule--gradient-glass ls-chorus-pill am-tap shrink-0"
+                data-landscape-chorus-pill
+                @click.stop="jumpToChorus"
+              >
+                <span>{{ t('np.chorusJump') }}</span>
               </button>
             </div>
 
@@ -1884,8 +1905,8 @@ onUnmounted(() => {
 }
 .ls-cover-card {
   position: relative; z-index: 0;
-  -webkit-mask-image: linear-gradient(90deg, #000 68%, transparent 100%);
-  mask-image: linear-gradient(90deg, #000 68%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 52%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 52%, transparent 100%);
 }
 /* 動態封面置底層，不遮浮條：封面/影片 z0，浮條 z60 永遠在上 */
 .ls-cover-card :deep(.motion-cover-anchor),
@@ -1969,23 +1990,24 @@ onUnmounted(() => {
 .ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule--frosted {
   height: 38px; padding: 4px 10px; border-radius: 14px;
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  /* 1.0.25 規格膠囊漸變玻璃、不加粗，上「24Bit 48kHz」下「ALAC」 */
-  background: linear-gradient(135deg, rgba(240, 201, 106, 0.32), rgba(255, 255, 255, 0.10) 55%, rgba(217, 164, 65, 0.22));
-  backdrop-filter: blur(16px) saturate(1.6);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
-  border: 1px solid rgba(240, 201, 106, 0.55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 16px rgba(217, 164, 65, 0.20);
-  color: #f7dc8f; text-align: center; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  /* 1.0.26 規格膠囊漸變玻璃色（中性半透明、取消黃/金）、不加粗，上「24Bit 48kHz」下「ALAC」 */
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.30), rgba(214, 224, 238, 0.13) 52%, rgba(126, 140, 166, 0.22));
+  backdrop-filter: blur(16px) saturate(1.35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 4px 16px rgba(10, 14, 24, 0.22);
+  color: #ffffff; text-align: center; font-weight: 500; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
-/* 1.0.25 橫屏規格膠囊漸變玻璃（與直屏同款） */
-.ls-deck-spec .np-capsule--spec-glass {
-  background: linear-gradient(135deg, rgba(240, 201, 106, 0.32), rgba(255, 255, 255, 0.10) 55%, rgba(217, 164, 65, 0.22));
-  backdrop-filter: blur(16px) saturate(1.6);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
-  color: #f7dc8f;
-  border: 1px solid rgba(240, 201, 106, 0.55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 16px rgba(217, 164, 65, 0.20);
+/* 1.0.26 橫屏規格＋跳轉副歌同款漸變玻璃色（與直屏同款，中性無黃/金） */
+.ls-deck-spec .np-capsule--gradient-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.30), rgba(214, 224, 238, 0.13) 52%, rgba(126, 140, 166, 0.22));
+  backdrop-filter: blur(16px) saturate(1.35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 4px 16px rgba(10, 14, 24, 0.22);
 }
+.ls-deck-spec .ls-chorus-pill { height: 38px; padding: 0 10px; border-radius: 14px; font-size: 11px; font-weight: 500; display: inline-flex; align-items: center; }
 .ls-spec-row { display: block; font-size: 10px; line-height: 1.25; font-weight: 500; text-align: center; white-space: nowrap; }
 @media (max-width: 899px) {
   .ls-compact-deck.ls-compact-deck {
@@ -2111,6 +2133,14 @@ onUnmounted(() => {
 .ls-root > .ls-fusion-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .ls-fusion-bg img { width: 100%; height: 100%; object-fit: cover; object-position: center; transform: scale(1.28) scaleX(-1); filter: blur(64px) saturate(1.45) brightness(0.98); opacity: 1; }
 .ls-fusion-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,0.06) 0%, transparent 36%, color-mix(in srgb, var(--fluid-3, #101418) 16%, transparent) 72%, color-mix(in srgb, var(--fluid-3, #101418) 30%, transparent) 100%), linear-gradient(0deg, rgba(0,0,0,0.30) 0%, transparent 34%); }
-/* 1.0.25 浮條不被動態封面擋：封面/融合層底層，浮條最上層＋不透明漸變玻璃底 */
-.ls-root .ls-compact-deck { z-index: 80; isolation: isolate; background: linear-gradient(135deg, rgba(28,24,20,0.88), rgba(18,18,22,0.82)); backdrop-filter: blur(22px) saturate(1.5); -webkit-backdrop-filter: blur(22px) saturate(1.5); }
+/* 1.0.26 左右融合無硬邊：左封面右緣寬漸隱（靜態 mask 52%→100%＋
+   原生動態封面 fadeRight 42%），右邊同封面模糊延伸＋主色漸變壓暗，
+   兩邊同源連續過渡，不再左右硬切一條直線。 */
+.ls-fusion-bg img { filter: blur(64px) saturate(1.25) brightness(0.84); }
+.ls-fusion-bg::after { background: linear-gradient(90deg, rgba(0,0,0,0.04) 0%, transparent 30%, color-mix(in srgb, var(--fluid-3, #101418) 26%, transparent) 62%, color-mix(in srgb, var(--fluid-3, #101418) 44%, transparent) 100%), linear-gradient(0deg, rgba(0,0,0,0.30) 0%, transparent 36%); }
+.ls-cover-card { -webkit-mask-image: linear-gradient(90deg, #000 52%, transparent 100%); mask-image: linear-gradient(90deg, #000 52%, transparent 100%); }
+/* 1.0.26 浮條最上不被動態封面擋：原生層對浮條挖洞（clipOutSelector），
+   浮條中性漸變玻璃底、無金邊，縮短變薄（46px）暫停鍵無背景圓圈維持。 */
+.ls-root .ls-compact-deck { z-index: 80; isolation: isolate; width: min(700px, 80vw); background: linear-gradient(135deg, rgba(34,38,50,0.86), rgba(18,20,28,0.80)); border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(22px) saturate(1.35); -webkit-backdrop-filter: blur(22px) saturate(1.35); }
+@media (max-width: 899px) { .ls-root .ls-compact-deck { width: min(600px, calc(100vw - 48px)); } }
 </style>

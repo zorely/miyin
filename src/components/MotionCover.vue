@@ -75,6 +75,10 @@ const props = withDefaults(
     claim?: boolean;
     /** 表面標籤（診斷 owner 顯示，如 mini／np-cover／album）。 */
     label?: string;
+    /** 1.0.26 右緣漸隱比例（橫屏融合無硬邊，原生層執行）。 */
+    fadeRight?: number;
+    /** 1.0.26 要挖洞避開的元素 selector（如橫屏浮條，影片不蓋它）。 */
+    clipOutSelector?: string;
   }>(),
   {
     src: '',
@@ -85,6 +89,8 @@ const props = withDefaults(
     tallFrame: false,
     claim: true,
     label: 'surface',
+    fadeRight: 0,
+    clipOutSelector: '',
   },
 );
 
@@ -336,6 +342,26 @@ function measureAndSync(): boolean {
   // the anchor's, whose slot may be a transformed square mid-hero-morph.
   // v2.6.3: the native side aspect-fits the video inside that rect
   // (whole frame, never cropped) over a palette-gradient extension.
+  // 1.0.26 浮條挖洞：原生 overlay 在 WebView 之上，CSS z-index 管不到；
+  // 量測浮條 rect 送原生挖洞，動態封面永遠不擋浮條。
+  const notches: NonNullable<MotionCoverShowOptions['notches']> = [];
+  if (!props.backdrop && props.clipOutSelector) {
+    const clipEl = document.querySelector(props.clipOutSelector) as HTMLElement | null;
+    if (clipEl && getComputedStyle(clipEl).visibility !== 'hidden') {
+      const cr = clipEl.getBoundingClientRect();
+      const ix = Math.max(cr.left, rect.left);
+      const iy = Math.max(cr.top, rect.top);
+      const ix2 = Math.min(cr.right, rect.right);
+      const iy2 = Math.min(cr.bottom, rect.bottom);
+      if (ix2 > ix && iy2 > iy) {
+        notches.push({
+          x: ix - rect.left, y: iy - rect.top,
+          width: ix2 - ix, height: iy2 - iy, radius: 23 * scale,
+        });
+      }
+    }
+  }
+
   const payload: MotionCoverShowOptions = {
     owner,
     src: nativeSrc.value,
@@ -352,6 +378,8 @@ function measureAndSync(): boolean {
     backdrop: Boolean(props.backdrop),
     priority: props.priority,
     backdropColors: props.backdrop ? props.backdropColors : undefined,
+    fadeRight: props.backdrop ? 0 : Math.max(0, Math.min(0.9, props.fadeRight || 0)),
+    notches: notches.length ? notches : undefined,
   };
   // Re-assert periodically even when nothing changed (v2.6.1): the
   // native overlay is a single shared surface — another MotionCover

@@ -6,11 +6,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷你展開', () => {
   it('version 1.0.19 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.25');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.26');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.25"');
-    expect(g).toContain('versionCode 26');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.25');
+    expect(g).toContain('versionName "1.0.26"');
+    expect(g).toContain('versionCode 27');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
   });
 
   it('淡粉封面主色面積加權，不被小塊飽和紅染成深紅', () => {
@@ -49,13 +49,13 @@ describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷
     expect(ls).toContain('showOffsetBar.value = false;');
   });
 
-  it('跳轉副歌金色同系去圖標，規格同色', () => {
+  it('跳轉副歌與規格同款漸變玻璃去圖標（1.0.26 無黃/金）', () => {
     const np = read('src/components/NowPlayingSheet.vue');
-    expect(np.match(/np-capsule--gold am-tap shrink-0"\s+data-np-chorus-pill/g)?.length).toBe(2);
+    expect(np.match(/np-capsule--gradient-glass am-tap shrink-0"\s+data-np-chorus-pill/g)?.length).toBe(2);
     expect(np).not.toMatch(/iconSparkles[^>]*>\s*<span>\{\{ t\('np\.chorusJump'\)/);
     const ls = read('src/components/LandscapeStudioStage.vue');
-    expect(ls).toContain('規格膠囊漸變玻璃、不加粗'); // 1.0.19 規格改金字
-    expect(np).toContain('金邊毛玻璃白字、不加粗');
+    expect(ls).toContain('規格膠囊漸變玻璃色（中性半透明、取消黃/金）');
+    expect(np).toContain('取消黃色/金色（無金底、金邊、金字）');
   });
 
   it('K歌話筒圓鈕展開垂直滑桿控人聲', () => {

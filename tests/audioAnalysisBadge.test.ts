@@ -81,18 +81,19 @@ describe('頻譜範圍按 Nyquist', () => {
 });
 
 describe('播放介面統一設計語言', () => {
-  it('沉浸／方形／橫屏／歌詞 mini／平板規格標籤皆可點、徽章緊跟歌名', () => {
+  it('沉浸／方形／橫屏／平板下方規格膠囊可點、上面規格不顯示、徽章緊跟歌名', () => {
     const np = read('src/components/NowPlayingSheet.vue');
     for (const marker of [
       'data-np-spec-label',
-      'data-np-spec-label',
-      'data-np-mini-spec-label',
-      'data-np-tablet-spec-label',
+      'data-np-tablet-spec-pill',
       'data-np-title-quality-badge',
     ]) {
       expect(np).toContain(marker);
     }
-    expect(np.match(/onSpecLabelTap/g)?.length).toBeGreaterThanOrEqual(4);
+    // 1.0.26 上面規格不顯示
+    expect(np).not.toContain('data-np-mini-spec-label');
+    expect(np).not.toContain('data-np-tablet-spec-label');
+    expect(np.match(/onSpecLabelTap/g)?.length).toBeGreaterThanOrEqual(3);
     const ls = read('src/components/LandscapeStudioStage.vue');
     expect(ls).toContain('data-landscape-spec-label');
     expect(ls).toContain("emit('spec-tap')");

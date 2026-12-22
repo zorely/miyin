@@ -6,7 +6,12 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
+import android.graphics.LinearGradient
+import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Shader
 import android.graphics.RectF
 import android.net.Uri
 import android.view.Gravity
@@ -128,6 +133,8 @@ class MotionCoverPlugin : Plugin() {
         val backdropColors: List<String>,
         val priority: Int,
         val badgeCss: DoubleArray?,
+        val fadeRight: Double,
+        val notchesCss: List<DoubleArray>,
         val seq: Long,
     )
 
@@ -190,6 +197,18 @@ class MotionCoverPlugin : Plugin() {
                 arr.optString(i).takeIf { it.isNotEmpty() }
             }
         } ?: emptyList()
+        val fadeRight = data.optDouble("fadeRight", 0.0).coerceIn(0.0, 0.9)
+        val notches = data.optJSONArray("notches")?.let { arr ->
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let { o ->
+                    doubleArrayOf(
+                        o.optDouble("x", 0.0), o.optDouble("y", 0.0),
+                        o.optDouble("width", 0.0), o.optDouble("height", 0.0),
+                        o.optDouble("radius", 0.0),
+                    )
+                }
+            }
+        } ?: emptyList()
         call.resolve()
         val act = activity ?: return
         act.runOnUiThread {
@@ -206,6 +225,7 @@ class MotionCoverPlugin : Plugin() {
                             it.optDouble("radius", 0.0),
                         )
                     },
+                    fadeRight, notches,
                 )
             }.onFailure { emitError(owner, src, it.message ?: "motion cover failed") }
         }
@@ -544,6 +564,8 @@ class MotionCoverPlugin : Plugin() {
         backdropColors: List<String>,
         priority: Int,
         badgeCss: DoubleArray?,
+        fadeRight: Double = 0.0,
+        notchesCss: List<DoubleArray> = emptyList(),
     ) {
         if (owner.isEmpty()) return
         if (!visible) {
@@ -565,7 +587,8 @@ class MotionCoverPlugin : Plugin() {
         }
         val claim = ClaimPayload(
             owner, src, xCss, yCss, widthCss, heightCss, cornerRadiusCss,
-            alpha, active, dpr, backdrop, backdropColors, priority, badgeCss, seq,
+            alpha, active, dpr, backdrop, backdropColors, priority, badgeCss,
+            fadeRight, notchesCss, seq,
         )
         claims[owner] = claim
         val elected = MotionCover.electOwner(
@@ -704,6 +727,13 @@ class MotionCoverPlugin : Plugin() {
                 )
             },
             badgeRadiusPx = ((badgeCss?.getOrNull(4) ?: 0.0) * scale).toFloat(),
+            fadeRightFraction = claim.fadeRight.toFloat(),
+            notchRectsPx = claim.notchesCss.filter { it[2] > 0.0 && it[3] > 0.0 }.map {
+                RectF(
+                    (it[0] * scale).toFloat(), (it[1] * scale).toFloat(),
+                    ((it[0] + it[2]) * scale).toFloat(), ((it[1] + it[3]) * scale).toFloat(),
+                ) to ((it.getOrNull(4) ?: 0.0) * scale).toFloat()
+            },
         )
         applyTextureLayout()
 
@@ -1331,6 +1361,12 @@ private class MotionCoverOverlayView(context: Context) : FrameLayout(context) {
     private var cornerRadiusPx: Float = 0f
     private var badgeRectPx: RectF? = null
     private var badgeRadiusPx: Float = 0f
+    // 1.0.26 右緣漸隱比例＋浮條挖洞（橫屏融合無硬邊、浮條最上）
+    private var fadeRightFraction: Float = 0f
+    private var notchRectsPx: List<Pair<RectF, Float>> = emptyList()
+    private val fadePaint = Paint().apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+    }
     private val clipPath = Path()
     private var clipDirty: Boolean = true
 
@@ -1340,16 +1376,26 @@ private class MotionCoverOverlayView(context: Context) : FrameLayout(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
 
-    fun setClip(cornerRadiusPx: Float, badgeRectPx: RectF?, badgeRadiusPx: Float) {
+    fun setClip(
+        cornerRadiusPx: Float,
+        badgeRectPx: RectF?,
+        badgeRadiusPx: Float,
+        fadeRightFraction: Float = 0f,
+        notchRectsPx: List<Pair<RectF, Float>> = emptyList(),
+    ) {
         if (cornerRadiusPx == this.cornerRadiusPx &&
             badgeRectPx == this.badgeRectPx &&
-            badgeRadiusPx == this.badgeRadiusPx
+            badgeRadiusPx == this.badgeRadiusPx &&
+            fadeRightFraction == this.fadeRightFraction &&
+            notchRectsPx == this.notchRectsPx
         ) {
             return
         }
         this.cornerRadiusPx = cornerRadiusPx
         this.badgeRectPx = badgeRectPx
         this.badgeRadiusPx = badgeRadiusPx
+        this.fadeRightFraction = fadeRightFraction.coerceIn(0f, 0.9f)
+        this.notchRectsPx = notchRectsPx
         clipDirty = true
         invalidate()
     }
@@ -1373,11 +1419,32 @@ private class MotionCoverOverlayView(context: Context) : FrameLayout(context) {
                 badgePath.addRoundRect(badge, badgeRadiusPx, badgeRadiusPx, Path.Direction.CW)
                 clipPath.op(badgePath, Path.Op.DIFFERENCE)
             }
+            // 1.0.26 浮條挖洞：影片不蓋橫屏浮條
+            for ((notch, radius) in notchRectsPx) {
+                val notchPath = Path()
+                notchPath.addRoundRect(notch, radius, radius, Path.Direction.CW)
+                clipPath.op(notchPath, Path.Op.DIFFERENCE)
+            }
             clipDirty = false
         }
         canvas.save()
         canvas.clipPath(clipPath)
-        super.dispatchDraw(canvas)
+        if (fadeRightFraction > 0.001f && width > 0 && height > 0) {
+            // 1.0.26 右緣漸隱：離屏層畫影片後以 DST_OUT 漸變擦除右段，
+            // alpha 連續降到 0 融入右欄主色漸變，無硬邊直線。
+            val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
+            super.dispatchDraw(canvas)
+            val fadeStart = width * (1f - fadeRightFraction)
+            fadePaint.shader = LinearGradient(
+                fadeStart, 0f, width.toFloat(), 0f,
+                intArrayOf(Color.TRANSPARENT, Color.BLACK),
+                floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
+            )
+            canvas.drawRect(fadeStart, 0f, width.toFloat(), height.toFloat(), fadePaint)
+            canvas.restoreToCount(layer)
+        } else {
+            super.dispatchDraw(canvas)
+        }
         canvas.restore()
     }
 

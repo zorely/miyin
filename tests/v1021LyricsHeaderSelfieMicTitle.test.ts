@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.24 歌詞不壓標題／相機自拍／話筒滑桿／歌名完整', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.25');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.26');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.25"');
-    expect(g).toContain('versionCode 26');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.25');
+    expect(g).toContain('versionName "1.0.26"');
+    expect(g).toContain('versionCode 27');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
   });
 
   it('全屏歌詞 HUD 顯示時頂部預留標題列，歌詞不壓標題；隱藏才滿屏', () => {
@@ -48,9 +48,9 @@ describe('1.0.24 歌詞不壓標題／相機自拍／話筒滑桿／歌名完整
     const tail = ls.slice(ls.indexOf('1.0.21 橫屏浮條歌名完整'));
     expect(tail).toContain('width: min(640px, 76vw);');
     expect(tail).toContain('grid-template-columns: minmax(176px, 1.4fr) auto minmax(88px, 1fr) auto;');
-    // 歌名跑馬燈 + 左對齊 + 規格金字保留
+    // 歌名跑馬燈 + 左對齊 + 規格漸變玻璃保留
     expect(ls).toContain('data-landscape-title-marquee');
-    expect(ls).toContain('color: #f7dc8f');
+    expect(ls).not.toContain('color: #f7dc8f');
     // 直屏來源膠囊保留
     expect(read('src/components/NowPlayingSheet.vue')).toContain('player.specialSourceTag');
   });

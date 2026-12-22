@@ -54,7 +54,7 @@ describe('1.0.12 滿屏歌詞填滿不留半屏', () => {
 describe('1.0.12 橫屏 Duo 手機/平板自適應', () => {
   it('底部浮條掛舞台根層，不在左欄內以左欄中心定位', () => {
     const rightColIdx = ls.indexOf('class="ls-right-col"');
-    const deckIdx = ls.indexOf('data-landscape-deck');
+    const deckIdx = ls.indexOf('data-landscape-deck @click'); // 1.0.26 clip-out-selector 也含此字串，找浮條本體
     const leftColIdx = ls.indexOf('class="ls-left-col"');
     expect(leftColIdx).toBeGreaterThan(-1);
     expect(deckIdx).toBeGreaterThan(rightColIdx);

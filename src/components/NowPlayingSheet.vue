@@ -3064,16 +3064,6 @@ onUnmounted(() => {
                 </div>
                 <div class="text-[13px] text-white/65 truncate flex items-center gap-1.5">
                   <MarqueeTitle :text="player.currentDisplayArtist" class="flex-1 min-w-0" data-np-mini-artist />
-                  <button
-                    v-if="currentSpecLabel"
-                    type="button"
-                    class="shrink-0 bg-transparent border-0 p-0 text-white/50 tabular-nums am-tap"
-                    data-np-mini-spec-label
-                    aria-label="切換音質"
-                    @click.stop="onSpecLabelTap"
-                  >
-                    · {{ currentSpecLabel }}
-                  </button>
                   <span
                     v-if="player.sleepTimerBadge"
                     class="px-1.5 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold text-white/90 tabular-nums shrink-0 inline-flex items-center gap-0.5"
@@ -3558,7 +3548,7 @@ onUnmounted(() => {
                 <button
                   v-if="currentSpecLabel && !player.specialSourceTag"
                   type="button"
-                  class="np-capsule np-capsule--spec-gold-text am-tap shrink-0"
+                  class="np-capsule np-capsule--gradient-glass am-tap shrink-0"
                   data-np-spec-pill
                   data-np-spec-label
                   aria-label="切換音質"
@@ -3569,7 +3559,7 @@ onUnmounted(() => {
                 <button
                   v-if="showChorusJump"
                   type="button"
-                  class="np-capsule np-capsule--gold am-tap shrink-0"
+                  class="np-capsule np-capsule--gradient-glass am-tap shrink-0"
                   data-np-chorus-pill
                   @click.stop="jumpToChorus"
                 >
@@ -3922,16 +3912,7 @@ onUnmounted(() => {
               <div v-if="metaBadgesVisible" class="text-white/85" data-np-tablet-badges>
                 <AudioBadges :spec="currentBadgeSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
               </div>
-              <button
-                v-if="currentSpecLabel"
-                type="button"
-                class="bg-transparent border-0 p-0 text-left text-[12px] font-medium text-white/60 tabular-nums am-tap"
-                data-np-tablet-spec-label
-                aria-label="切換音質"
-                @click.stop="onSpecLabelTap"
-              >
-                {{ currentSpecLabel }}
-              </button>
+              <!-- 1.0.26 上面規格不顯示：規格只在下方進度列膠囊 -->
 
               <SpectrumBars
                 v-if="settings.spectrumBarsEnabled"
@@ -3969,9 +3950,19 @@ onUnmounted(() => {
                       <span class="truncate">{{ player.specialSourceTag }}</span>
                     </button>
                     <button
+                      v-if="currentSpecLabel && !player.specialSourceTag"
+                      type="button"
+                      class="np-capsule np-capsule--gradient-glass am-tap shrink-0"
+                      data-np-tablet-spec-pill
+                      aria-label="切換音質"
+                      @click.stop="onSpecLabelTap"
+                    >
+                      <span class="tabular-nums">{{ currentSpecLabel }}</span>
+                    </button>
+                    <button
                       v-if="showChorusJump"
                       type="button"
-                      class="np-capsule np-capsule--gold am-tap shrink-0" data-np-chorus-pill
+                      class="np-capsule np-capsule--gradient-glass am-tap shrink-0" data-np-chorus-pill
                       @click.stop="jumpToChorus"
                     >
                       <span>{{ t('np.chorusJump') }}</span>
@@ -5531,25 +5522,16 @@ onUnmounted(() => {
   gap: 4px;
   white-space: nowrap;
 }
-/* 1.0.25 規格膠囊漸變玻璃：金色漸變毛玻璃底＋金邊＋金字、不加粗 */
-.np-capsule--spec-gold-text {
-  background: linear-gradient(135deg, rgba(240, 201, 106, 0.32), rgba(255, 255, 255, 0.10) 55%, rgba(217, 164, 65, 0.22));
-  backdrop-filter: blur(16px) saturate(1.6);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
-  color: #f7dc8f;
-  border: 1px solid rgba(240, 201, 106, 0.55);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 16px rgba(217, 164, 65, 0.20);
-  font-weight: 500;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-}
-/* 1.0.18 跳轉副歌：金邊毛玻璃白字、不加粗（使用者定版圖） */
-.np-capsule--gold {
-  background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(14px) saturate(1.5);
-  -webkit-backdrop-filter: blur(14px) saturate(1.5);
+/* 1.0.26 規格＋跳轉副歌同款漸變玻璃色：中性半透明漸變玻璃，
+   取消黃色/金色（無金底、金邊、金字）；backdrop 透出封面色，
+   本身不呈黃/金。上面規格不顯示，只留下方進度列這一處。 */
+.np-capsule--gradient-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.30), rgba(214, 224, 238, 0.13) 52%, rgba(126, 140, 166, 0.22));
+  backdrop-filter: blur(16px) saturate(1.35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
   color: #ffffff;
-  border: 1.5px solid #d9a441;
-  box-shadow: 0 2px 10px rgba(217, 164, 65, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 4px 16px rgba(10, 14, 24, 0.22);
   font-weight: 500;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
@@ -6069,7 +6051,7 @@ onUnmounted(() => {
    （safe-top+92px），歌詞從標題下方開始；HUD 自動隱藏
    （is-lyrics-hud-visible 移除）才滿屏沉浸。標題列加頂部漸層
    承托，歌手改跑馬燈完整顯示、不被規格擠成「陳…」。 */
-/* 1.0.25 歌詞下移至標題列下方，不與標題重疊 */
+/* 1.0.26 歌詞下移至標題列下方（標題列高 76px+top 6px，歌詞 118px 起），不與標題重疊 */
 .np-content.is-lyrics-mode.is-lyrics-hud-visible .np-pane-lyrics {
   padding-top: 118px;
 }

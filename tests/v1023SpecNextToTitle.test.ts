@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.24 規格緊跟歌名右邊／人聲滑桿可拖動', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.25');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.26');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.25"');
-    expect(g).toContain('versionCode 26');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.25');
+    expect(g).toContain('versionName "1.0.26"');
+    expect(g).toContain('versionCode 27');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
   });
   it('歌名欄貼合內容寬，規格欄緊跟其右', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
@@ -18,9 +18,10 @@ describe('1.0.24 規格緊跟歌名右邊／人聲滑桿可拖動', () => {
     // 舊拉伸歌名欄只留在歷史區塊，1.0.24 區塊後不再出現
     expect(block).not.toContain('minmax(176px, 1.4fr)');
   });
-  it('規格金字無框無底兩行保留', () => {
+  it('規格漸變玻璃兩行保留（1.0.26 無黃/金）', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
-    expect(ls).toContain('規格膠囊漸變玻璃、不加粗，上「24Bit 48kHz」下「ALAC」');
+    expect(ls).toContain('上「24Bit 48kHz」下「ALAC」');
+    expect(ls).not.toContain('240, 201, 106');
     expect(ls).toContain('return rest ? [rest, format] : [format];');
   });
   it('人聲滑桿本地樂觀值＋pointer 拖動，不被受控值拉回', () => {

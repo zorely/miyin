@@ -12,11 +12,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.20 浮條左對齊／詞軸面板完整／歌詞隨機漸變／刪星號', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.25');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.26');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.25"');
-    expect(g).toContain('versionCode 26');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.25');
+    expect(g).toContain('versionName "1.0.26"');
+    expect(g).toContain('versionCode 27');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
   });
 
   it('橫屏浮條歌名歌手左對齊（取代歌手居中），規格兩行仍置中', () => {
@@ -27,10 +27,10 @@ describe('1.0.20 浮條左對齊／詞軸面板完整／歌詞隨機漸變／刪
     expect(tail).not.toContain('justify-content: center; }\n.ls-compact-deck.ls-compact-deck .ls-deck-artist button');
     // 歌名與歌手同 margin-left，左邊緣對齊
     expect(ls).toContain('.ls-deck-title,\n.ls-compact-deck.ls-compact-deck > div.ls-deck-artist { margin-left: 8px; }');
-    // 規格金字兩行置中不回退
+    // 規格兩行置中不回退
     expect(ls).toContain('.ls-spec-row { display: block;');
     expect(ls).toContain('text-align: center; white-space: nowrap; }');
-    expect(ls).toContain('color: #f7dc8f');
+    expect(ls).not.toContain('color: #f7dc8f');
   });
 
   it('詞軸面板以按鈕右緣錨定往左展開，五鈕完整不超出右緣', () => {

@@ -5,24 +5,22 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.19 金邊毛玻璃／橫屏融合／右上隱藏／自拍權限', () => {
   it('version 1.0.19 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.25');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.26');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.25"');
-    expect(g).toContain('versionCode 26');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.25');
+    expect(g).toContain('versionName "1.0.26"');
+    expect(g).toContain('versionCode 27');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
   });
 
-  it('規格按定版圖：金邊毛玻璃白字，不是實心金', () => {
+  it('規格＋副歌漸變玻璃色，無黃/金（1.0.26）', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
     const np = read('src/components/NowPlayingSheet.vue');
-    // 1.0.19 起規格改金字無框無底；跳轉副歌（NP）維持金邊毛玻璃白字
-    expect(np).toContain('金邊毛玻璃白字、不加粗');
-    expect(np).toContain('background: rgba(255, 255, 255, 0.12)');
-    expect(np).toContain('border: 1.5px solid #d9a441');
-    expect(ls).toContain('規格膠囊漸變玻璃、不加粗');
+    expect(np).toContain('取消黃色/金色（無金底、金邊、金字）');
+    expect(np).toContain('border: 1px solid rgba(255, 255, 255, 0.34)');
+    expect(ls).toContain('規格膠囊漸變玻璃色（中性半透明、取消黃/金）');
     // 規格膠囊不再用實心金漸層
     expect(ls).not.toContain('background: linear-gradient(135deg, #e9c46a 0%, #d4af37 55%, #b8912f 100%);\n  border: 1.5px');
-    expect(np).not.toMatch(/\.np-capsule--gold \{[^}]*linear-gradient\(135deg, #e9c46a/);
+    expect(np).not.toContain('.np-capsule--gold');
   });
 
   it('橫屏右邊真圖模糊融合，不再 CSS 變數壓黑', () => {

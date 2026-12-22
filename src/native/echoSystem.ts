@@ -1894,6 +1894,15 @@ export interface MotionCoverShowOptions {
   backdropColors?: string[];
   /** Owner-arbitration priority (now-playing 100 / album 60 / preview 40). */
   priority?: number;
+  /**
+   * 1.0.26 右緣漸隱比例（0..0.9，佔封面寬）：原生 overlay 在右側
+   * 這段寬度內 alpha 漸降到 0，與右欄封面主色漸變融合無硬邊。
+   * CSS mask 管不到原生 TextureView，必須原生做。
+   */
+  fadeRight?: number;
+  /** 1.0.26 額外挖洞矩形（CSS px，相對封面左上）：如橫屏浮條，
+      原生影片不蓋浮條，浮條永遠在最上。 */
+  notches?: MotionCoverBadgeRect[];
 }
 
 export interface MotionCoverFirstFrameEvent {
@@ -2023,7 +2032,9 @@ export function motionCoverPayloadChanged(
     Boolean(prev.backdrop) !== Boolean(next.backdrop) ||
     Boolean(prev.fill) !== Boolean(next.fill) ||
     (prev.priority ?? 0) !== (next.priority ?? 0) ||
-    (prev.backdropColors ?? []).join(',') !== (next.backdropColors ?? []).join(',')
+    (prev.backdropColors ?? []).join(',') !== (next.backdropColors ?? []).join(',') ||
+    Math.abs((prev.fadeRight ?? 0) - (next.fadeRight ?? 0)) > 0.001 ||
+    JSON.stringify(prev.notches ?? []) !== JSON.stringify(next.notches ?? [])
   ) {
     return true;
   }
