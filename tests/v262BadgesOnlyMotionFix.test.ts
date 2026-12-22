@@ -88,8 +88,8 @@ describe('v2.6.2 badges-only playback surfaces', () => {
     expect(ls).not.toContain('spec-line');
     expect(ls).not.toContain('player.displaySourceTag');
     expect(ls).toContain('player.specialSourceTag');
-    expect(ls).toContain('data-landscape-hifi-badge');
-    expect(ls).toContain('data-landscape-hr-badge');
+    expect(ls).not.toContain('data-landscape-hifi-badge'); // 1.0.16 浮條不要 HR 圖標
+    expect(ls).not.toContain('data-landscape-hr-badge');
   });
 
   it('coverflow: quality badge + one spec label (v2.8.1)', () => {
@@ -155,8 +155,8 @@ describe('v2.6.2 motion cover never-moved fix', () => {
 describe('v2.6.2 version', () => {
   it('versionCode 1 / 2.6.2 everywhere', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 16');
-    expect(gradle).toContain('versionName "1.0.15"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.15');
+    expect(gradle).toContain('versionCode 17');
+    expect(gradle).toContain('versionName "1.0.16"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.16');
   });
 });

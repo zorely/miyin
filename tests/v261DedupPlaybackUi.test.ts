@@ -71,7 +71,7 @@ describe('v2.6.1 wiring', () => {
     expect(ls).toContain('data-landscape-spec-label');
     expect(ls).not.toContain('data-landscape-volume-row');
     expect(ls).not.toContain('lsVolume');
-    expect(ls).toContain('data-landscape-hr-badge');
+    expect(ls).not.toContain('data-landscape-hr-badge'); // 1.0.16 浮條不要 HR 圖標
     expect(ls).not.toContain('spec-line');
     // Special (non-spec) source tags still surface beside the title.
     expect(ls).toContain('specialSourceTag');

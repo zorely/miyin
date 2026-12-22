@@ -137,26 +137,42 @@ export function visibleCoverUrlFor(
   }).previewFrame;
 }
 
-/** 靜態封面來源標籤（診斷用）：一截圖看出封面卡在哪一層。 */
+/** 封面來源標籤（診斷用）：依實際顯示匹配靜態／動態封面。
+ * 本地顯示「本地靜態封面」或「本地動態封面」；抓取快取的動態
+ * 封面已落本地檔，同樣是本地動態封面（括號註明抓取快取）。 */
 export function staticCoverSourceLabel(
   song: Partial<Song> | null | undefined,
   localOfflineModeEnabled: boolean,
   extractedCoverUrl = '',
 ): string {
   if (!song) return '無歌曲';
-  if (extractedCoverUrl) return '內嵌封面（即時提取）';
+  if (extractedCoverUrl) return '本地靜態封面（內嵌）';
   const cover = String(song.coverUrl || '').trim();
   const thumb = String(song.coverThumbUrl || '').trim();
-  if (cover.startsWith('data:')) return 'iTunes 補圖（已下載）';
-  if (cover && !isRemoteStreamUri(cover)) return '本地封面檔';
+  if (cover.startsWith('data:')) return '靜態封面（iTunes 補圖）';
+  if (cover && !isRemoteStreamUri(cover)) return '本地靜態封面';
   if (cover && isRemoteStreamUri(cover)) {
     if (localOfflineModeEnabled && isLocalSong(song)) {
       return thumb && !isRemoteStreamUri(thumb)
-        ? '遠端封面被本地離線擋下，退回本地縮圖'
-        : '遠端封面被本地離線擋下，無本地封面';
+        ? '本地靜態封面（遠端被本地離線擋下）'
+        : '無封面來源（遠端被本地離線擋下）';
     }
-    return '遠端封面';
+    return '遠端靜態封面';
   }
-  if (thumb) return '本地縮圖';
+  if (thumb) return '本地靜態封面';
   return '無封面來源（顯示佔位圖）';
+}
+
+/** 封面來源（動態優先匹配）：有動態封面正在顯示就標動態，
+ * 沒有才標靜態來源；本地一律「本地靜態／動態封面」。 */
+export function coverSourceLabel(
+  song: Partial<Song> | null | undefined,
+  localOfflineModeEnabled: boolean,
+  extractedCoverUrl = '',
+  motion: { hasMotion: boolean; fromCache: boolean } = { hasMotion: false, fromCache: false },
+): string {
+  if (motion.hasMotion) {
+    return motion.fromCache ? '本地動態封面（抓取快取）' : '本地動態封面';
+  }
+  return staticCoverSourceLabel(song, localOfflineModeEnabled, extractedCoverUrl);
 }

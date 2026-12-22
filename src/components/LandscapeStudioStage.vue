@@ -43,7 +43,6 @@ import SpectrumBars from './SpectrumBars.vue';
 import MotionCover from './MotionCover.vue';
 import { MOTION_COVER_PRIORITY } from '@/utils/motionCover';
 import AudioBadges from './AudioBadges.vue';
-import HrBadge from './HrBadge.vue';
 import DolbyAtmosBadge from './DolbyAtmosBadge.vue';
 import MarqueeTitle from './MarqueeTitle.vue';
 import TitleMarkerBadges from './TitleMarkerBadges.vue';
@@ -52,7 +51,6 @@ import {
   formatSpecLabel,
   hasAppleDigitalMasterEvidence,
   purchaseBadgeLabel,
-  titleBadgeKind,
 } from '@/services/playback/hiResBadge';
 import { isLocalSong } from '@/services/playback/localOfflineGuard';
 import {
@@ -589,10 +587,7 @@ const motionCoverSrc = computed(() => {
     'square',
   );
 });
-// Title-slot badge (v2.8.1): ADM > HR > HiFi > AAC after the title.
-const currentTitleBadge = computed(() =>
-  titleBadgeKind(player.displayAudioSpec, player.currentSong),
-);
+// 1.0.16 浮條不要 HR 圖標：歌名後不再顯示 HR/HiFi/AAC 徽章。
 // Spec label (v2.8.1): format first, one place — under the artist.
 const currentSpecLabel = computed(() => formatSpecLabel(player.displayAudioSpec));
 // v2.6.3: Atmos badge in the title slot (Atmos first, HR/HiFi beside
@@ -671,15 +666,34 @@ onUnmounted(() => {
       @click.stop
     >
       <template v-if="mode === 'studio'">
-        <button
-          v-if="rightPane === 'lyrics'"
-          type="button"
-          class="ls-chip-pill am-tap"
-          :class="{ 'is-on': showOffsetBar || currentLyricOffsetMs !== 0 }"
-          @click="showOffsetBar = !showOffsetBar; revealHud(!showOffsetBar); echoSystem.haptic('selection')"
-        >
-          {{ currentLyricOffsetMs !== 0 ? lyricOffsetLabel : t('np.lyricOffset') }}
-        </button>
+        <!-- 1.0.16 詞軸：點開後內容就在詞軸下方展開（錨定按鈕），
+             不再渲染到右欄頂部被工具列遮擋重疊。 -->
+        <div v-if="rightPane === 'lyrics'" class="ls-offset-anchor">
+          <button
+            type="button"
+            class="ls-chip-pill am-tap"
+            :class="{ 'is-on': showOffsetBar || currentLyricOffsetMs !== 0 }"
+            data-landscape-lyric-offset-btn
+            :aria-expanded="showOffsetBar"
+            @click="showOffsetBar = !showOffsetBar; revealHud(!showOffsetBar); echoSystem.haptic('selection')"
+          >
+            {{ currentLyricOffsetMs !== 0 ? lyricOffsetLabel : t('np.lyricOffset') }}
+          </button>
+          <Transition name="ls-pane-fade">
+            <div
+              v-if="showOffsetBar"
+              class="ls-offset-panel"
+              data-landscape-lyric-offset-panel
+              @click.stop
+            >
+              <button type="button" class="ls-chip-pill am-tap" @click="nudgeOffset(-1000)">-1s</button>
+              <button type="button" class="ls-chip-pill am-tap" @click="nudgeOffset(-500)">-0.5s</button>
+              <button type="button" class="ls-chip-pill is-on am-tap" @click="resetOffset">{{ lyricOffsetLabel }}</button>
+              <button type="button" class="ls-chip-pill am-tap" @click="nudgeOffset(500)">+0.5s</button>
+              <button type="button" class="ls-chip-pill am-tap" @click="nudgeOffset(1000)">+1s</button>
+            </div>
+          </Transition>
+        </div>
 
         <button
           v-if="rightPane === 'lyrics'"
@@ -886,19 +900,6 @@ onUnmounted(() => {
               </Transition>
             </div>
           </div>
-          <Transition name="am-expand">
-            <div
-              v-if="rightPane === 'lyrics' && showOffsetBar"
-              class="flex items-center justify-center gap-1.5 pb-2 shrink-0"
-              @click.stop
-            >
-              <button type="button" class="ls-chip-pill am-tap" @click="nudgeOffset(-1000)">-1s</button>
-              <button type="button" class="ls-chip-pill am-tap" @click="nudgeOffset(-500)">-0.5s</button>
-              <button type="button" class="ls-chip-pill is-on am-tap" @click="resetOffset">{{ lyricOffsetLabel }}</button>
-              <button type="button" class="ls-chip-pill am-tap" @click="nudgeOffset(500)">+0.5s</button>
-              <button type="button" class="ls-chip-pill am-tap" @click="nudgeOffset(1000)">+1s</button>
-            </div>
-          </Transition>
 
           <Transition name="ls-pane-fade" mode="out-in">
             <div v-if="rightPane === 'lyrics'" key="ls-lyrics" class="ls-lyrics-pane flex-1 min-h-0">
@@ -979,14 +980,6 @@ onUnmounted(() => {
                 data-landscape-title-marquee
               />
               <DolbyAtmosBadge v-if="currentIsAtmos" class="shrink-0" data-landscape-atmos-badge />
-              <HrBadge
-                v-if="currentTitleBadge"
-                class="shrink-0"
-                :kind="currentTitleBadge"
-                :data-landscape-hr-badge="currentTitleBadge === 'hr' ? '' : undefined"
-                :data-landscape-hifi-badge="currentTitleBadge === 'hifi' ? '' : undefined"
-                data-landscape-quality-badge
-              />
               <TitleMarkerBadges :song="player.currentSong" />
               <span
                 v-if="specialSourceTag"
@@ -1040,7 +1033,7 @@ onUnmounted(() => {
             <div v-if="currentSpecLabel" class="ls-deck-spec flex justify-center">
               <button
                 type="button"
-                class="np-capsule am-tap shrink-0"
+                class="np-capsule np-capsule--gold am-tap shrink-0"
                 data-landscape-spec-label
                 aria-label="切換音質"
                 @click="emit('spec-tap')"
@@ -1944,5 +1937,24 @@ onUnmounted(() => {
   }
   .ls-compact-deck.ls-compact-deck .ls-mini-btn { width: 28px; height: 28px; }
   .ls-compact-deck.ls-compact-deck .ls-play-btn { width: 34px; height: 34px; }
+}
+
+/* ===== 1.0.16 詞軸內容在詞軸下方展開 ===== */
+.ls-offset-anchor { position: relative; display: inline-flex; }
+.ls-offset-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(20, 20, 26, 0.42);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border: 0.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+  white-space: nowrap;
 }
 </style>

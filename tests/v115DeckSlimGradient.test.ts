@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.15 浮條縮短變薄/去圓圈/主色融合', () => {
-  it('版號 1.0.15 / versionCode 16', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.15');
+  it('版號 1.0.15 / versionCode 17', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.16');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.15"');
-    expect(g).toContain('versionCode 16');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.15');
+    expect(g).toContain('versionName "1.0.16"');
+    expect(g).toContain('versionCode 17');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.16');
     expect(read('CHANGELOG.md')).toContain('## v1.0.15');
   });
   it('浮條縮短變薄，暫停鍵背景圓圈去掉', () => {

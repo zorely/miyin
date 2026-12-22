@@ -66,7 +66,7 @@ import { useSettingsStore } from '@/stores/settings';
 import {
   getLocalFileUri,
   isLocalSong,
-  staticCoverSourceLabel,
+  coverSourceLabel,
   visibleCoverUrlFor,
 } from '@/services/playback/localOfflineGuard';
 import { resolveSongCoverUrl } from '@/services/itunes/itunesMeta';
@@ -157,13 +157,6 @@ function visibleCoverUrl(song: typeof player.currentSong): string {
   }
   return '';
 }
-const staticCoverSource = computed(() =>
-  staticCoverSourceLabel(
-    player.currentSong,
-    settings.localOfflineModeEnabled,
-    extractedCoverForId.value === player.currentSong?.id ? extractedCoverUrl.value : '',
-  ),
-);
 watch(
   () => player.currentSong?.id,
   async () => {
@@ -285,6 +278,19 @@ function motionCoverPairFor(song: typeof player.currentSong): MotionCoverPair {
   return motionCoverPairForSong(song, settings.animatedArtworkEnabled);
 }
 const motionCoverPair = computed(() => motionCoverPairFor(player.currentSong));
+// 1.0.16 封面來源：依實際顯示匹配，本地標「本地靜態封面」或
+// 「本地動態封面」，不再固定寫舊標籤／本地封面檔。
+const coverSource = computed(() =>
+  coverSourceLabel(
+    player.currentSong,
+    settings.localOfflineModeEnabled,
+    extractedCoverForId.value === player.currentSong?.id ? extractedCoverUrl.value : '',
+    {
+      hasMotion: Boolean(motionCoverPair.value.square || motionCoverPair.value.tall),
+      fromCache: motionCoverPair.value.fromCache,
+    },
+  ),
+);
 // 1.0.15 動態封面沒有就自動抓取、無需授權：切歌後本地無 tall/square、
 // 快取也沒有時，背景靜默抓一次（同專輯本 session 只試一次，失敗退
 // 靜態不打擾）；設定關閉動態封面/抓取時不抓。抓到後 pair 自動接上。
@@ -2869,7 +2875,7 @@ onUnmounted(() => {
           >
             <div class="np-motion-diag-head">
               <div class="np-static-cover-diag" data-np-static-cover-diag>
-                靜態封面來源：{{ staticCoverSource }}
+                封面來源：{{ coverSource }}
               </div>
               <button
                 type="button"
@@ -3345,7 +3351,7 @@ onUnmounted(() => {
                 <button
                   v-if="currentSpecLabel && !player.specialSourceTag"
                   type="button"
-                  class="np-capsule am-tap shrink-0"
+                  class="np-capsule np-capsule--gold am-tap shrink-0"
                   data-np-spec-pill
                   data-np-spec-label
                   aria-label="切換音質"
@@ -5085,7 +5091,7 @@ onUnmounted(() => {
   color: var(--text-primary);
 }
 /* 頂列整條 sticky 實底：捲動時診斷標題／重新偵測從底下通過，
-   不再與關閉按鈕、靜態封面來源文字重疊。 */
+   不再與關閉按鈕、舊標籤文字重疊。 */
 .np-motion-diag-head {
   position: sticky;
   top: 0;
@@ -5294,6 +5300,14 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   white-space: nowrap;
+}
+/* 1.0.16 規格膠囊金色（B）：金漸層底＋深棕字，直屏/橫屏一致 */
+.np-capsule--gold {
+  background: linear-gradient(135deg, #f7dc8f 0%, #e9c46a 38%, #d4af37 72%, #b8912f 100%);
+  color: #2a1f05;
+  border: 0.5px solid rgba(255, 236, 170, 0.85);
+  box-shadow: 0 2px 10px rgba(212, 175, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  font-weight: 700;
 }
 .np-live-lyric-neighbor {
   max-width: 100%;

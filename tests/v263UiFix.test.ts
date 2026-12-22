@@ -78,9 +78,7 @@ describe('v2.6.3 Atmos badge transparent + title slot', () => {
 
   it('landscape: Atmos in title slot, under-artist row purchase-only', () => {
     expect(ls).toContain('data-landscape-atmos-badge');
-    expect(ls.indexOf('data-landscape-atmos-badge')).toBeLessThan(
-      ls.indexOf('data-landscape-hr-badge'),
-    );
+    expect(ls).not.toContain('data-landscape-hr-badge'); // 1.0.16 浮條不要 HR 圖標
     expect(ls).toContain('hide-hi-res hide-atmos');
     expect(ls).toContain('v-if="hasPurchaseBadge"');
   });
@@ -162,8 +160,8 @@ describe('v2.6.3 immersive bottom block raised', () => {
 describe('v2.7 version (v2.6.3 UI fix retained)', () => {
   it('versionCode 1 / 2.7 everywhere', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 16');
-    expect(gradle).toContain('versionName "1.0.15"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.15');
+    expect(gradle).toContain('versionCode 17');
+    expect(gradle).toContain('versionName "1.0.16"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.16');
   });
 });

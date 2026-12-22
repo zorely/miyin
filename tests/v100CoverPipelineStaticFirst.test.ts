@@ -28,7 +28,7 @@ describe('封面管線簡化：靜態第一優先、動態疊加、失敗退回'
       coverThumbUrl: 'https://localhost/_capacitor_file_/cache/cover.thumb.jpg',
     });
     expect(visibleCoverUrlFor(song, true, 420)).toContain('_capacitor_file_');
-    expect(staticCoverSourceLabel(song, true)).toContain('退回本地縮圖');
+    expect(staticCoverSourceLabel(song, true)).toContain('本地靜態封面');
   });
 
   it('本地封面檔與已下載補圖直接顯示', () => {
@@ -50,7 +50,7 @@ describe('封面管線簡化：靜態第一優先、動態疊加、失敗退回'
   it('無封面來源時診斷明示佔位圖', () => {
     expect(visibleCoverUrlFor(localSong({}), true, 420)).toBe('');
     expect(staticCoverSourceLabel(localSong({}), true)).toContain('佔位圖');
-    expect(staticCoverSourceLabel(localSong({}), true, 'file:///cache/x.jpg')).toContain('即時提取');
+    expect(staticCoverSourceLabel(localSong({}), true, 'file:///cache/x.jpg')).toContain('本地靜態封面（內嵌）');
   });
 
   it('五處靜態必顯：沉浸墊底永遠渲染、方形/橫屏/專輯頁/迷你有佔位', () => {
@@ -61,7 +61,7 @@ describe('封面管線簡化：靜態第一優先、動態疊加、失敗退回'
       'v-if="displayedCoverUrl && immersiveCover && ui.nowPlayingMode === \'cover\' && !renderedLandscape"',
     );
     expect(np).toContain('extractLocalCoverUrl');
-    expect(np).toContain('靜態封面來源');
+    expect(np).toContain('封面來源：{{ coverSource }}'); // 1.0.16 改封面來源依實際匹配
     // 迷你與橫屏佔位
     expect(read('src/components/MiniPlayerPill.vue')).toContain('visibleCoverUrlFor');
     expect(read('src/components/LandscapeStudioStage.vue')).toContain('iconMusic');
