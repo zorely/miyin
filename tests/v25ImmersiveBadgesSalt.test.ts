@@ -76,7 +76,7 @@ describe('v2.5 wiring', () => {
   });
   it('landscape: real spec label, motion cover, badges, romanization toggle', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
-    expect(ls).toContain('player.specialSourceTag');
+    expect(ls).not.toContain('data-landscape-source-tag'); // 1.0.21 橫屏浮條移除來源膠囊保歌名完整
     expect(ls).toContain('data-landscape-motion-cover');
     expect(ls).toContain('data-landscape-badges');
     expect(ls).toContain('data-landscape-romanization-btn');
@@ -114,8 +114,8 @@ describe('v2.5 wiring', () => {
   });
   it('version 90 / 2.6.1', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 21');
-    expect(gradle).toContain('versionName "1.0.20"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.20');
+    expect(gradle).toContain('versionCode 22');
+    expect(gradle).toContain('versionName "1.0.21"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.21');
   });
 });

@@ -148,6 +148,8 @@ onUnmounted(stopCamera);
       autoplay
       muted
       playsinline
+      data-selfie-preview-video
+      @canplay="($event.target as HTMLVideoElement).play().catch(() => undefined)"
     />
     <div v-if="!recordedUrl && !hasStream" class="selfie-sing-placeholder">
       <span>{{ requesting ? '正在開啟前鏡頭…' : '前鏡頭未開啟' }}</span>
@@ -159,7 +161,10 @@ onUnmounted(stopCamera);
         @click="startCamera"
       >重新申請權限</button>
     </div>
-    <video v-else :src="recordedUrl" class="selfie-sing-video" controls playsinline />
+    <!-- 1.0.21 根因：舊版 v-else 綁在 placeholder 上，hasStream=true 時
+         placeholder 不顯示，空 recordedUrl 的 video 反而渲染（灰黑＋巨大
+         播放三角＋圖片圖示）蓋住前鏡頭。改 v-else-if 有錄影才顯示。 -->
+    <video v-else-if="recordedUrl" :src="recordedUrl" class="selfie-sing-video" controls playsinline data-selfie-recorded-video />
     <button type="button" class="selfie-sing-close am-tap" aria-label="關閉自拍即唱" @click="close">✕</button>
     <div v-if="recording" class="selfie-sing-timer tabular-nums">● {{ elapsedLabel }}</div>
     <div class="selfie-sing-bottom">

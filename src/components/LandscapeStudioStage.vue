@@ -636,7 +636,6 @@ const hasPurchaseBadge = computed(
 // isGenericQualityTag on the already-formatted spec label, whose
 // E-AC-3 form was missing from the regex, so Atmos tracks kept a
 // spec pill beside the title — root cause of the v2.6.1 leftover.)
-const specialSourceTag = computed(() => player.specialSourceTag);
 
 const visibleQueueItems = computed(() => {
   const win = computeQueueWindow(player.queue.length, player.currentIndex, 12, 40);
@@ -985,13 +984,7 @@ onUnmounted(() => {
               />
               <DolbyAtmosBadge v-if="currentIsAtmos" class="shrink-0" data-landscape-atmos-badge />
               <TitleMarkerBadges :song="player.currentSong" />
-              <span
-                v-if="specialSourceTag"
-                class="px-1.5 py-0.5 rounded-[5px] bg-white/15 text-white/90 text-[9px] font-semibold shrink-0 inline-flex items-center gap-1"
-                data-landscape-source-tag
-              >
-                {{ specialSourceTag }}
-              </span>
+              <!-- 1.0.21 橫屏浮條不放來源膠囊（網易雲帳號源擠壓歌名只剩尾字），直屏保留 -->
             </div>
             <div class="ls-deck-artist flex items-center justify-between gap-2 min-w-0">
               <button
@@ -2062,6 +2055,22 @@ onUnmounted(() => {
   box-sizing: border-box;
 }
 .ls-offset-panel .ls-chip-pill { flex: 0 0 auto; padding: 0 10px; }
+/* ===== 1.0.21 橫屏浮條歌名完整 =====
+   根因：來源膠囊 shrink-0 佔寬＋歌名欄 minmax(124px,1fr) 太窄，
+   「別跟我說你沒事」被擠到只剩「沒事」。修：來源膠囊移除（上方
+   template）、浮條略加寬、歌名欄加寬為第一優先，進度欄讓位；
+   歌名仍溢出時跑馬燈完整捲動，不截斷。 */
+.ls-compact-deck.ls-compact-deck {
+  width: min(640px, 76vw);
+  grid-template-columns: minmax(176px, 1.4fr) auto minmax(88px, 1fr) auto;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-title .title-badge-row__title { font-size: 14px; }
+@media (max-width: 899px) {
+  .ls-compact-deck.ls-compact-deck {
+    width: min(560px, calc(100vw - 64px));
+    grid-template-columns: minmax(132px, 1.35fr) auto minmax(64px, 0.9fr) auto;
+  }
+}
 </style>
 
 <style>

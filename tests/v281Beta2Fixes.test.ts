@@ -233,7 +233,7 @@ describe('MELUNE v2.8.1-beta.2 — 12-Item Root-Cause Fix & Apple Polish Suite',
     expect(libRs).toContain('tauri::include_image!("icons/128x128@2x.png")');
     expect(libRs).toContain('win.set_icon(');
 
-    expect(FALLBACK_APP_VERSION).toBe('1.0.20');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.21');
     expect(compareSemver('2.8.1', '2.8.1-beta.2')).toBeGreaterThan(0);
     expect(compareSemver('2.8.1', '2.8.0')).toBeGreaterThan(0);
   });

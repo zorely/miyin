@@ -2763,6 +2763,7 @@ onUnmounted(() => {
           :class="{
             'is-immersive': immersiveCover,
             'is-lyrics-mode': ui.nowPlayingMode === 'lyrics',
+            'is-lyrics-hud-visible': ui.nowPlayingMode === 'lyrics' && !isLyricsImmersive,
             'is-motion-backdrop': motionBackdropReady,
             'is-motion-backdrop-square': motionBackdropSquare,
             'is-motion-backdrop-tall': motionBackdropReady && motionCoverIsTall,
@@ -2982,7 +2983,7 @@ onUnmounted(() => {
                   <TitleMarkerBadges :song="player.currentSong" />
                 </div>
                 <div class="text-[13px] text-white/65 truncate flex items-center gap-1.5">
-                  <span class="truncate">{{ player.currentDisplayArtist }}</span>
+                  <MarqueeTitle :text="player.currentDisplayArtist" class="flex-1 min-w-0" data-np-mini-artist />
                   <button
                     v-if="currentSpecLabel"
                     type="button"
@@ -5425,11 +5426,12 @@ onUnmounted(() => {
 /* 1.0.18 相機/話筒/三點同大小縮小一點（38px -> 34px） */
 .np-meta-circle-btn { width: 34px; height: 34px; flex: none; }
 .np-meta-circle-btn.is-on { background: rgba(217, 164, 65, 0.28); border: 1.5px solid #d9a441; }
-.np-karaoke-slider-pop--down { bottom: auto; top: calc(100% + 10px); z-index: 70; }
+/* 1.0.21 話筒膠囊向上展開（覆在封面右下），不再向下壓進度條/控制列 */
+.np-karaoke-slider-pop--down { bottom: calc(100% + 10px); top: auto; z-index: 70; }
 .np-karaoke-slider-pop {
   position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
-  z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: 10px 8px; border-radius: 16px;
+  z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: 54px; padding: 10px 6px; border-radius: 999px;
   background: rgba(20, 20, 26, 0.55); backdrop-filter: blur(18px) saturate(1.5);
   border: 0.5px solid rgba(255, 255, 255, 0.22);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
@@ -5438,7 +5440,7 @@ onUnmounted(() => {
 .np-karaoke-slider-val { font-size: 10px; color: #f7dc8f; }
 .np-karaoke-vslider {
   writing-mode: vertical-lr; direction: rtl;
-  width: 24px; height: 120px; accent-color: #d4af37;
+  width: 24px; height: 76px; accent-color: #d4af37;
 }
 .np-live-lyric-neighbor {
   max-width: 100%;
@@ -5914,5 +5916,22 @@ onUnmounted(() => {
 }
 .np-content:not(.is-immersive) .np-cover-lyrics {
   min-height: clamp(52px, 7.5dvh, 72px);
+}
+</style>
+
+<style>
+/* ===== 1.0.21 全屏歌詞不壓標題 =====
+   根因：1.0.12 為滿屏把歌詞 pane padding-top 歸零，標題列
+   （小封面+歌名+歌手+規格+三點）是 absolute 浮層，歌詞直接
+   透到標題後面重疊。修：HUD 顯示時 pane 頂部預留標題列高
+   （safe-top+92px），歌詞從標題下方開始；HUD 自動隱藏
+   （is-lyrics-hud-visible 移除）才滿屏沉浸。標題列加頂部漸層
+   承托，歌手改跑馬燈完整顯示、不被規格擠成「陳…」。 */
+.np-content.is-lyrics-mode.is-lyrics-hud-visible .np-pane-lyrics {
+  padding-top: calc(var(--safe-top) + 92px);
+}
+.np-content.is-lyrics-mode .np-mini-header {
+  background: linear-gradient(to bottom, rgba(10, 8, 14, 0.72) 0%, rgba(10, 8, 14, 0.38) 72%, transparent 100%);
+  border-radius: 0 0 20px 20px;
 }
 </style>

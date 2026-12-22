@@ -338,11 +338,11 @@ describe('MELUNE v2.7.2-beta.5 Flicker Fix, Audio Layout, Orb 3-Tier Return, Wea
     expect(appVue).toContain('consumePendingReturnToHub');
 
     const pkg = JSON.parse(read('package.json')) as { version: string };
-    expect(pkg.version).toBe('1.0.20');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.20');
+    expect(pkg.version).toBe('1.0.21');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.21');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 21');
-    expect(gradle).toContain('versionName "1.0.20"');
+    expect(gradle).toContain('versionCode 22');
+    expect(gradle).toContain('versionName "1.0.21"');
 
     const notes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
     expect(notes).toContain('迷音 Mein 1.0.8');
