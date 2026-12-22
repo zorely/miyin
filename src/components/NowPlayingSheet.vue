@@ -1982,6 +1982,16 @@ const climaxBarStyle = computed(() => {
   };
 });
 
+// 1.0.17 K歌話筒圓鈕：點開垂直滑桿控人聲（上=人聲多=
+ // 人聲消除 strength 低；下=伴奏為主）。
+const karaokeSliderOpen = ref(false);
+const karaokeVocalPct = computed(() =>
+  Math.round((1 - (plugins.karaokeState?.strength ?? 1)) * 100),
+);
+function onKaraokeVocalInput(event: Event) {
+  const vocal = Number((event.target as HTMLInputElement).value);
+  void plugins.setKaraokeStrength(1 - vocal / 100);
+}
 const showChorusJump = computed(() => {
   const clx = climaxRange.value;
   const dur = player.durationMs || (player.currentSong?.duration ? player.currentSong.duration * 1000 : 0);
@@ -3403,6 +3413,33 @@ onUnmounted(() => {
                 >
                   <span>{{ t('np.chorusJump') }}</span>
                 </button>
+                <span v-if="plugins.hasKaraokeCapability" class="np-karaoke-mic-wrap">
+                  <button
+                    type="button"
+                    class="np-karaoke-mic-btn am-tap"
+                    :class="{ 'is-on': karaokeSliderOpen || plugins.karaokeState?.enabled }"
+                    data-np-karaoke-mic-btn
+                    aria-label="K歌人聲"
+                    :aria-expanded="karaokeSliderOpen"
+                    @click.stop="karaokeSliderOpen = !karaokeSliderOpen"
+                  >
+                    <Icon :icon="iconMicrophone2" class="w-3.5 h-3.5" />
+                  </button>
+                  <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop" data-np-karaoke-slider @click.stop>
+                    <span class="np-karaoke-slider-label">人聲</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="90"
+                      step="5"
+                      :value="karaokeVocalPct"
+                      class="np-karaoke-vslider"
+                      aria-label="人聲大小"
+                      @input="onKaraokeVocalInput"
+                    />
+                    <span class="np-karaoke-slider-val tabular-nums">{{ karaokeVocalPct }}%</span>
+                  </span>
+                </span>
               </div>
               <span>-{{ fmtTime(displayRemainingMs) }}</span>
             </div>
@@ -5342,6 +5379,28 @@ onUnmounted(() => {
   box-shadow: 0 2px 10px rgba(212, 175, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.55);
   font-weight: 500;
   text-shadow: 0 1px 2px rgba(120, 85, 10, 0.45);
+}
+/* 1.0.17 K歌話筒圓鈕＋垂直人聲滑桿 */
+.np-karaoke-mic-wrap { position: relative; display: inline-flex; flex: none; }
+.np-karaoke-mic-btn {
+  width: 26px; height: 26px; border-radius: 999px; border: 0;
+  background: rgba(255, 255, 255, 0.18); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.np-karaoke-mic-btn.is-on { background: linear-gradient(135deg, #e9c46a, #d4af37 55%, #b8912f); border: 1px solid #d4af37; }
+.np-karaoke-slider-pop {
+  position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+  z-index: 60; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 10px 8px; border-radius: 16px;
+  background: rgba(20, 20, 26, 0.55); backdrop-filter: blur(18px) saturate(1.5);
+  border: 0.5px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+}
+.np-karaoke-slider-label { font-size: 10px; color: rgba(255,255,255,0.85); }
+.np-karaoke-slider-val { font-size: 10px; color: #f7dc8f; }
+.np-karaoke-vslider {
+  writing-mode: vertical-lr; direction: rtl;
+  width: 24px; height: 120px; accent-color: #d4af37;
 }
 .np-live-lyric-neighbor {
   max-width: 100%;

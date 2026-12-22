@@ -58,6 +58,14 @@ describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷
     expect(np).toContain('白字金底金邊、不加粗');
   });
 
+  it('K歌話筒圓鈕展開垂直滑桿控人聲', () => {
+    const np = read('src/components/NowPlayingSheet.vue');
+    expect(np).toContain('data-np-karaoke-mic-btn');
+    expect(np).toContain('data-np-karaoke-slider');
+    expect(np).toContain('writing-mode: vertical-lr');
+    expect(np).toContain('plugins.setKaraokeStrength(1 - vocal / 100)');
+  });
+
   it('迷你展開量測用佈局座標不受動畫縮放影響', () => {
     const np = read('src/components/NowPlayingSheet.vue');
     expect(np).toContain('function layoutRectInHost');
