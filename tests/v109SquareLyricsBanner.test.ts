@@ -67,7 +67,8 @@ describe('1.0.9 橫屏右上按鈕列自動隱藏', () => {
     const fn = ls.slice(ls.indexOf('function scheduleHudAutoHide'), ls.indexOf('function revealHud'));
     expect(fn).toContain('3000');
     expect(fn).not.toContain('!props.active');
-    expect(fn).not.toContain("rightPane.value === 'queue'");
+    // 1.0.13：選單/待播清單開著時延後隱藏（不擋計時器排程本身）
+    expect(fn).toContain("lsMenuOpen.value || rightPane.value === 'queue'");
     expect(fn).toContain('hudVisible.value = false');
   });
   it('播放狀態切換不再重置隱藏計時', () => {
