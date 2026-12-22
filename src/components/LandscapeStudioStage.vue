@@ -2071,6 +2071,29 @@ onUnmounted(() => {
     grid-template-columns: minmax(132px, 1.35fr) auto minmax(64px, 0.9fr) auto;
   }
 }
+/* ===== 1.0.23 規格緊跟歌名右邊 =====
+   根因：1.0.21 歌名欄 minmax(176px,1.4fr) 隨浮條拉伸，短歌名
+   （畫出彩虹）後留一大段空位，規格欄被推到浮條中段。
+   修：歌名欄改 fit-content(220px) 貼合歌名/歌手實際寬（長歌名
+   上限 220px 內跑馬燈完整捲動），規格欄 auto 緊跟其右（欄距
+   10px），多出寬度全給進度欄。規格金字無框無底兩行不動。 */
+.ls-compact-deck.ls-compact-deck {
+  grid-template-columns: fit-content(220px) auto minmax(88px, 1fr) auto;
+  column-gap: 10px;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-title,
+.ls-compact-deck.ls-compact-deck > div.ls-deck-artist { max-width: 220px; }
+.ls-compact-deck.ls-compact-deck .ls-deck-title .title-badge-row__title { flex: 0 1 auto; }
+.ls-compact-deck.ls-compact-deck .ls-deck-artist button { flex: 0 1 auto; }
+.ls-compact-deck.ls-compact-deck > div.ls-deck-spec { justify-self: start; justify-content: flex-start; }
+@media (max-width: 899px) {
+  .ls-compact-deck.ls-compact-deck {
+    grid-template-columns: fit-content(150px) auto minmax(64px, 1fr) auto;
+  }
+  .ls-compact-deck.ls-compact-deck .ls-deck-title,
+  .ls-compact-deck.ls-compact-deck > div.ls-deck-artist { max-width: 150px; }
+}
+
 </style>
 
 <style>

@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.19 金邊毛玻璃／橫屏融合／右上隱藏／自拍權限', () => {
-  it('version 1.0.19 / versionCode 23', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.22');
+  it('version 1.0.19 / versionCode 24', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.23');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.22"');
-    expect(g).toContain('versionCode 23');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.22');
+    expect(g).toContain('versionName "1.0.23"');
+    expect(g).toContain('versionCode 24');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.23');
   });
 
   it('規格按定版圖：金邊毛玻璃白字，不是實心金', () => {
@@ -61,7 +61,7 @@ describe('1.0.19 金邊毛玻璃／橫屏融合／右上隱藏／自拍權限', 
     const np = read('src/components/NowPlayingSheet.vue');
     expect(np).toContain('相機移到愛心位、愛心換話筒、三點與話筒同大小縮小');
     expect(np).toContain('.np-meta-circle-btn { width: 34px; height: 34px;');
-    expect(np.match(/data-np-karaoke-mic-btn\n/g)?.length).toBe(2); // 1.0.22 守衛 selector 不算模板按鈕
+    expect(np.match(/data-np-karaoke-mic-btn\n/g)?.length).toBe(2); // 1.0.23 守衛 selector 不算模板按鈕
     expect(np.match(/data-np-selfie-sing-btn/g)?.length).toBe(2);
     expect(np).not.toContain('class="np-karaoke-mic-btn am-tap shrink-0"');
     expect(np.indexOf('data-np-selfie-sing-btn')).toBeLessThan(np.indexOf('data-np-karaoke-mic-btn\n'));

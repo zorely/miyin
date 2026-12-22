@@ -199,10 +199,10 @@ describe('MELUNE v2.8.3-beta.3 — Flagship Cloud Disk + Android TV 10-Foot Shel
     const gradle = fs.readFileSync(path.join(ROOT, 'android/app/build.gradle'), 'utf8');
     const cargo = fs.readFileSync(path.join(ROOT, 'src-tauri/Cargo.toml'), 'utf8');
 
-    expect(pkg.version).toBe('1.0.22');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.22');
-    expect(gradle).toContain('versionCode 23');
-    expect(gradle).toContain('versionName "1.0.22"');
+    expect(pkg.version).toBe('1.0.23');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.23');
+    expect(gradle).toContain('versionCode 24');
+    expect(gradle).toContain('versionName "1.0.23"');
     expect(tauri.version).toBe('1.0.0');
     expect(cargo).toContain('version = "1.0.0"');
     expect(compareSemver('2.8.3-beta.3', '2.8.3-beta.2')).toBeGreaterThan(0);

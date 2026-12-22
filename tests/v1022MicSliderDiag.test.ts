@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 
-describe('1.0.22 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞標題列切換／話筒海報旁拍照發音旁', () => {
-  it('version 1.0.22 / versionCode 23', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.22');
+describe('1.0.23 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞標題列切換／話筒海報旁拍照發音旁', () => {
+  it('version 1.0.23 / versionCode 24', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.23');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.22"');
-    expect(g).toContain('versionCode 23');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.22');
+    expect(g).toContain('versionName "1.0.23"');
+    expect(g).toContain('versionCode 24');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.23');
   });
 
   it('封面手勢排除話筒／滑桿／按鈕等互動元素，不誤觸診斷', () => {
@@ -26,7 +26,7 @@ describe('1.0.22 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞
 
   it('人聲滑桿開啟時不彈診斷；開滑桿先關診斷', () => {
     const np = read('src/components/NowPlayingSheet.vue');
-    expect(np).toContain('if (karaokeSliderOpen.value) return; // 1.0.22 人聲滑桿開啟時不彈診斷');
+    expect(np).toContain('if (karaokeSliderOpen.value) return; // 1.0.23 人聲滑桿開啟時不彈診斷');
     expect(np).toContain(
       '@click.stop="karaokeSliderOpen = !karaokeSliderOpen; if (karaokeSliderOpen) motionDiagOpen = false"',
     );

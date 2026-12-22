@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+const read = (p: string) => readFileSync(p, 'utf8');
+describe('1.0.23 規格緊跟歌名右邊', () => {
+  it('version 1.0.23 / versionCode 24', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.23');
+    const g = read('android/app/build.gradle');
+    expect(g).toContain('versionName "1.0.23"');
+    expect(g).toContain('versionCode 24');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.23');
+  });
+  it('歌名欄貼合內容寬，規格欄緊跟其右', () => {
+    const ls = read('src/components/LandscapeStudioStage.vue');
+    const block = ls.slice(ls.indexOf('1.0.23 規格緊跟歌名右邊'));
+    expect(block).toContain('grid-template-columns: fit-content(220px) auto minmax(88px, 1fr) auto');
+    expect(block).toContain('grid-template-columns: fit-content(150px) auto minmax(64px, 1fr) auto');
+    expect(block).toContain('justify-self: start');
+    // 舊拉伸歌名欄只留在歷史區塊，1.0.23 區塊後不再出現
+    expect(block).not.toContain('minmax(176px, 1.4fr)');
+  });
+  it('規格金字無框無底兩行保留', () => {
+    const ls = read('src/components/LandscapeStudioStage.vue');
+    expect(ls).toContain('金字無框無底、不加粗，上「24Bit 48kHz」下「ALAC」');
+    expect(ls).toContain('return rest ? [rest, format] : [format];');
+  });
+});
