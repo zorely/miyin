@@ -66,6 +66,17 @@ describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷
     expect(np).toContain('plugins.setKaraokeStrength(1 - vocal / 100)');
   });
 
+  it('自拍即唱全屏前鏡頭歌詞下方紅錄製鈕', () => {
+    const overlay = read('src/components/SelfieSingOverlay.vue');
+    expect(overlay).toContain("facingMode: 'user'");
+    expect(overlay).toContain('data-selfie-record-btn');
+    expect(overlay).toContain('background: #ff3b30');
+    expect(overlay.indexOf('selfie-sing-lyrics')).toBeLessThan(overlay.indexOf('data-selfie-record-btn'));
+    const np = read('src/components/NowPlayingSheet.vue');
+    expect(np).toContain('data-np-selfie-sing-btn');
+    expect(np).toContain('<SelfieSingOverlay');
+  });
+
   it('迷你展開量測用佈局座標不受動畫縮放影響', () => {
     const np = read('src/components/NowPlayingSheet.vue');
     expect(np).toContain('function layoutRectInHost');

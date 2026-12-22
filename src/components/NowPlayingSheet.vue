@@ -91,6 +91,8 @@ import MotionCover from './MotionCover.vue';
 import SpectrumBars from './SpectrumBars.vue';
 import { SPECTRUM_BARS_HEIGHT_PX } from '@/utils/spectrumBars';
 import MotionCoverDiagnostics from './MotionCoverDiagnostics.vue';
+import SelfieSingOverlay from './SelfieSingOverlay.vue';
+import iconCamera from '@iconify/icons-tabler/camera';
 import {
   isMotionBackdropHeartbeatStale,
   MOTION_COVER_PRIORITY,
@@ -1985,6 +1987,7 @@ const climaxBarStyle = computed(() => {
 // 1.0.17 K歌話筒圓鈕：點開垂直滑桿控人聲（上=人聲多=
  // 人聲消除 strength 低；下=伴奏為主）。
 const karaokeSliderOpen = ref(false);
+const selfieSingOpen = ref(false);
 const karaokeVocalPct = computed(() =>
   Math.round((1 - (plugins.karaokeState?.strength ?? 1)) * 100),
 );
@@ -3440,6 +3443,15 @@ onUnmounted(() => {
                     <span class="np-karaoke-slider-val tabular-nums">{{ karaokeVocalPct }}%</span>
                   </span>
                 </span>
+                <button
+                  type="button"
+                  class="np-karaoke-mic-btn am-tap shrink-0"
+                  data-np-selfie-sing-btn
+                  aria-label="自拍即唱"
+                  @click.stop="selfieSingOpen = true"
+                >
+                  <Icon :icon="iconCamera" class="w-3.5 h-3.5" />
+                </button>
               </div>
               <span>-{{ fmtTime(displayRemainingMs) }}</span>
             </div>
@@ -4071,6 +4083,7 @@ onUnmounted(() => {
       </div>
     </div>
   </Transition>
+  <SelfieSingOverlay :open="selfieSingOpen" @close="selfieSingOpen = false" />
 </template>
 
 <style scoped>
