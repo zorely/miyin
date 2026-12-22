@@ -20,7 +20,7 @@ describe('1.0.24 規格緊跟歌名右邊／人聲滑桿可拖動', () => {
   });
   it('規格金字無框無底兩行保留', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
-    expect(ls).toContain('金字無框無底、不加粗，上「24Bit 48kHz」下「ALAC」');
+    expect(ls).toContain('規格膠囊漸變玻璃、不加粗，上「24Bit 48kHz」下「ALAC」');
     expect(ls).toContain('return rest ? [rest, format] : [format];');
   });
   it('人聲滑桿本地樂觀值＋pointer 拖動，不被受控值拉回', () => {

@@ -30,7 +30,7 @@ describe('1.0.20 浮條左對齊／詞軸面板完整／歌詞隨機漸變／刪
     // 規格金字兩行置中不回退
     expect(ls).toContain('.ls-spec-row { display: block;');
     expect(ls).toContain('text-align: center; white-space: nowrap; }');
-    expect(ls).toContain('color: #f0c96a');
+    expect(ls).toContain('color: #f7dc8f');
   });
 
   it('詞軸面板以按鈕右緣錨定往左展開，五鈕完整不超出右緣', () => {

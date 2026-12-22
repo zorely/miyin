@@ -54,7 +54,7 @@ describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷
     expect(np.match(/np-capsule--gold am-tap shrink-0"\s+data-np-chorus-pill/g)?.length).toBe(2);
     expect(np).not.toMatch(/iconSparkles[^>]*>\s*<span>\{\{ t\('np\.chorusJump'\)/);
     const ls = read('src/components/LandscapeStudioStage.vue');
-    expect(ls).toContain('金字無框無底、不加粗'); // 1.0.19 規格改金字
+    expect(ls).toContain('規格膠囊漸變玻璃、不加粗'); // 1.0.19 規格改金字
     expect(np).toContain('金邊毛玻璃白字、不加粗');
   });
 

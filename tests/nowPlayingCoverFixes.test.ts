@@ -95,7 +95,7 @@ describe('1.0.5 真機截圖五項', () => {
     expect(ls).toContain('aspect-ratio: 1;');
   });
   it('規格膠囊橫屏同款置中一處', () => {
-    expect(ls).toContain('class="np-capsule np-capsule--frosted am-tap shrink-0"'); // 1.0.16 金邊毛玻璃兩行
+    expect(ls).toContain('class="np-capsule np-capsule--frosted np-capsule--spec-glass am-tap shrink-0"'); // 1.0.16 金邊毛玻璃兩行
     expect(ls).toContain('data-landscape-spec-label');
   });
 });

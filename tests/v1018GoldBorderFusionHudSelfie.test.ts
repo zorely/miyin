@@ -19,7 +19,7 @@ describe('1.0.19 金邊毛玻璃／橫屏融合／右上隱藏／自拍權限', 
     expect(np).toContain('金邊毛玻璃白字、不加粗');
     expect(np).toContain('background: rgba(255, 255, 255, 0.12)');
     expect(np).toContain('border: 1.5px solid #d9a441');
-    expect(ls).toContain('金字無框無底、不加粗');
+    expect(ls).toContain('規格膠囊漸變玻璃、不加粗');
     // 規格膠囊不再用實心金漸層
     expect(ls).not.toContain('background: linear-gradient(135deg, #e9c46a 0%, #d4af37 55%, #b8912f 100%);\n  border: 1.5px');
     expect(np).not.toMatch(/\.np-capsule--gold \{[^}]*linear-gradient\(135deg, #e9c46a/);

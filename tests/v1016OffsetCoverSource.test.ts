@@ -38,11 +38,11 @@ describe('1.0.16 詞軸下方展開／封面來源／浮條無 HR／規格膠囊
     expect(np).toContain('np-capsule np-capsule--gold');
     expect(ls).toContain('np-capsule np-capsule--frosted'); // 毛玻璃兩行放歌名歌手旁
     expect(ls).toContain('currentSpecLines');
-    expect(ls).toContain('金字無框無底、不加粗'); // 1.0.19 規格金字
+    expect(ls).toContain('規格膠囊漸變玻璃、不加粗'); // 1.0.19 規格金字
     expect(ls).toContain('歌手名居中、規格字小一點');
     expect(ls).toContain('.ls-spec-row { font-size: 8.5px;');
     expect(ls).toContain('width: min(560px, 68vw)'); // 浮條再縮短
-    expect(ls).toContain('color: #f0c96a'); // 1.0.19 金字無框無底
+    expect(ls).toContain('color: #f7dc8f'); // 1.0.19 金字無框無底
     expect(np).toContain('.np-capsule--gold');
     expect(np).toContain('#d9a441');
   });
