@@ -131,7 +131,7 @@ describe('v2.6.1 2D Folia Mosaic Overhaul, Direct-DOM CoverFlow & GPU Pause', ()
 
     const npVue = read('src/components/NowPlayingSheet.vue');
     expect(npVue).toContain('activeLandscapeOpaque');
-    expect(npVue).toContain('!(renderedLandscape && activeLandscapeOpaque)');
+    expect(npVue).toContain('!(effectiveLandscape && activeLandscapeOpaque)');
   });
 });
 

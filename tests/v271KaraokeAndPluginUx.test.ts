@@ -357,7 +357,7 @@ describe('v2.7.1-beta.1 Real-Time Karaoke DSP & Unified Plugin UX', () => {
     expect(fluidBg).toContain('data-fluid-static');
     expect(fluidBg).toContain('vmin');
     const npSheet = read('src/components/NowPlayingSheet.vue');
-    expect(npSheet).toContain(':static-mode="renderedLandscape && activeLandscapeMode !== \'studio\'"');
+    expect(npSheet).toContain(':static-mode="effectiveLandscape && activeLandscapeMode !== \'studio\'"');
     expect(npSheet).toContain('plugins.playerFooterActions');
     expect(npSheet).toContain("isPlayerShortcutVisible('melune-folia')");
     const pluginsStoreSrc = read('src/stores/plugins.ts');

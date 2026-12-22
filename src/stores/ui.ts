@@ -13,6 +13,14 @@ export const useUiStore = defineStore('ui', () => {
   const nowPlayingMode = ref<'cover' | 'lyrics' | 'queue'>('cover');
   /** Explicit user-triggered true-fullscreen landscape playback mode (defaults OFF -> phone stays locked portrait). */
   const nowPlayingLandscape = ref(false);
+  /**
+   * 物理旋轉自動 Duo 的抑制旗標：使用者在橫屏按「退出」後，
+   * 在視窗轉回直向之前不再自動跳回 Duo；轉回直向即清除，
+   * 下次旋轉仍自動 Duo。明確按橫屏鈕也會清除。
+   */
+  const autoLandscapeSuppressed = ref(false);
+  /** NowPlayingSheet 同步的實際橫屏舞台狀態（含物理旋轉自動 Duo），供返回鍵判斷。 */
+  const nowPlayingLandscapeEffective = ref(false);
   /** Optional one-shot landscape stage override requested when launching preview from a plugin. */
   const requestedLandscapeStage = ref<'studio' | 'mosaic' | 'coverflow' | null>(null);
   /** Plugin-unlocked full-screen portrait infinite cover mosaic wall (`melune-folia`). */
@@ -122,8 +130,12 @@ export const useUiStore = defineStore('ui', () => {
 
   function setNowPlayingLandscape(enabled: boolean) {
     const next = Boolean(enabled) && nowPlayingOpen.value;
-    if (!next) {
+    if (next) {
+      autoLandscapeSuppressed.value = false;
+    } else {
       requestedLandscapeStage.value = null;
+      // 退出橫屏：視窗還橫著時抑制自動 Duo，避免剛退出又被旋轉邏輯拉回。
+      if (nowPlayingOpen.value) autoLandscapeSuppressed.value = true;
     }
     if (nowPlayingLandscape.value === next) {
       if (!next && !nowPlayingOpen.value) void echoSystem.setScreenOrientation('portrait');
@@ -301,6 +313,11 @@ export const useUiStore = defineStore('ui', () => {
       setNowPlayingLandscape(false);
       return true;
     }
+    if (nowPlayingLandscapeEffective.value && nowPlayingOpen.value) {
+      // 物理旋轉自動 Duo：返回先退出橫屏舞台，不直接關播放頁。
+      autoLandscapeSuppressed.value = true;
+      return true;
+    }
     if (nowPlayingOpen.value) {
       nowPlayingOpen.value = false;
       return true;
@@ -319,6 +336,8 @@ export const useUiStore = defineStore('ui', () => {
     miniPlayerRect,
     nowPlayingMode,
     nowPlayingLandscape,
+    autoLandscapeSuppressed,
+    nowPlayingLandscapeEffective,
     requestedLandscapeStage,
     portraitCoverWallOpen,
     portraitCoverWallTab,

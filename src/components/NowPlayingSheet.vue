@@ -38,6 +38,7 @@ import type { PlayMode, SongClimaxRange } from '@/types/music';
 import { kugouApi } from '@/services/kugou/kugouEngine';
 import { openArtistProfileFromSong } from '@/services/playback/artistNavigation';
 import {
+  clampSquareAboveLimit,
   computeCoverCarouselLayout,
   computeInscribedSquareRect,
   computeQueueWindow,
@@ -58,7 +59,7 @@ import {
 } from '@/utils/orientationTransition';
 import { shouldKeepNowPlayingScreenOn } from '@/utils/keepScreenOnPolicy';
 import { preloadAndDecodeImage, useDecodedCover } from '@/composables/useDecodedCover';
-import { useResponsiveViewport } from '@/composables/useResponsiveViewport';
+import { shouldAutoLandscape, useResponsiveViewport } from '@/composables/useResponsiveViewport';
 import { usePlayerStore } from '@/stores/player';
 import { usePluginsStore } from '@/stores/plugins';
 import { useSettingsStore } from '@/stores/settings';
@@ -712,7 +713,7 @@ function onPosterCoverError() {
 }
 
 // Tablet & unfolded foldable horizontal dual-column NowPlaying (Apple Music iPadOS layout)
-const { isTabletLandscapeSplit } = useResponsiveViewport();
+const { isTabletLandscapeSplit, isLandscapeViewport } = useResponsiveViewport();
 const tabletRightTab = ref<'lyrics' | 'queue'>('lyrics');
 
 function onTabletCoverTap() {
@@ -736,7 +737,52 @@ function onTabletCoverTap() {
 const renderedLandscape = ref(false);
 const orientationPhase = ref<OrientationTransitionPhase>('idle');
 const orientationStageClass = computed(() => computeOrientationStageClass(orientationPhase.value));
-const isLandscape = computed(() => renderedLandscape.value);
+/**
+ * 1.0.12 旋轉不錯亂：實際橫屏舞台 = 明確進橫屏（編排提交）或
+ * 物理旋轉後視窗已橫向（自動 Duo，手機/平板一致）。
+ * 舊版只認編排提交：視窗已橫向但 renderedLandscape 還沒提交時，
+ * 直屏舞台被塞進橫向視窗（封面裁切、歌詞壓封面、控制列疊滿屏）；
+ * 平板旋轉則落入分欄而非 Duo。自動 Duo 讓舞台跟視窗方向同步，
+ * 不等編排計時器。使用者按退出後 autoLandscapeSuppressed 抑制
+ * 自動跳回，直到視窗轉回直向才清除。
+ */
+const autoLandscape = computed(() =>
+  shouldAutoLandscape({
+    nowPlayingOpen: ui.nowPlayingOpen,
+    viewportLandscape: isLandscapeViewport.value,
+    suppressed: ui.autoLandscapeSuppressed,
+    hasLandscapeCapability: plugins.hasLandscapeCapability,
+  }),
+);
+const effectiveLandscape = computed(() => renderedLandscape.value || autoLandscape.value);
+const isLandscape = computed(() => effectiveLandscape.value);
+/** 平板分欄只作無橫屏能力/已退出橫屏時的退路；有 Duo 時旋轉直接進 Duo。 */
+const showTabletSplit = computed(() => isTabletLandscapeSplit.value && !effectiveLandscape.value);
+/**
+ * 轉向不重建：橫屏舞台與平板分欄首次顯示後保持掛載（v-show 切換），
+ * 歌詞 canvas、右欄分頁、封面/黑膠樣式與 HUD 狀態跨旋轉保留，
+ * 不再每次轉向重建造成閃爍與量測錯位。直屏舞台同理保持掛載。
+ */
+const landscapeStageMounted = ref(false);
+const tabletSplitMounted = ref(false);
+watch(
+  effectiveLandscape,
+  (value) => {
+    if (value) landscapeStageMounted.value = true;
+    ui.nowPlayingLandscapeEffective = value && ui.nowPlayingOpen;
+  },
+  { immediate: true },
+);
+watch(
+  showTabletSplit,
+  (value) => {
+    if (value) tabletSplitMounted.value = true;
+  },
+  { immediate: true },
+);
+watch(isLandscapeViewport, (landscapeViewport) => {
+  if (!landscapeViewport) ui.autoLandscapeSuppressed = false;
+});
 
 let orientationSeq = 0;
 let orientationFadeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -934,12 +980,12 @@ watch(
 );
 
 function handleViewportResize() {
-  if (!renderedLandscape.value && ui.nowPlayingOpen) {
+  if (!effectiveLandscape.value && ui.nowPlayingOpen) {
     measureArtworkSlots();
   }
 }
 
-watch([renderedLandscape, isTabletLandscapeSplit], ([nextLand, nextSplit]) => {
+watch([effectiveLandscape, showTabletSplit], ([nextLand, nextSplit]) => {
   if (!nextLand && !nextSplit && ui.nowPlayingOpen) {
     artworkReadyForTransition.value = false;
     void nextTick(() => {
@@ -1708,24 +1754,42 @@ function measureArtworkSlots() {
     const boundsEl = wrap || cover!;
     const br = boundsEl.getBoundingClientRect();
     const vwCap = typeof window !== 'undefined' && window.innerWidth > 0 ? Math.min(520, window.innerWidth - 32) : 336;
+    // 1.0.12 方形歌詞不被壓半行：量測邊界用 wrap 內容盒（扣底部
+    // padding），方形置中在內容區而非 padding 區；塌陷退路的邊長
+    // 同時受舞台高度限制（預留歌詞＋歌名區），不再只按寬度推算
+    // 而溢出壓住歌詞；最後以歌詞預覽實際頂緣做硬夾限。
+    const wrapPadBottom = wrap
+      ? Number.parseFloat(getComputedStyle(wrap).paddingBottom) || 0
+      : 0;
+    const contentBounds: BoxRect = {
+      left: br.left,
+      top: br.top,
+      width: br.width,
+      height: Math.max(0, br.height - wrapPadBottom),
+    };
     // 真機：切模式/沉浸切換瞬間量到塌陷的 wrap（邊長只剩 mini 尺寸），
     // 封面縮成小圖置頂整頁空白。邊長不合理（<120 或 < 視窗寬 40%）時
     // 不採用，改以視窗寬推算方形框置中，量測恢復後 ResizeObserver 會校正。
-    const measuredSide = Math.min(br.width, br.height, vwCap);
+    const measuredSide = Math.min(contentBounds.width, contentBounds.height, vwCap);
     if (measuredSide < 120 || (typeof window !== 'undefined' && measuredSide < window.innerWidth * 0.4)) {
-      const side = Math.max(120, vwCap - 24);
+      const heightCap = Math.max(120, hr.height - 196);
+      const side = Math.min(Math.max(120, vwCap - 24), heightCap);
       const vw = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : side + 56;
       nextCover = {
         left: Math.max(0, (vw - side) / 2),
-        top: hr.top + 72,
+        top: hr.top + Math.max(4, (hr.height - 196 - side) / 2),
         width: side,
         height: side,
       };
     } else {
-      nextCover = computeInscribedSquareRect(
-        { left: br.left, top: br.top, width: br.width, height: br.height },
-        vwCap,
-      );
+      nextCover = computeInscribedSquareRect(contentBounds, vwCap);
+    }
+    const lyricsEl = host.querySelector<HTMLElement>('[data-np-cover-lyrics]');
+    if (lyricsEl && ui.nowPlayingMode === 'cover') {
+      const lr = lyricsEl.getBoundingClientRect();
+      if (lr.height > 0 && lr.top > hr.top + 40) {
+        nextCover = clampSquareAboveLimit(nextCover, lr.top - 14, hr.top + 4);
+      }
     }
   }
   const nextMini: BoxRect = { left: mr.left, top: mr.top, width: mr.width, height: mr.height };
@@ -2504,7 +2568,7 @@ onUnmounted(() => {
            （全寬 3:4 貼頂完整不裁＋模糊延伸填滿下半部），
            永不棕色空白；首幀心跳就緒才淡出露出原生影片。 -->
       <div
-        v-if="immersiveCover && ui.nowPlayingMode === 'cover' && !renderedLandscape && !isTabletLandscapeSplit"
+        v-if="immersiveCover && ui.nowPlayingMode === 'cover' && !effectiveLandscape && !showTabletSplit"
         class="np-static-poster"
         :class="{ 'is-video-ready': motionBackdropReady, 'is-square-variant': motionBackdropSquare }"
         data-np-static-poster
@@ -2540,9 +2604,9 @@ onUnmounted(() => {
       </div>
       <FluidCoverBackground
         v-if="!motionBackdropReady && !(immersiveCover && ui.nowPlayingMode === 'cover' && posterCoverUrl)"
-        :active="fluidBgActive && !(renderedLandscape && activeLandscapeOpaque)"
+        :active="fluidBgActive && !(effectiveLandscape && activeLandscapeOpaque)"
         :colors="player.palette.fluidColors"
-        :static-mode="renderedLandscape && activeLandscapeMode !== 'studio'"
+        :static-mode="effectiveLandscape && activeLandscapeMode !== 'studio'"
         :theme="fluidTheme"
         :animated="settings.fluidDynamicEnabled"
         data-np-fluid-bg
@@ -2596,13 +2660,16 @@ onUnmounted(() => {
       <div
         class="np-rot-stage"
         :class="orientationStageClass"
-        :data-landscape-mode="renderedLandscape ? activeLandscapeMode : undefined"
+        :data-landscape-mode="effectiveLandscape ? activeLandscapeMode : undefined"
         data-orientation-stage
       >
-        <!-- ==================== LANDSCAPE STUDIO + EXTENSIBLE PLUGIN STAGES ==================== -->
+        <!-- ==================== LANDSCAPE STUDIO + EXTENSIBLE PLUGIN STAGES ====================
+             1.0.12 轉向不重建：首次進橫屏後保持掛載，v-show 切換；
+             直屏舞台同樣保持掛載，旋轉只切顯示、不重建 canvas/量測。 -->
         <LandscapeStudioStage
-          v-if="renderedLandscape && plugins.hasLandscapeCapability"
-          :active="ui.nowPlayingOpen && renderedLandscape && orientationPhase === 'idle'"
+          v-if="landscapeStageMounted && plugins.hasLandscapeCapability"
+          v-show="effectiveLandscape"
+          :active="ui.nowPlayingOpen && effectiveLandscape && orientationPhase === 'idle'"
           :displayed-cover-url="displayedCoverUrl"
           :climax-range="climaxRange"
           @mode-change="(m) => { activeLandscapeMode = m; }"
@@ -2612,10 +2679,11 @@ onUnmounted(() => {
 
         <!-- ==================== PORTRAIT STAGE (Direct-DOM 3-Slot Ring + Hero Morph) ==================== -->
         <div
-          v-else-if="!isTabletLandscapeSplit"
+          v-show="!effectiveLandscape && !showTabletSplit"
           class="np-content"
           :class="{
             'is-immersive': immersiveCover,
+            'is-lyrics-mode': ui.nowPlayingMode === 'lyrics',
             'is-motion-backdrop': motionBackdropReady,
             'is-motion-backdrop-square': motionBackdropSquare,
             'is-motion-backdrop-tall': motionBackdropReady && motionCoverIsTall,
@@ -3439,7 +3507,12 @@ onUnmounted(() => {
         </div>
 
         <!-- ==================== TABLET LANDSCAPE APPLE MUSIC DUAL-COLUMN STAGE ==================== -->
-        <div v-else class="np-tablet-split" data-tablet-split-stage>
+        <div
+          v-if="tabletSplitMounted"
+          v-show="showTabletSplit"
+          class="np-tablet-split"
+          data-tablet-split-stage
+        >
           <!-- Top Dismiss Handle & Optional Folia Shortcuts -->
           <div
             class="np-handle-area"
@@ -3493,7 +3566,7 @@ onUnmounted(() => {
                   <MotionCover
                     v-if="motionCoverSrc"
                     :src="motionCoverSrc"
-                    :active="ui.nowPlayingOpen && player.isPlaying"
+                    :active="ui.nowPlayingOpen && showTabletSplit && player.isPlaying"
                     label="np-tablet"
                     :priority="MOTION_COVER_PRIORITY.nowPlaying"
                     data-tablet-motion-cover
@@ -3815,7 +3888,7 @@ onUnmounted(() => {
               <div class="flex-1 min-h-0 relative overflow-hidden">
                 <KrcLyricsView
                   v-if="tabletRightTab === 'lyrics'"
-                  :active="ui.nowPlayingOpen && !isLandscape && isTabletLandscapeSplit && tabletRightTab === 'lyrics'"
+                  :active="ui.nowPlayingOpen && showTabletSplit && tabletRightTab === 'lyrics'"
                 />
 
                 <div v-else class="h-full am-scroll px-4 pb-4 space-y-1">
@@ -5577,5 +5650,51 @@ onUnmounted(() => {
   margin-left: auto;
   margin-right: auto;
   flex: none;
+}
+</style>
+
+<style>
+/* ===== 1.0.12 方形歌詞不被封面壓半行＋滿屏歌詞填滿 =====
+   方形：封面舞台與歌詞預覽間距加大，歌詞列所在 pane 層級高於
+   環形封面槽位（陰影不再壓住第一行上半），封面陰影收斂向下擴散。
+   滿屏歌詞：控制區與頂部把手改浮層疊在歌詞上，歌詞 pane 取消
+   頂部 80px 預留、canvas 填滿整個舞台高度（HUD 顯示時也不再
+   只剩半屏）；控制區底部漸層承托，歌詞在漸層下繼續填滿。 */
+.np-content:not(.is-immersive) .np-cover-stage {
+  gap: 14px;
+}
+.np-content:not(.is-immersive) .np-pane-cover.is-active {
+  z-index: 25;
+}
+.np-content:not(.is-immersive) .np-shared-artwork img.art-layer {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.38), 0 3px 8px rgba(0, 0, 0, 0.22);
+}
+.np-content.is-lyrics-mode .np-handle-area {
+  position: absolute;
+  top: calc(var(--safe-top) + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+}
+.np-content.is-lyrics-mode .np-stage-host {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.np-content.is-lyrics-mode .np-pane-lyrics {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.np-content.is-lyrics-mode .np-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+}
+.np-content.is-lyrics-mode .np-mini-header {
+  top: calc(var(--safe-top) + 6px);
+}
+.np-content.is-lyrics-mode .np-controls {
+  background: linear-gradient(to bottom, transparent 0, rgba(10, 8, 10, 0.55) 34%, rgba(10, 8, 10, 0.88) 100%);
 }
 </style>
