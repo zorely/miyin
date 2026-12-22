@@ -590,6 +590,18 @@ const motionCoverSrc = computed(() => {
 // 1.0.16 浮條不要 HR 圖標：歌名後不再顯示 HR/HiFi/AAC 徽章。
 // Spec label (v2.8.1): format first, one place — under the artist.
 const currentSpecLabel = computed(() => formatSpecLabel(player.displayAudioSpec));
+// 1.0.16 規格膠囊兩行置中：第一行格式/位深，第二行取樣率。
+const currentSpecLines = computed(() => {
+  const label = currentSpecLabel.value.trim();
+  const m = label.match(/^(.*?)\s+([\d.]+\s*kHz)$/i);
+  if (m) return [m[1], m[2]];
+  const parts = label.split(/\s+/);
+  if (parts.length > 1) {
+    const mid = Math.ceil(parts.length / 2);
+    return [parts.slice(0, mid).join(' '), parts.slice(mid).join(' ')];
+  }
+  return [label];
+});
 // v2.6.3: Atmos badge in the title slot (Atmos first, HR/HiFi beside
 // it), not in the row under the artist where it pressed onto the
 // scrubber in the compact deck. The under-artist row keeps only the
@@ -1033,12 +1045,12 @@ onUnmounted(() => {
             <div v-if="currentSpecLabel" class="ls-deck-spec flex justify-center">
               <button
                 type="button"
-                class="np-capsule np-capsule--gold am-tap shrink-0"
+                class="np-capsule np-capsule--frosted am-tap shrink-0"
                 data-landscape-spec-label
                 aria-label="切換音質"
                 @click="emit('spec-tap')"
               >
-                <span class="tabular-nums">{{ currentSpecLabel }}</span>
+                <span v-for="line in currentSpecLines" :key="line" class="ls-spec-line tabular-nums">{{ line }}</span>
               </button>
             </div>
 
@@ -1957,4 +1969,44 @@ onUnmounted(() => {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
   white-space: nowrap;
 }
+
+/* ===== 1.0.16 規格膠囊毛玻璃兩行置中，放歌名歌手旁 =====
+   欄位改：歌名歌手 | 規格膠囊 | 進度 | 傳輸，膠囊緊貼歌名歌手右側；
+   毛玻璃底＋金色字（承 B 金色），兩行置中對齊。 */
+.ls-compact-deck.ls-compact-deck {
+  grid-template-columns: minmax(150px, 1.1fr) auto minmax(120px, 1.2fr) auto;
+}
+.ls-compact-deck.ls-compact-deck > div.ls-deck-spec {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex;
+}
+.ls-compact-deck.ls-compact-deck .ls-scrub-block { grid-column: 3; }
+.ls-compact-deck.ls-compact-deck .ls-transport-row { grid-column: 4; }
+.ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule--frosted {
+  height: 38px; padding: 4px 10px; border-radius: 14px;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px) saturate(1.6);
+  border: 0.5px solid rgba(247, 220, 143, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.22);
+  color: #f7dc8f; text-align: center;
+}
+.ls-spec-line { display: block; font-size: 10px; line-height: 1.25; font-weight: 700; text-align: center; white-space: nowrap; }
+@media (max-width: 899px) {
+  .ls-compact-deck.ls-compact-deck {
+    grid-template-columns: minmax(104px, 1fr) auto minmax(84px, 1.1fr) auto;
+  }
+  .ls-compact-deck.ls-compact-deck > div.ls-deck-spec { display: flex; }
+  .ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule--frosted { height: 36px; padding: 3px 8px; }
+  .ls-spec-line { font-size: 9.5px; }
+}
+
+/* ===== 1.0.16 歌手名居中、規格字小一點 ===== */
+.ls-compact-deck.ls-compact-deck .ls-deck-artist { justify-content: center; }
+.ls-compact-deck.ls-compact-deck .ls-deck-artist button {
+  flex: 0 1 auto; max-width: 100%; text-align: center; margin-inline: auto;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-artist .title-badge-row__title,
+.ls-compact-deck.ls-compact-deck .ls-deck-artist [class*="marquee"] { text-align: center; }
+.ls-spec-line { font-size: 8.5px; line-height: 1.3; letter-spacing: 0.01em; }
+@media (max-width: 899px) { .ls-spec-line { font-size: 8px; } }
 </style>

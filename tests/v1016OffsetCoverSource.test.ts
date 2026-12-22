@@ -36,7 +36,11 @@ describe('1.0.16 詞軸下方展開／封面來源／浮條無 HR／規格膠囊
     const np = read('src/components/NowPlayingSheet.vue');
     const ls = read('src/components/LandscapeStudioStage.vue');
     expect(np).toContain('np-capsule np-capsule--gold');
-    expect(ls).toContain('np-capsule np-capsule--gold');
+    expect(ls).toContain('np-capsule np-capsule--frosted'); // 毛玻璃兩行放歌名歌手旁
+    expect(ls).toContain('currentSpecLines');
+    expect(ls).toContain('backdrop-filter: blur(18px) saturate(1.6)');
+    expect(ls).toContain('歌手名居中、規格字小一點');
+    expect(ls).toContain('.ls-spec-line { font-size: 8.5px;');
     expect(np).toContain('.np-capsule--gold');
     expect(np).toContain('#d4af37');
   });
