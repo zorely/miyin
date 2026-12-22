@@ -1050,7 +1050,7 @@ onUnmounted(() => {
                 aria-label="切換音質"
                 @click="emit('spec-tap')"
               >
-                <span v-for="line in currentSpecLines" :key="line" class="ls-spec-line tabular-nums">{{ line }}</span>
+                <span v-for="line in currentSpecLines" :key="line" class="ls-spec-row tabular-nums">{{ line }}</span>
               </button>
             </div>
 
@@ -1986,18 +1986,18 @@ onUnmounted(() => {
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   background: rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(18px) saturate(1.6);
-  border: 0.5px solid rgba(247, 220, 143, 0.55);
+  border: 1px solid rgba(212, 175, 55, 0.9); /* 金邊 */
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(0, 0, 0, 0.22);
   color: #f7dc8f; text-align: center;
 }
-.ls-spec-line { display: block; font-size: 10px; line-height: 1.25; font-weight: 700; text-align: center; white-space: nowrap; }
+.ls-spec-row { display: block; font-size: 10px; line-height: 1.25; font-weight: 700; text-align: center; white-space: nowrap; }
 @media (max-width: 899px) {
   .ls-compact-deck.ls-compact-deck {
     grid-template-columns: minmax(104px, 1fr) auto minmax(84px, 1.1fr) auto;
   }
   .ls-compact-deck.ls-compact-deck > div.ls-deck-spec { display: flex; }
   .ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule--frosted { height: 36px; padding: 3px 8px; }
-  .ls-spec-line { font-size: 9.5px; }
+  .ls-spec-row { font-size: 9.5px; }
 }
 
 /* ===== 1.0.16 歌手名居中、規格字小一點 ===== */
@@ -2007,6 +2007,19 @@ onUnmounted(() => {
 }
 .ls-compact-deck.ls-compact-deck .ls-deck-artist .title-badge-row__title,
 .ls-compact-deck.ls-compact-deck .ls-deck-artist [class*="marquee"] { text-align: center; }
-.ls-spec-line { font-size: 8.5px; line-height: 1.3; letter-spacing: 0.01em; }
-@media (max-width: 899px) { .ls-spec-line { font-size: 8px; } }
+.ls-spec-row { font-size: 8.5px; line-height: 1.3; letter-spacing: 0.01em; }
+@media (max-width: 899px) { .ls-spec-row { font-size: 8px; } }
+
+/* ===== 1.0.16 浮條再縮短 ===== */
+.ls-compact-deck.ls-compact-deck {
+  width: min(560px, 68vw);
+  grid-template-columns: minmax(124px, 1fr) auto minmax(96px, 1.1fr) auto;
+  column-gap: clamp(8px, 1.2vw, 12px); padding: 3px 12px;
+}
+@media (max-width: 899px) {
+  .ls-compact-deck.ls-compact-deck {
+    width: min(500px, calc(100vw - 96px));
+    grid-template-columns: minmax(92px, 1fr) auto minmax(72px, 1fr) auto;
+  }
+}
 </style>

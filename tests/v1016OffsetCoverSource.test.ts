@@ -40,7 +40,9 @@ describe('1.0.16 詞軸下方展開／封面來源／浮條無 HR／規格膠囊
     expect(ls).toContain('currentSpecLines');
     expect(ls).toContain('backdrop-filter: blur(18px) saturate(1.6)');
     expect(ls).toContain('歌手名居中、規格字小一點');
-    expect(ls).toContain('.ls-spec-line { font-size: 8.5px;');
+    expect(ls).toContain('.ls-spec-row { font-size: 8.5px;');
+    expect(ls).toContain('width: min(560px, 68vw)'); // 浮條再縮短
+    expect(ls).toContain('border: 1px solid rgba(212, 175, 55, 0.9)'); // 金邊毛玻璃
     expect(np).toContain('.np-capsule--gold');
     expect(np).toContain('#d4af37');
   });
