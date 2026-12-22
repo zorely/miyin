@@ -1990,12 +1990,50 @@ const climaxBarStyle = computed(() => {
  // 人聲消除 strength 低；下=伴奏為主）。
 const karaokeSliderOpen = ref(false);
 const selfieSingOpen = ref(false);
+// 1.0.23 人聲滑桿拖不動根因：value 綁 karaokeState.strength 受控值，
+// 拖動每步都要等 pluginRuntime 非同步回寫才更新，thumb 被舊值拉回
+// 原位，看起來完全拖不動；加上 Android WebView 對 writing-mode
+// vertical 原生 range 支援不穩。修：本地樂觀值即時跟手顯示，
+// pointer 拖動以座標直接算百分比（不依賴原生垂直 range），
+// strength 延遲合併送出、放開立即送。
+const karaokeVocalLocal = ref<number | null>(null);
 const karaokeVocalPct = computed(() =>
+  karaokeVocalLocal.value ??
   Math.round((1 - (plugins.karaokeState?.strength ?? 1)) * 100),
 );
+let karaokeCommitTimer: ReturnType<typeof setTimeout> | null = null;
+let karaokeClearTimer: ReturnType<typeof setTimeout> | null = null;
+function commitKaraokeVocal() {
+  if (karaokeVocalLocal.value === null) return;
+  const vocal = karaokeVocalLocal.value;
+  void plugins.setKaraokeStrength(1 - vocal / 100).then(() => {
+    if (karaokeClearTimer) clearTimeout(karaokeClearTimer);
+    karaokeClearTimer = setTimeout(() => {
+      if (karaokeVocalLocal.value === vocal) karaokeVocalLocal.value = null;
+    }, 600);
+  });
+}
+function setKaraokeVocal(vocal: number, immediate = false) {
+  karaokeVocalLocal.value = Math.max(0, Math.min(90, Math.round(vocal)));
+  if (karaokeCommitTimer) clearTimeout(karaokeCommitTimer);
+  if (immediate) commitKaraokeVocal();
+  else karaokeCommitTimer = setTimeout(commitKaraokeVocal, 120);
+}
 function onKaraokeVocalInput(event: Event) {
-  const vocal = Number((event.target as HTMLInputElement).value);
-  void plugins.setKaraokeStrength(1 - vocal / 100);
+  setKaraokeVocal(Number((event.target as HTMLInputElement).value));
+}
+function onKaraokeSliderPointer(event: PointerEvent) {
+  if (event.type === 'pointermove' && event.buttons === 0) return;
+  const pop = event.currentTarget as HTMLElement;
+  const track = pop.querySelector('.np-karaoke-vslider') as HTMLElement | null;
+  if (!track) return;
+  const rect = track.getBoundingClientRect();
+  if (rect.height <= 0) return;
+  const ratio = (rect.bottom - event.clientY) / rect.height;
+  setKaraokeVocal(ratio * 90, event.type === 'pointerup');
+  if (event.type === 'pointerdown') {
+    try { pop.setPointerCapture(event.pointerId); } catch { /* noop */ }
+  }
 }
 const showChorusJump = computed(() => {
   const clx = climaxRange.value;
@@ -3177,13 +3215,13 @@ onUnmounted(() => {
                   >
                     <Icon :icon="iconMicrophone2" class="w-5 h-5 text-white/95" />
                   </button>
-                  <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop>
+                  <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop @pointerdown.stop="onKaraokeSliderPointer" @pointermove.stop="onKaraokeSliderPointer" @pointerup.stop="onKaraokeSliderPointer">
                     <span class="np-karaoke-slider-label">人聲</span>
                     <input
                       type="range"
                       min="0"
                       max="90"
-                      step="5"
+                      step="1"
                       :value="karaokeVocalPct"
                       class="np-karaoke-vslider"
                       aria-label="人聲大小"
@@ -3437,13 +3475,16 @@ onUnmounted(() => {
                 @touchmove.stop
                 @touchend.stop
                 @touchcancel.stop
+                @pointerdown.stop="onKaraokeSliderPointer"
+                @pointermove.stop="onKaraokeSliderPointer"
+                @pointerup.stop="onKaraokeSliderPointer"
               >
                 <span class="np-karaoke-slider-label">人聲</span>
                 <input
                   type="range"
                   min="0"
                   max="90"
-                  step="5"
+                  step="1"
                   :value="karaokeVocalPct"
                   class="np-karaoke-vslider"
                   aria-label="人聲大小"
@@ -3847,13 +3888,13 @@ onUnmounted(() => {
                     >
                       <Icon :icon="iconMicrophone2" class="w-5 h-5 text-white/95" />
                     </button>
-                    <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop>
+                    <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop @pointerdown.stop="onKaraokeSliderPointer" @pointermove.stop="onKaraokeSliderPointer" @pointerup.stop="onKaraokeSliderPointer">
                       <span class="np-karaoke-slider-label">人聲</span>
                       <input
                         type="range"
                         min="0"
                         max="90"
-                        step="5"
+                        step="1"
                         :value="karaokeVocalPct"
                         class="np-karaoke-vslider"
                         aria-label="人聲大小"
@@ -5532,8 +5573,12 @@ onUnmounted(() => {
 .np-karaoke-slider-val { font-size: 10px; color: #f7dc8f; }
 .np-karaoke-vslider {
   writing-mode: vertical-lr; direction: rtl;
-  width: 24px; height: 76px; accent-color: #d4af37;
+  /* 1.0.23 拖動命中區加大＋touch-action none，手指拖動不被
+     頁面捲動/下拉手勢吃掉 */
+  width: 40px; height: 96px; accent-color: #d4af37;
+  touch-action: none; cursor: pointer;
 }
+.np-karaoke-slider-pop { touch-action: none; width: 60px; }
 .np-live-lyric-neighbor {
   max-width: 100%;
   overflow: hidden;

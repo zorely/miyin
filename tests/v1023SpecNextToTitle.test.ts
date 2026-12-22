@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
-describe('1.0.23 規格緊跟歌名右邊', () => {
+describe('1.0.23 規格緊跟歌名右邊／人聲滑桿可拖動', () => {
   it('version 1.0.23 / versionCode 24', () => {
     expect(JSON.parse(read('package.json')).version).toBe('1.0.23');
     const g = read('android/app/build.gradle');
@@ -22,5 +22,14 @@ describe('1.0.23 規格緊跟歌名右邊', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
     expect(ls).toContain('金字無框無底、不加粗，上「24Bit 48kHz」下「ALAC」');
     expect(ls).toContain('return rest ? [rest, format] : [format];');
+  });
+  it('人聲滑桿本地樂觀值＋pointer 拖動，不被受控值拉回', () => {
+    const np = read('src/components/NowPlayingSheet.vue');
+    expect(np).toContain('karaokeVocalLocal');
+    expect(np).toContain('function onKaraokeSliderPointer(event: PointerEvent)');
+    expect(np).toContain('setPointerCapture');
+    expect(np.split('@pointerdown.stop="onKaraokeSliderPointer"').length - 1).toBe(3);
+    expect(np).toContain('touch-action: none; cursor: pointer;');
+    expect(np).not.toContain('step="5"');
   });
 });

@@ -26,7 +26,7 @@ describe('1.0.23 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞
 
   it('人聲滑桿開啟時不彈診斷；開滑桿先關診斷', () => {
     const np = read('src/components/NowPlayingSheet.vue');
-    expect(np).toContain('if (karaokeSliderOpen.value) return; // 1.0.23 人聲滑桿開啟時不彈診斷');
+    expect(np).toContain('if (karaokeSliderOpen.value) return; // 1.0.22 人聲滑桿開啟時不彈診斷');
     expect(np).toContain(
       '@click.stop="karaokeSliderOpen = !karaokeSliderOpen; if (karaokeSliderOpen) motionDiagOpen = false"',
     );
@@ -38,7 +38,7 @@ describe('1.0.23 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞
       '<span class="np-karaoke-mic-wrap" @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop>';
     expect(np.split(wrap).length - 1).toBe(2);
     const slider =
-      'data-np-karaoke-slider @click.stop @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop>';
+      'data-np-karaoke-slider @click.stop @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop @pointerdown.stop="onKaraokeSliderPointer"';
     expect(np.split(slider).length - 1).toBe(2);
   });
 
