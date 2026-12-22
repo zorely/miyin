@@ -5,12 +5,12 @@ import { buildPaletteFromSamples, rgbToHsl, hexToRgb } from '@/services/playback
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷你展開', () => {
-  it('version 1.0.19 / versionCode 22', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.21');
+  it('version 1.0.19 / versionCode 23', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.22');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.21"');
-    expect(g).toContain('versionCode 22');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.21');
+    expect(g).toContain('versionName "1.0.22"');
+    expect(g).toContain('versionCode 23');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.22');
   });
 
   it('淡粉封面主色面積加權，不被小塊飽和紅染成深紅', () => {

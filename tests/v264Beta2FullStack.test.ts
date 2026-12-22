@@ -244,7 +244,7 @@ describe('v2.6.4-beta.2 Canvas 1:1 Fix, Portrait 3-Tab Navigation, Kinetic Folia
     // v2.4 Apple-style layout: play mode moved from the meta row to the
     // shuffle/repeat transport flanks; meta keeps camera + mic + more (1.0.19).
     const shuffleIdx = nowPlaying.indexOf('data-np-shuffle-btn');
-    const favIdx = nowPlaying.indexOf('data-np-karaoke-mic-btn') // 1.0.19 愛心換話筒;
+    const favIdx = nowPlaying.indexOf('data-np-karaoke-mic-btn', metaIdx) // 1.0.22 守衛字串在前，從 meta 後找 // 1.0.19 愛心換話筒;
     expect(metaIdx).toBeGreaterThan(-1);
     expect(favIdx).toBeGreaterThan(metaIdx);
     expect(shuffleIdx).toBeGreaterThan(favIdx);

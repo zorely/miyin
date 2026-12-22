@@ -620,6 +620,7 @@ function scheduleCoverTapInfo() {
   clearCoverTapInfo();
   coverTapInfoTimer = setTimeout(() => {
     coverTapInfoTimer = null;
+    if (karaokeSliderOpen.value) return; // 1.0.22 人聲滑桿開啟時不彈診斷
     motionDiagOpen.value = !motionDiagOpen.value;
     if (motionDiagOpen.value) echoSystem.haptic('light');
   }, 320);
@@ -628,6 +629,7 @@ function armCoverLongPress() {
   clearCoverLongPress();
   coverLongPressTimer = setTimeout(() => {
     coverLongPressTimer = null;
+    if (karaokeSliderOpen.value) return; // 1.0.22 同上
     coverLongPressFiredAt = Date.now();
     clearCoverTapInfo();
     motionDiagOpen.value = true;
@@ -2063,6 +2065,18 @@ function onLyricsUserScroll() {
   }
 }
 
+// 1.0.22 歌詞標題列切換顯示：歌詞模式點標題列隱藏標題列＋HUD
+// （沉浸滿屏），點歌詞空白處再顯示（onLyricsTapBlank）；封面膠囊仍可回封面。
+function onLyricsTitleBarTap() {
+  if (ui.nowPlayingMode === 'lyrics' && !isLandscape.value) {
+    clearLyricsHideTimer();
+    lyricsHudVisible.value = false;
+    echoSystem.haptic('selection');
+    return;
+  }
+  returnToCover();
+}
+
 function onLyricsTapBlank() {
   if (isLandscape.value || ui.nowPlayingMode !== 'lyrics') return;
   if (lyricsHudVisible.value) {
@@ -2363,7 +2377,25 @@ function onHandleTouchEnd() {
 
 // ---- Cover Gestures: 120Hz Direct-DOM 3-Slot Ring Swipe / Drag Down Dismiss / Double-Tap Heart ----
 
+// 1.0.22 話筒滑桿不被封面診斷擋：封面手勢掛在整個 pane 上，
+// 點話筒／拖人聲滑桿的 touch 會冒泡觸發封面單點（scheduleCoverTapInfo）
+// 與長按，診斷面板就彈出蓋住話筒。互動元素一律不進封面手勢。
+let coverGestureIgnored = false;
+function isCoverGestureIgnoredTarget(e: TouchEvent) {
+  const t = e.target as HTMLElement | null;
+  return Boolean(
+    t?.closest(
+      '[data-np-karaoke-mic-btn],[data-np-karaoke-slider],[data-np-motion-diag-sheet],button,input,a,select,textarea,[role="slider"]',
+    ),
+  );
+}
 function onCoverTouchStart(e: TouchEvent) {
+  coverGestureIgnored = isCoverGestureIgnoredTarget(e);
+  if (coverGestureIgnored) {
+    clearCoverLongPress();
+    clearCoverTapInfo();
+    return;
+  }
   if (isLandscape.value || ui.nowPlayingMode !== 'cover') return;
   cancelRingUnfreezeRafs();
   // If a prior commit spring was still settling, finalize it immediately so rapid flicks commit cleanly!
@@ -2391,6 +2423,7 @@ function onCoverTouchStart(e: TouchEvent) {
 }
 
 function onCoverTouchCancel() {
+  if (coverGestureIgnored) { coverGestureIgnored = false; return; }
   clearCoverLongPress();
   isDraggingSheet.value = false;
   dragOffsetY.value = 0;
@@ -2404,6 +2437,7 @@ function onCoverTouchCancel() {
 }
 
 function onCoverTouchMove(e: TouchEvent) {
+  if (coverGestureIgnored) return;
   if (isLandscape.value || ui.nowPlayingMode !== 'cover') return;
   const touch = e.touches[0];
   if (!touch) return;
@@ -2441,6 +2475,7 @@ function onCoverTouchMove(e: TouchEvent) {
 }
 
 function onCoverTouchEnd(e: TouchEvent) {
+  if (coverGestureIgnored) { coverGestureIgnored = false; return; }
   clearCoverLongPress();
   if (isLandscape.value || ui.nowPlayingMode !== 'cover') return;
   const touch = e.changedTouches[0];
@@ -2948,7 +2983,9 @@ onUnmounted(() => {
             <button
               type="button"
               class="flex items-center gap-3 flex-1 min-w-0 text-left bg-transparent border-0 p-0"
-              @click="returnToCover"
+              data-np-lyrics-title-bar
+              :aria-label="ui.nowPlayingMode === 'lyrics' ? '切換標題列顯示' : undefined"
+              @click="onLyricsTitleBarTap"
             >
               <div ref="miniSlotRef" class="np-mini-slot" aria-hidden="true">
                 <img
@@ -3128,7 +3165,7 @@ onUnmounted(() => {
                 >
                   <Icon :icon="iconCamera" class="w-5 h-5 text-white/95" />
                 </button>
-                <span class="np-karaoke-mic-wrap">
+                <span class="np-karaoke-mic-wrap" @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop>
                   <button
                     type="button"
                     class="np-circle-btn np-meta-circle-btn np-glass-chip am-tap"
@@ -3136,11 +3173,11 @@ onUnmounted(() => {
                     data-np-karaoke-mic-btn
                     aria-label="K歌人聲"
                     :aria-expanded="karaokeSliderOpen"
-                    @click.stop="karaokeSliderOpen = !karaokeSliderOpen"
+                    @click.stop="karaokeSliderOpen = !karaokeSliderOpen; if (karaokeSliderOpen) motionDiagOpen = false"
                   >
                     <Icon :icon="iconMicrophone2" class="w-5 h-5 text-white/95" />
                   </button>
-                  <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop>
+                  <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop>
                     <span class="np-karaoke-slider-label">人聲</span>
                     <input
                       type="range"
@@ -3331,6 +3368,16 @@ onUnmounted(() => {
               data-np-romanization-btn
               @click="settings.showRomanization = !settings.showRomanization; echoSystem.haptic('selection'); scheduleLyricsAutoHide()"
             >音</button>
+            <!-- 1.0.22 拍照加發音旁：自拍即唱 -->
+            <button
+              type="button"
+              class="np-capsule am-tap inline-flex items-center justify-center"
+              data-np-lyrics-camera-btn
+              aria-label="自拍即唱"
+              @click.stop="selfieSingOpen = true; scheduleLyricsAutoHide()"
+            >
+              <Icon :icon="iconCamera" class="w-4 h-4" />
+            </button>
             <button
               v-if="player.lyrics.hasTranslation"
               type="button"
@@ -3362,6 +3409,49 @@ onUnmounted(() => {
               data-np-lyrics-poster-btn
               @click="ui.lyricPosterSong = player.currentSong"
             >海報</button>
+            <!-- 1.0.22 話筒加海報旁：K歌人聲滑桿向上展開 -->
+            <span
+              class="np-karaoke-mic-wrap"
+              @touchstart.stop
+              @touchmove.stop
+              @touchend.stop
+              @touchcancel.stop
+            >
+              <button
+                type="button"
+                class="np-capsule am-tap inline-flex items-center justify-center"
+                :class="{ '!bg-white/35': karaokeSliderOpen || plugins.karaokeState?.enabled }"
+                data-np-lyrics-mic-btn
+                aria-label="K歌人聲"
+                :aria-expanded="karaokeSliderOpen"
+                @click.stop="karaokeSliderOpen = !karaokeSliderOpen; if (karaokeSliderOpen) { motionDiagOpen = false; clearLyricsHideTimer(); } else scheduleLyricsAutoHide()"
+              >
+                <Icon :icon="iconMicrophone2" class="w-4 h-4" />
+              </button>
+              <span
+                v-if="karaokeSliderOpen"
+                class="np-karaoke-slider-pop np-karaoke-slider-pop--down"
+                data-np-lyrics-karaoke-slider
+                @click.stop
+                @touchstart.stop
+                @touchmove.stop
+                @touchend.stop
+                @touchcancel.stop
+              >
+                <span class="np-karaoke-slider-label">人聲</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="90"
+                  step="5"
+                  :value="karaokeVocalPct"
+                  class="np-karaoke-vslider"
+                  aria-label="人聲大小"
+                  @input="onKaraokeVocalInput"
+                />
+                <span class="np-karaoke-slider-val tabular-nums">{{ karaokeVocalPct }}%</span>
+              </span>
+            </span>
           </div>
           <SpectrumBars
             v-if="settings.spectrumBarsEnabled"
@@ -3745,7 +3835,7 @@ onUnmounted(() => {
                   >
                     <Icon :icon="iconCamera" class="w-5 h-5 text-white/95" />
                   </button>
-                  <span class="np-karaoke-mic-wrap">
+                  <span class="np-karaoke-mic-wrap" @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop>
                     <button
                       type="button"
                       class="np-circle-btn np-meta-circle-btn np-glass-chip am-tap"
@@ -3753,11 +3843,11 @@ onUnmounted(() => {
                       data-np-karaoke-mic-btn
                       aria-label="K歌人聲"
                       :aria-expanded="karaokeSliderOpen"
-                      @click.stop="karaokeSliderOpen = !karaokeSliderOpen"
+                      @click.stop="karaokeSliderOpen = !karaokeSliderOpen; if (karaokeSliderOpen) motionDiagOpen = false"
                     >
                       <Icon :icon="iconMicrophone2" class="w-5 h-5 text-white/95" />
                     </button>
-                    <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop>
+                    <span v-if="karaokeSliderOpen" class="np-karaoke-slider-pop np-karaoke-slider-pop--down" data-np-karaoke-slider @click.stop @touchstart.stop @touchmove.stop @touchend.stop @touchcancel.stop>
                       <span class="np-karaoke-slider-label">人聲</span>
                       <input
                         type="range"
@@ -5172,9 +5262,11 @@ onUnmounted(() => {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: calc(var(--safe-bottom, 0px) + 12px);
+  /* 1.0.22 診斷面板上移不壓話筒：下緣抬到歌名列（相機／話筒／三點）
+     與控制區之上，話筒與人聲滑桿永遠露在面板下方可操作。 */
+  bottom: calc(var(--safe-bottom, 0px) + 448px);
   z-index: 60;
-  max-height: 58%;
+  max-height: min(52%, calc(100% - var(--safe-top, 0px) - 448px - 76px));
   overflow-y: auto;
   border-radius: 20px;
   background: var(--bg-card, rgba(24, 24, 28, 0.96));

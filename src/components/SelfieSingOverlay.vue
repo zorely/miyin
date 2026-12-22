@@ -16,6 +16,21 @@ const recordedUrl = ref('');
 const elapsedSec = ref(0);
 const hasStream = ref(false);
 const requesting = ref(false);
+// 1.0.22 拍攝畫質選擇＋焦距（變焦）調整＋錄完保存／拍下一個
+type SelfieQuality = '480p' | '720p' | '1080p';
+const QUALITY_PRESETS: Record<SelfieQuality, { width: number; height: number; bitrate: number; label: string }> = {
+  '480p': { width: 854, height: 480, bitrate: 2_500_000, label: '480p' },
+  '720p': { width: 1280, height: 720, bitrate: 5_000_000, label: '720p' },
+  '1080p': { width: 1920, height: 1080, bitrate: 10_000_000, label: '1080p' },
+};
+const quality = ref<SelfieQuality>(
+  (typeof localStorage !== 'undefined' &&
+    (localStorage.getItem('mein-selfie-quality') as SelfieQuality)) || '720p',
+);
+const zoom = ref(1);
+const nativeZoomSupported = ref(false);
+const savedOnce = ref(false);
+let recordedBlob: Blob | null = null;
 let stream: MediaStream | null = null;
 let recorder: MediaRecorder | null = null;
 let chunks: Blob[] = [];
@@ -57,20 +72,29 @@ async function startCamera() {
       errorText.value = '無法開啟前鏡頭，請允許相機與麥克風權限';
       return;
     }
+    const preset = QUALITY_PRESETS[quality.value];
+    const videoConstraints: MediaTrackConstraints = {
+      facingMode: 'user',
+      width: { ideal: preset.width },
+      height: { ideal: preset.height },
+      frameRate: { ideal: 30 },
+    };
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user' },
+        video: videoConstraints,
         audio: true,
       });
     } catch {
       // 麥克風被拒時退到只錄影像，不整頁失敗。
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user' },
+        video: videoConstraints,
         audio: false,
       });
       errorText.value = '麥克風未允許，只錄影像';
     }
     hasStream.value = true;
+    detectNativeZoom();
+    await applyZoom();
     await nextTick();
     if (videoRef.value) {
       videoRef.value.srcObject = stream;
@@ -90,13 +114,73 @@ function stopCamera() {
   hasStream.value = false;
   if (videoRef.value) videoRef.value.srcObject = null;
 }
+function detectNativeZoom() {
+  const track = stream?.getVideoTracks()[0];
+  const caps = (track?.getCapabilities?.() ?? {}) as { zoom?: { min: number; max: number } };
+  nativeZoomSupported.value = Boolean(caps.zoom);
+}
+async function applyZoom() {
+  const track = stream?.getVideoTracks()[0];
+  if (track && nativeZoomSupported.value) {
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: zoom.value } as MediaTrackConstraintSet] });
+      return;
+    } catch { /* fall through to digital preview zoom */ }
+  }
+  // 無原生變焦：預覽數位放大（錄製檔不含數位變焦，已在介面標示）
+}
+function onZoomInput(event: Event) {
+  zoom.value = Number((event.target as HTMLInputElement).value);
+  void applyZoom();
+}
+async function setQuality(next: SelfieQuality) {
+  if (recording.value || quality.value === next) return;
+  quality.value = next;
+  try { localStorage.setItem('mein-selfie-quality', next); } catch { /* ignore */ }
+  // 換畫質重開鏡頭套用新解析度約束
+  stream?.getTracks().forEach((track) => track.stop());
+  stream = null;
+  hasStream.value = false;
+  await startCamera();
+}
+function saveRecording() {
+  if (!recordedUrl.value) return;
+  const ext = recordedBlob?.type.includes('mp4') ? 'mp4' : 'webm';
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  const a = document.createElement('a');
+  a.href = recordedUrl.value;
+  a.download = `mein-selfie-sing-${stamp}.${ext}`;
+  a.click();
+  savedOnce.value = true;
+}
+async function shootNext() {
+  // 拍下一個：清掉上一段預覽，回到前鏡頭待錄（串流還活著就直接接回）
+  if (recordedUrl.value) URL.revokeObjectURL(recordedUrl.value);
+  recordedUrl.value = '';
+  recordedBlob = null;
+  savedOnce.value = false;
+  elapsedSec.value = 0;
+  if (!stream) {
+    await startCamera();
+    return;
+  }
+  await nextTick();
+  if (videoRef.value) {
+    videoRef.value.srcObject = stream;
+    await videoRef.value.play().catch(() => undefined);
+  }
+}
 function startRecording() {
   if (!stream || recording.value) return;
   chunks = [];
   if (recordedUrl.value) URL.revokeObjectURL(recordedUrl.value);
   recordedUrl.value = '';
+  recordedBlob = null;
+  savedOnce.value = false;
   try {
-    recorder = new MediaRecorder(stream);
+    recorder = new MediaRecorder(stream, {
+      videoBitsPerSecond: QUALITY_PRESETS[quality.value].bitrate,
+    });
   } catch {
     errorText.value = '此裝置不支援錄製';
     return;
@@ -106,6 +190,7 @@ function startRecording() {
   };
   recorder.onstop = () => {
     const blob = new Blob(chunks, { type: recorder?.mimeType || 'video/webm' });
+    recordedBlob = blob;
     recordedUrl.value = URL.createObjectURL(blob);
   };
   recorder.start(250);
@@ -148,6 +233,7 @@ onUnmounted(stopCamera);
       autoplay
       muted
       playsinline
+      :style="nativeZoomSupported ? undefined : { transform: `scaleX(${-zoom}) scaleY(${zoom})` }"
       data-selfie-preview-video
       @canplay="($event.target as HTMLVideoElement).play().catch(() => undefined)"
     />
@@ -167,6 +253,34 @@ onUnmounted(stopCamera);
     <video v-else-if="recordedUrl" :src="recordedUrl" class="selfie-sing-video" controls playsinline data-selfie-recorded-video />
     <button type="button" class="selfie-sing-close am-tap" aria-label="關閉自拍即唱" @click="close">✕</button>
     <div v-if="recording" class="selfie-sing-timer tabular-nums">● {{ elapsedLabel }}</div>
+    <!-- 1.0.22 畫質選擇＋焦距調整 -->
+    <div v-if="!recordedUrl" class="selfie-sing-camera-controls" data-selfie-camera-controls>
+      <div class="selfie-sing-quality" role="group" aria-label="拍攝畫質">
+        <button
+          v-for="q in (['480p', '720p', '1080p'] as const)"
+          :key="q"
+          type="button"
+          class="selfie-sing-quality-btn am-tap"
+          :class="{ 'is-on': quality === q }"
+          :disabled="recording"
+          :data-selfie-quality="q"
+          @click="setQuality(q)"
+        >{{ q }}</button>
+      </div>
+      <label class="selfie-sing-zoom">
+        <span>焦距 {{ zoom.toFixed(1) }}x{{ nativeZoomSupported ? '' : '（預覽）' }}</span>
+        <input
+          type="range"
+          min="1"
+          max="3"
+          step="0.1"
+          :value="zoom"
+          data-selfie-zoom-slider
+          aria-label="焦距調整"
+          @input="onZoomInput"
+        />
+      </label>
+    </div>
     <div class="selfie-sing-bottom">
       <div class="selfie-sing-lyrics">
         <p v-if="errorText" class="selfie-sing-error">{{ errorText }}</p>
@@ -187,12 +301,21 @@ onUnmounted(stopCamera);
       >
         <span class="selfie-sing-record-dot" />
       </button>
-      <a
-        v-if="recordedUrl && !recording"
-        :href="recordedUrl"
-        download="mein-selfie-sing.webm"
-        class="selfie-sing-save"
-      >儲存影片</a>
+      <!-- 1.0.22 錄完保存與拍下一個 -->
+      <div v-if="recordedUrl && !recording" class="selfie-sing-done-actions">
+        <button
+          type="button"
+          class="selfie-sing-save am-tap"
+          data-selfie-save-btn
+          @click="saveRecording"
+        >{{ savedOnce ? '已保存' : '保存影片' }}</button>
+        <button
+          type="button"
+          class="selfie-sing-next am-tap"
+          data-selfie-next-btn
+          @click="shootNext"
+        >拍下一個</button>
+      </div>
     </div>
   </div>
 </template>
@@ -251,6 +374,29 @@ onUnmounted(stopCamera);
   width: 28px; height: 28px; border-radius: 8px;
 }
 .selfie-sing-save {
-  color: #f7dc8f; font-size: 14px; font-weight: 600; text-decoration: none;
+  color: #1a1405; background: #f0c96a; border: 0; border-radius: 999px;
+  padding: 12px 28px; font-size: 15px; font-weight: 700;
 }
+.selfie-sing-done-actions { display: flex; gap: 14px; align-items: center; }
+.selfie-sing-next {
+  color: #fff; background: rgba(255, 255, 255, 0.16);
+  border: 1.5px solid rgba(255, 255, 255, 0.45); border-radius: 999px;
+  padding: 12px 28px; font-size: 15px; font-weight: 700;
+}
+.selfie-sing-camera-controls {
+  position: absolute; top: max(var(--safe-top, 0px), 16px); left: 16px; z-index: 3;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.selfie-sing-quality { display: flex; gap: 6px; }
+.selfie-sing-quality-btn {
+  padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.35);
+  background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 13px; font-weight: 600;
+}
+.selfie-sing-quality-btn.is-on { background: rgba(217, 164, 65, 0.35); border-color: #d9a441; color: #f7dc8f; }
+.selfie-sing-quality-btn:disabled { opacity: 0.45; }
+.selfie-sing-zoom {
+  display: flex; align-items: center; gap: 8px; color: #fff; font-size: 12.5px;
+  background: rgba(0, 0, 0, 0.45); border-radius: 999px; padding: 7px 14px;
+}
+.selfie-sing-zoom input { width: 110px; accent-color: #d4af37; }
 </style>
