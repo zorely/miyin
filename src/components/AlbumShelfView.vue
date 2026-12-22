@@ -6,6 +6,7 @@ import HrBadge from './HrBadge.vue';
 import DolbyAtmosBadge from './DolbyAtmosBadge.vue';
 import MotionCover from './MotionCover.vue';
 import { coverUrlAtSize } from '@/utils/coverImage';
+import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
 
 export interface AlbumShelfItem {
   id: string;
@@ -13,6 +14,8 @@ export interface AlbumShelfItem {
   /** Secondary line (artist, creator, track count...). Falls back to `artist`. */
   subtitle?: string;
   artist?: string;
+  /** 歌手英文名：副標為歌手時顯示「中文名 (英文名)」。 */
+  artistEnglishName?: string;
   coverUrl: string;
   /** Album-level badges (utils/albumBadges policy), set by the caller. */
   isHr?: boolean;
@@ -76,6 +79,10 @@ const centerSub = computed(() => {
 });
 
 function subtitleOf(item: AlbumShelfItem): string {
+  // 有英文名且副標就是歌手時合併顯示；歌單副標（曲數/建立者）不受影響。
+  if (item.artistEnglishName && item.artist && (item.subtitle === undefined || item.subtitle === item.artist)) {
+    return formatArtistDisplayName(item.artist, item.artistEnglishName);
+  }
   return item.subtitle ?? item.artist ?? '';
 }
 

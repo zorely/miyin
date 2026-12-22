@@ -8,12 +8,14 @@ import iconTrophy from '@iconify/icons-tabler/trophy';
 import iconRefresh from '@iconify/icons-tabler/refresh';
 import { kugouApi, type RankChartSummary } from '@/services/kugou/kugouEngine';
 import { useNetworkStore } from '@/stores/network';
+import { usePlayerStore } from '@/stores/player';
 import { useI18n } from '@/i18n';
 import { useCollapsingTitle } from '@/composables/useCollapsingTitle';
 import { echoSystem } from '@/native/echoSystem';
 
 const router = useRouter();
 const network = useNetworkStore();
+const player = usePlayerStore();
 const { t } = useI18n();
 const { largeTitleOpacity, compactTitleOpacity, headerGlassActive, onScroll } = useCollapsingTitle();
 
@@ -258,7 +260,7 @@ watch(
                       {{ idx + 1 }}.
                     </span>
                     <span>{{ s.title }}</span>
-                    <span class="opacity-70"> - {{ s.artist }}</span>
+                    <span class="opacity-70"> - {{ player.displayArtistOf(s) }}</span>
                   </div>
                 </div>
                 <div v-else-if="chart.intro" class="text-[12px] text-[var(--text-secondary)] truncate">

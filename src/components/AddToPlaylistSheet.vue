@@ -11,6 +11,7 @@ import type { PlaylistSummary } from '@/types/music';
 import { getPlaylistCacheKey } from '@/services/playback/playlistCoverResolver';
 import { useAccountsStore } from '@/stores/accounts';
 import { usePlaylistsStore } from '@/stores/playlists';
+import { usePlayerStore } from '@/stores/player';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import { useDraggableSheet } from '@/composables/useDraggableSheet';
@@ -19,6 +20,7 @@ import PlaylistCover from './PlaylistCover.vue';
 
 const accounts = useAccountsStore();
 const playlistsStore = usePlaylistsStore();
+const player = usePlayerStore();
 const ui = useUiStore();
 const { t } = useI18n();
 
@@ -148,7 +150,7 @@ async function handleCreateAndAdd() {
                     }}
                   </div>
                   <div v-if="primarySong" class="text-[12px] text-[var(--text-secondary)] truncate mt-0.5">
-                    {{ songs.length > 1 ? `${primarySong.title}…` : `${primarySong.title} · ${primarySong.artist}` }}
+                    {{ songs.length > 1 ? `${primarySong.title}…` : `${primarySong.title} · ${player.displayArtistOf(primarySong)}` }}
                   </div>
                 </div>
               </div>

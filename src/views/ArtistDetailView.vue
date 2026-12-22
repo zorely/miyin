@@ -24,6 +24,7 @@ import AlbumStackView from '@/components/AlbumStackView.vue';
 import AlbumShelfView from '@/components/AlbumShelfView.vue';
 import AlbumDisplayToggle from '@/components/AlbumDisplayToggle.vue';
 import { useSettingsStore } from '@/stores/settings';
+import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
 
 const route = useRoute();
 const router = useRouter();
@@ -81,7 +82,11 @@ function jumpToBioSection(idx: number) {
   }
 }
 
-const displayName = computed(() => detail.value?.name || fallbackName.value || 'Artist');
+const rawName = computed(() => detail.value?.name || fallbackName.value || 'Artist');
+// 歌手頁標題同步「中文名 (英文名)」；複製簡介/跳轉參數仍用原始名。
+const displayName = computed(() =>
+  formatArtistDisplayName(player.displayTextOf(rawName.value), detail.value?.englishName),
+);
 const displayAvatar = computed(() => detail.value?.avatar || fallbackAvatar.value || '');
 const compactTitleOpacity = computed(() => Number(Math.max(0, Math.min(1, (scrollTop.value - 130) / 40)).toFixed(3)));
 const headerGlassActive = computed(() => scrollTop.value > 110);
@@ -195,9 +200,9 @@ async function toggleFollow() {
 }
 
 async function copyBio() {
-  const txt = detail.value?.longIntro || detail.value?.intro || displayName.value;
+  const txt = detail.value?.longIntro || detail.value?.intro || rawName.value;
   echoSystem.haptic('light');
-  await echoSystem.copyToClipboard(`${displayName.value}\n${txt}`);
+  await echoSystem.copyToClipboard(`${rawName.value}\n${txt}`);
   ui.showToast(t('common.copied'));
 }
 
@@ -221,7 +226,7 @@ function openAlbum(al: AlbumSummary) {
     query: {
       name: al.name,
       cover: al.coverUrl,
-      artist: al.artist || displayName.value,
+      artist: al.artist || rawName.value,
       artistId: artistId.value,
     },
   });

@@ -442,7 +442,7 @@ onBeforeUnmount(() => {
                         ? '網路較慢，正在拉取推薦曲目…'
                         : '正在調頻載入推薦曲目…'
                       : isPlayingSelectedRoam && player.currentSong
-                        ? `${player.currentSong.title} · ${player.currentSong.artist}`
+                        ? `${player.currentDisplayTitle} · ${player.currentDisplayArtist}`
                         : activeModeMeta.desc
                   }}
                 </p>

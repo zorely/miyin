@@ -14,6 +14,8 @@ export interface SongPlayStat {
   key: string;
   title: string;
   artist: string;
+  /** 歌手英文名（1.0.12）：顯示「中文名 (英文名)」；舊資料無此欄位。 */
+  artistEnglishName?: string;
   /** v2.6：舊資料無此欄位；年度報告專輯榜只計有 album 的歌曲。 */
   album?: string;
   coverUrl: string;
@@ -371,6 +373,7 @@ export const useStatsStore = defineStore('stats', () => {
         if (prev) {
           mergedSongs[k] = {
             ...prev,
+            artistEnglishName: prev.artistEnglishName || item.artistEnglishName || undefined,
             album: prev.album || item.album || undefined,
             coverUrl: prev.coverUrl || item.coverUrl || '',
             count: prev.count + addCount,
@@ -381,6 +384,7 @@ export const useStatsStore = defineStore('stats', () => {
             key: k,
             title: item.title,
             artist: item.artist,
+            ...(item.artistEnglishName ? { artistEnglishName: item.artistEnglishName } : {}),
             ...(item.album ? { album: item.album } : {}),
             coverUrl: item.coverUrl || '',
             count: addCount,
@@ -494,6 +498,9 @@ export const useStatsStore = defineStore('stats', () => {
             key: k,
             title: item.title,
             artist: item.artist,
+            ...(item.artistEnglishName || p?.artistEnglishName
+              ? { artistEnglishName: item.artistEnglishName || p?.artistEnglishName }
+              : {}),
             ...(item.album || p?.album ? { album: item.album || p?.album } : {}),
             coverUrl: item.coverUrl || p?.coverUrl || '',
             count: Math.max(p?.count || 0, Math.max(0, Number(item.count) || 0)),
@@ -659,10 +666,13 @@ export const useStatsStore = defineStore('stats', () => {
     const key = song.hash ? song.hash.toLowerCase() : song.id;
     const prevOwnSong = ownSongs.value[key];
     const album = String(song.album || '').trim() || prevOwnSong?.album || '';
+    const artistEnglishName =
+      String(song.artistEnglishName || '').trim() || prevOwnSong?.artistEnglishName || '';
     ownSongs.value[key] = {
       key,
       title: song.title,
       artist: song.artist,
+      ...(artistEnglishName ? { artistEnglishName } : {}),
       ...(album ? { album } : {}),
       coverUrl: song.coverUrl || prevOwnSong?.coverUrl || '',
       count: (prevOwnSong?.count || 0) + 1,
@@ -735,6 +745,7 @@ export const useStatsStore = defineStore('stats', () => {
       key: s.key,
       title: s.title,
       artist: s.artist,
+      ...(s.artistEnglishName ? { artistEnglishName: s.artistEnglishName } : {}),
       ...(s.album ? { album: s.album } : {}),
       coverUrl: s.coverUrl,
       count: s.count,

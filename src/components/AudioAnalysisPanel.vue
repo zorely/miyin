@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import iconX from '@iconify/icons-tabler/x';
 import iconWaveSine from '@iconify/icons-tabler/wave-sine';
@@ -10,6 +10,8 @@ import { echoSystem } from '@/native/echoSystem';
 import {
   analyzeAudio,
   cumulativeLoudness,
+  emaSmoothDb,
+  emaSmoothPeakDb,
   formatCumulativeDynamicRange,
   formatCumulativeLoudness,
   formatDb,
@@ -51,33 +53,83 @@ const cumulative = computed(() =>
   }),
 );
 const loudnessProgressPct = computed(() => Math.round(cumulative.value.progress * 100));
+
+// 顯示平滑（1.0.12）：遙測 320ms 一跳，即時 LUFS／整合 LUFS／峰值／
+// 增益顯示走 EMA（峰值快攻慢放），數字不再跳；原始遙測不改。
+// 切歌重置，避免上一首的數值拖到下一首。
+const smoothMeasuredLufs = ref<number | null>(null);
+const smoothIntegratedLufs = ref<number | null>(null);
+const smoothPeakDbfs = ref<number | null>(null);
+const smoothGainDb = ref<number | null>(null);
+function applyTelemetrySmoothing() {
+  const tel = player.loudnessTelemetry;
+  smoothMeasuredLufs.value = emaSmoothDb(smoothMeasuredLufs.value, tel.measuredLufs, 0.25);
+  smoothIntegratedLufs.value = emaSmoothDb(smoothIntegratedLufs.value, tel.integratedLufs, 0.2);
+  if (typeof tel.peakDbfs === 'number') {
+    smoothPeakDbfs.value = emaSmoothPeakDb(smoothPeakDbfs.value, tel.peakDbfs);
+  }
+  smoothGainDb.value = emaSmoothDb(smoothGainDb.value, tel.appliedGainDb, 0.25);
+}
+watch(
+  () => player.currentSong ? `${player.currentSong.id}::${player.currentSong.hash}` : '',
+  () => {
+    smoothMeasuredLufs.value = null;
+    smoothIntegratedLufs.value = null;
+    smoothPeakDbfs.value = null;
+    smoothGainDb.value = null;
+    applyTelemetrySmoothing();
+  },
+);
+watch(() => player.loudnessTelemetry, applyTelemetrySmoothing, { immediate: true });
+// 無累積峰值（桌面舊橋接）時，頻譜估計峰值同樣 EMA 平滑後顯示。
+watch(
+  () => analysis.value.peakDbfs,
+  (peak) => {
+    if (cumulative.value.peakDbfs === null && peak !== null) {
+      smoothPeakDbfs.value = emaSmoothPeakDb(smoothPeakDbfs.value, peak);
+    }
+  },
+);
+const displayCumulative = computed(() => {
+  const integrated = smoothIntegratedLufs.value ?? cumulative.value.integratedLufs;
+  const peak = smoothPeakDbfs.value ?? cumulative.value.peakDbfs;
+  return {
+    ...cumulative.value,
+    integratedLufs: cumulative.value.integratedLufs === null ? null : integrated,
+    peakDbfs: peak,
+    dynamicRangeDb:
+      cumulative.value.integratedLufs !== null && integrated !== null && peak !== null
+        ? Math.max(0, peak - integrated)
+        : cumulative.value.dynamicRangeDb,
+  };
+});
 const rows = computed(() => [
   {
     label: '即時響度',
     value:
-      player.loudnessTelemetry.measuredLufs > -70 && cumulative.value.analyzedMs > 0
-        ? `${player.loudnessTelemetry.measuredLufs.toFixed(1)} LUFS`
+      smoothMeasuredLufs.value !== null && cumulative.value.analyzedMs > 0
+        ? `${smoothMeasuredLufs.value.toFixed(1)} LUFS`
         : '累積中（播放後即時計算）',
   },
-  { label: '整合響度（累積）', value: formatCumulativeLoudness(cumulative.value) },
+  { label: '整合響度（累積）', value: formatCumulativeLoudness(displayCumulative.value) },
   {
     label: '響度目標',
     value: player.loudnessTelemetry.levelingEnabled
-      ? `${player.loudnessTelemetry.targetLufs} LUFS（增益 ${player.loudnessTelemetry.appliedGainDb >= 0 ? '+' : ''}${player.loudnessTelemetry.appliedGainDb.toFixed(1)} dB）`
+      ? `${player.loudnessTelemetry.targetLufs} LUFS（增益 ${(smoothGainDb.value ?? player.loudnessTelemetry.appliedGainDb) >= 0 ? '+' : ''}${(smoothGainDb.value ?? player.loudnessTelemetry.appliedGainDb).toFixed(1)} dB）`
       : '未開啟音量平衡',
   },
   {
     label: '累積峰值',
     value:
-      cumulative.value.peakDbfs !== null
-        ? `${cumulative.value.peakDbfs.toFixed(1)} dBFS`
+      cumulative.value.peakDbfs !== null && displayCumulative.value.peakDbfs !== null
+        ? `${displayCumulative.value.peakDbfs.toFixed(1)} dBFS`
         : analysis.value.peakDbfs !== null
-          ? `${formatDb(analysis.value.peakDbfs)}（頻譜估計）`
+          ? `${formatDb(smoothPeakDbfs.value ?? analysis.value.peakDbfs)}（頻譜估計）`
           : '累積中（播放後即時計算）',
   },
   {
     label: '動態範圍（累積）',
-    value: formatCumulativeDynamicRange(cumulative.value),
+    value: formatCumulativeDynamicRange(displayCumulative.value),
   },
   {
     label: '取樣率 / 位深',

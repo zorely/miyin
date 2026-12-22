@@ -1414,7 +1414,7 @@ onUnmounted(() => {
       }"
     >
       <span class="font-semibold truncate max-w-[180px]">{{ player.displayTextOf(hoveredTileMeta.song.title) }}</span>
-      <span class="opacity-65 truncate max-w-[120px]">{{ player.displayTextOf(hoveredTileMeta.song.artist) }}</span>
+      <span class="opacity-65 truncate max-w-[120px]">{{ player.displayArtistOf(hoveredTileMeta.song) }}</span>
     </div>
     <div
       v-else-if="hoveredTileMeta && cleanHeroMode"
@@ -1425,7 +1425,7 @@ onUnmounted(() => {
       }"
     >
       <span class="font-semibold truncate max-w-[180px]">{{ player.displayTextOf(hoveredTileMeta.song.title) }}</span>
-      <span class="opacity-65 truncate max-w-[120px]">{{ player.displayTextOf(hoveredTileMeta.song.artist) }}</span>
+      <span class="opacity-65 truncate max-w-[120px]">{{ player.displayArtistOf(hoveredTileMeta.song) }}</span>
     </div>
 
     <div class="fc-bottom-pills">

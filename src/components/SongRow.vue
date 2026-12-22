@@ -16,7 +16,6 @@ import type { PlaylistActionContext, Song } from '@/types/music';
 import { usePlayerStore } from '@/stores/player';
 import { useSettingsStore } from '@/stores/settings';
 import { visibleCoverUrlFor } from '@/services/playback/localOfflineGuard';
-import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
 import {
   ensureItunesMetaLoaded,
   getItunesMetaOverride,
@@ -63,12 +62,7 @@ const visibleCoverUrl = computed(
     getItunesMetaOverride(props.song)?.coverDataUrl ||
     visibleCoverUrlFor(props.song, settings.localOfflineModeEnabled),
 );
-const displayArtist = computed(() =>
-  formatArtistDisplayName(
-    player.displayTextOf(props.song.artist),
-    props.song.artistEnglishName || getItunesMetaOverride(props.song)?.artistEnglishName,
-  ),
-);
+const displayArtist = computed(() => player.displayArtistOf(props.song));
 const ui = useUiStore();
 const { t } = useI18n();
 

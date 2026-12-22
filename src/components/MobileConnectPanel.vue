@@ -800,7 +800,7 @@ async function handleSyncWebDavNow() {
                     {{ remotePb.title }}
                   </div>
                   <div class="text-[12.5px] text-[var(--text-secondary)] truncate mt-0.5">
-                    {{ remotePb.artist || `${remotePlatformLabel}正在播放` }}
+                    {{ remotePb.artist ? player.displayArtistOf(remotePb) : `${remotePlatformLabel}正在播放` }}
                   </div>
                 </div>
                 <button
@@ -999,7 +999,7 @@ async function handleSyncWebDavNow() {
                     <div class="text-[12.5px] text-[var(--text-primary)] truncate">
                       {{ idx + 1 }}. {{ song.title }}
                     </div>
-                    <div class="text-[11px] text-[var(--text-secondary)] truncate">{{ song.artist }}</div>
+                    <div class="text-[11px] text-[var(--text-secondary)] truncate">{{ player.displayArtistOf(song) }}</div>
                   </div>
                   <span
                     v-if="idx === (remotePb?.currentIndex ?? -1)"
@@ -1572,7 +1572,7 @@ async function handleSyncWebDavNow() {
                   {{ track.title }}
                 </div>
                 <div class="text-[11.5px] text-[var(--text-secondary)] truncate mt-0.5">
-                  {{ track.artist }}<span v-if="track.album"> · {{ track.album }}</span>
+                  {{ player.displayArtistOf(track) }}<span v-if="track.album"> · {{ track.album }}</span>
                 </div>
               </div>
               <div class="flex flex-col items-end gap-1 shrink-0">

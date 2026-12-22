@@ -160,3 +160,32 @@ export function spectrumAxisTicks(sampleRate: number): Array<{ hz: number; label
   });
   return ticks;
 }
+
+/**
+ * 顯示數值平滑（1.0.12）：遙測每 320ms 更新一次，即時 LUFS／峰值
+ * 直接顯示會跳。顯示層用 EMA 平滑，原始遙測不改（增益控制仍用真值）。
+ * prev 為 null（首筆／切歌重置）時直接採用新值，不從舊歌拖尾。
+ * alpha 越小越平滑；峰值用快攻慢放（attack > release），
+ * 新峰值很快跟上、回落慢慢放，不會忽高忽低跳。
+ */
+export function emaSmoothDb(
+  prev: number | null,
+  next: number,
+  alpha = 0.25,
+): number | null {
+  if (!Number.isFinite(next) || next <= -70) return prev;
+  if (prev === null || !Number.isFinite(prev)) return next;
+  const a = Math.max(0.01, Math.min(1, alpha));
+  return prev + (next - prev) * a;
+}
+
+export function emaSmoothPeakDb(
+  prev: number | null,
+  next: number,
+  attack = 0.5,
+  release = 0.15,
+): number | null {
+  if (!Number.isFinite(next) || next <= -70) return prev;
+  if (prev === null || !Number.isFinite(prev)) return next;
+  return emaSmoothDb(prev, next, next > prev ? attack : release);
+}

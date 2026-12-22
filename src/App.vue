@@ -1064,7 +1064,7 @@ onMounted(async () => {
         <div class="text-[12.5px] font-bold text-[var(--text-primary)] truncate mt-0.5">
           {{ connect.continuePlayingPrompt.title }}
           <span v-if="connect.continuePlayingPrompt.artist" class="font-normal text-[var(--text-secondary)]">
-            · {{ connect.continuePlayingPrompt.artist }}
+            · {{ player.displayArtistOf({ artist: connect.continuePlayingPrompt.artist }) }}
           </span>
         </div>
       </div>

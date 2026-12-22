@@ -109,7 +109,7 @@ const wallItems = computed<PortraitWallTileItem[]>(() => {
       list.push({
         id: `q-${key}`,
         title: song.title,
-        subtitle: song.artist,
+        subtitle: player.displayArtistOf(song),
         coverUrl: pickSongCover(song),
         kind: 'queue',
         shape: 'square',
@@ -125,7 +125,7 @@ const wallItems = computed<PortraitWallTileItem[]>(() => {
         list.push({
           id: `rec-${key}`,
           title: s.title,
-          subtitle: s.artist,
+          subtitle: player.displayArtistOf(s),
           coverUrl: pickSongCover(s),
           kind: 'queue',
           shape: 'square',
@@ -143,6 +143,7 @@ const wallItems = computed<PortraitWallTileItem[]>(() => {
       hash: string;
       title: string;
       artist: string;
+      artistEnglishName?: string;
       album?: string;
       albumId?: string;
       coverUrl?: string;
@@ -159,7 +160,7 @@ const wallItems = computed<PortraitWallTileItem[]>(() => {
       albumMap.set(key, {
         id: `alb-${key}`,
         title: albumTitle,
-        subtitle: song.artist,
+        subtitle: player.displayArtistOf(song),
         coverUrl: normalizedCover,
         kind: 'albums',
         shape: 'square',
@@ -176,6 +177,7 @@ const wallItems = computed<PortraitWallTileItem[]>(() => {
         hash: st.key,
         title: st.title,
         artist: st.artist,
+        artistEnglishName: st.artistEnglishName,
         album: st.title,
         coverUrl: st.coverUrl,
       });
@@ -185,7 +187,7 @@ const wallItems = computed<PortraitWallTileItem[]>(() => {
 
   if (tab === 'artists') {
     const artistMap = new Map<string, PortraitWallTileItem>();
-    const registerSongArtists = (song: { artist: string; artists?: Array<{ id: string; name: string }>; coverUrl?: string }) => {
+    const registerSongArtists = (song: { artist: string; artistEnglishName?: string; artists?: Array<{ id: string; name: string }>; coverUrl?: string }) => {
       const refs = extractArtistRefsFromSong(song);
       for (const ref of refs) {
         const cleanName = ref.name.trim();
@@ -203,7 +205,11 @@ const wallItems = computed<PortraitWallTileItem[]>(() => {
         }
         artistMap.set(key, {
           id: `art-${key}`,
-          title: cleanName,
+          // 單一歌手才套英文名；合唱拆分時英文名歸屬不明，不亂套。
+          title:
+            refs.length === 1
+              ? player.displayArtistOf({ artist: cleanName, artistEnglishName: song.artistEnglishName })
+              : player.displayTextOf(cleanName),
           subtitle: '歌手主頁',
           coverUrl: normalizedCover,
           kind: 'artists',
@@ -216,7 +222,7 @@ const wallItems = computed<PortraitWallTileItem[]>(() => {
     player.queue.forEach((s) => registerSongArtists(s));
     player.recentPlays.forEach((s) => registerSongArtists(s));
     for (const st of stats.topSongs) {
-      registerSongArtists({ artist: st.artist, coverUrl: st.coverUrl });
+      registerSongArtists({ artist: st.artist, artistEnglishName: st.artistEnglishName, coverUrl: st.coverUrl });
     }
     return Array.from(artistMap.values());
   }
@@ -1156,7 +1162,7 @@ onUnmounted(() => {
               {{ player.currentSong?.title || '點擊封面開始聆聽' }}
             </div>
             <div class="text-[11px] text-white/65 truncate leading-tight mt-0.5">
-              {{ player.currentSong?.artist || '迷音 · Folia 封面視界' }}
+              {{ player.currentDisplayArtist || '迷音 · Folia 封面視界' }}
             </div>
           </div>
           <button

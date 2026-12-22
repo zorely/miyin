@@ -733,7 +733,7 @@ onUnmounted(() => {
           <TitleMarkerBadges v-if="isFocusedCurrent" :song="focusedSong" />
         </div>
         <div class="text-[13.5px] text-white/68 truncate mt-1 leading-tight">
-          {{ player.displayTextOf(focusedSong.artist) }}
+          {{ player.displayArtistOf(focusedSong) }}
           <span v-if="focusedSong.album" class="opacity-70"> · {{ player.displayTextOf(focusedSong.album) }}</span>
           <span class="opacity-55 ml-2 tabular-nums">{{ centerIndex + 1 }} / {{ player.queue.length }}</span>
         </div>

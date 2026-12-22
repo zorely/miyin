@@ -758,7 +758,7 @@ watch(
                     class="am-accent-text font-semibold bg-transparent border-0 p-0 truncate am-tap"
                     @click.stop="openArtist(0)"
                   >
-                    {{ song.artist }}
+                    {{ player.displayArtistOf(song) }}
                   </button>
                   <span v-if="totalCount > 0" class="shrink-0 opacity-70 tabular-nums">
                     · {{ formatCompactCount(totalCount, effectiveLocale) }} {{ t('comments.tabComments') }}
@@ -1052,7 +1052,7 @@ watch(
                     </span>
                     <div class="min-w-0 flex-1">
                       <div class="text-[13.5px] font-semibold text-[var(--text-primary)] truncate">{{ trk.title }}</div>
-                      <div class="text-[11px] text-[var(--text-secondary)] truncate">{{ trk.artist }}</div>
+                      <div class="text-[11px] text-[var(--text-secondary)] truncate">{{ player.displayArtistOf(trk) }}</div>
                     </div>
                     <span class="text-[11px] text-[var(--text-tertiary)] tabular-nums shrink-0">
                       {{ formatDuration(trk.duration) }}

@@ -26,6 +26,7 @@ export interface AnnualSongStatLike {
   key?: string;
   title: string;
   artist: string;
+  artistEnglishName?: string;
   album?: string;
   coverUrl?: string;
   count: number;
@@ -59,6 +60,7 @@ export interface AnnualTopSong {
   key: string;
   title: string;
   artist: string;
+  artistEnglishName?: string;
   album: string | null;
   coverUrl: string;
   count: number;
@@ -73,6 +75,7 @@ export interface AnnualTopArtist {
 export interface AnnualTopAlbum {
   album: string;
   artist: string | null;
+  artistEnglishName?: string;
   coverUrl: string;
   /** 該專輯歌曲播放次數總和。 */
   count: number;
@@ -158,6 +161,8 @@ function normalizeSongs(
     const prev = byKey.get(key);
     if (prev) {
       prev.count += count;
+      prev.artistEnglishName =
+        prev.artistEnglishName || String(stat.artistEnglishName ?? '').trim() || undefined;
       prev.album = prev.album ?? album;
       prev.coverUrl = prev.coverUrl || String(stat.coverUrl ?? '');
       prev.lastPlayedAt = Math.max(
@@ -169,6 +174,9 @@ function normalizeSongs(
         key,
         title,
         artist,
+        ...(String(stat.artistEnglishName ?? '').trim()
+          ? { artistEnglishName: String(stat.artistEnglishName).trim() }
+          : {}),
         album,
         coverUrl: String(stat.coverUrl ?? ''),
         count,
@@ -187,12 +195,14 @@ function buildTopAlbums(songs: AnnualTopSong[], limit: number): AnnualTopAlbum[]
     const prev = byAlbum.get(groupKey);
     if (prev) {
       prev.count += song.count;
+      prev.artistEnglishName = prev.artistEnglishName || song.artistEnglishName;
       prev.songCount += 1;
       prev.coverUrl = prev.coverUrl || song.coverUrl;
     } else {
       byAlbum.set(groupKey, {
         album: song.album,
         artist: song.artist || null,
+        ...(song.artistEnglishName ? { artistEnglishName: song.artistEnglishName } : {}),
         coverUrl: song.coverUrl,
         count: song.count,
         songCount: 1,

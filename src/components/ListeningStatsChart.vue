@@ -356,7 +356,7 @@ function playTopStatSong(key: string) {
                 {{ t('stats.playCount', { count: item.count }) }}
               </span>
             </div>
-            <div class="text-[11px] text-[var(--text-secondary)] truncate leading-none">{{ item.artist }}</div>
+            <div class="text-[11px] text-[var(--text-secondary)] truncate leading-none">{{ player.displayArtistOf(item) }}</div>
             <div class="h-1 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden">
               <div
                 class="h-full rounded-full stats-rank-fill"
