@@ -247,6 +247,63 @@ export const usePlayerStore = defineStore('player', () => {
   const songEffectSwitching = ref<boolean>(false);
   const songEffectSlow = ref<boolean>(false);
   const songEffectFallbackForCurrent = ref<boolean>(false);
+  // 1.0.27 伴奏與話筒人聲滑桿合併（沿用既有雲端伴奏，不另寫一套）：
+  // 滑到底 0% = 伴奏（切既有 accompany 雙音軌；不支援時 DSP 全消人聲
+  // 兜底），滑到頂 100% = 恢復原唱，中間值以 DSP 漸變人聲音量。
+  // 播放頁／自拍／音效面板共用此狀態，膠囊與面板同步。
+  const karaokeVocalPct = ref<number>((() => {
+    try {
+      const raw = localStorage.getItem('mein-karaoke-vocal') ?? localStorage.getItem('mein-karaoke-vocal-pct');
+      const n = raw === null ? 100 : Number(raw);
+      return Math.max(0, Math.min(100, Number.isFinite(n) ? n : 100));
+    } catch { return 100; }
+  })());
+  let karaokeEffectTimer: ReturnType<typeof setTimeout> | null = null;
+  function persistKaraokeVocalPct() {
+    try {
+      localStorage.setItem('mein-karaoke-vocal', String(karaokeVocalPct.value));
+      localStorage.setItem('mein-karaoke-vocal-pct', String(karaokeVocalPct.value));
+    } catch { /* ignore */ }
+  }
+  async function applyKaraokeDsp() {
+    const pct = karaokeVocalPct.value;
+    const strength = 1 - pct / 100;
+    // 雲端伴奏軌本身已無人聲，0% 時不再疊 DSP 以免抽掉伴奏中置樂器
+    const pureAccompany = pct === 0 && activeSongEffectId.value === 'accompany';
+    await echoPlayer.setVocalRemovalConfig({
+      enabled: strength > 0.01 && !pureAccompany,
+      strength: pureAccompany ? 0 : strength,
+    }).catch(() => undefined);
+  }
+  async function commitKaraokeEffect() {
+    const pct = karaokeVocalPct.value;
+    if (pct === 0 && activeSongEffectId.value !== 'accompany') {
+      const ok = await applySongEffect('accompany');
+      // 成功切到雲端伴奏軌後關 DSP；失敗（本地/不支援）保留 DSP 全消
+      if (ok && karaokeVocalPct.value === 0) await applyKaraokeDsp();
+    } else if (pct > 0 && activeSongEffectId.value === 'accompany') {
+      // 先設好 DSP 再切回原聲，人聲依滑桿位置漸變回來、不爆衝
+      await applyKaraokeDsp();
+      await applySongEffect('off');
+      await applyKaraokeDsp();
+    } else if (pct === 100 && activeSongEffectId.value === 'vocal') {
+      await applySongEffect('off');
+    }
+  }
+  function setKaraokeVocalPct(pct: number, immediate = false) {
+    karaokeVocalPct.value = Math.max(0, Math.min(100, Math.round(pct)));
+    persistKaraokeVocalPct();
+    void applyKaraokeDsp();
+    if (karaokeEffectTimer) clearTimeout(karaokeEffectTimer);
+    if (immediate) void commitKaraokeEffect();
+    else karaokeEffectTimer = setTimeout(() => void commitKaraokeEffect(), 400);
+  }
+  // 音效面板選伴奏/原聲/人聲時同步滑桿位置（不反向觸發切換）
+  function syncKaraokeVocalPct(pct: number) {
+    karaokeVocalPct.value = Math.max(0, Math.min(100, Math.round(pct)));
+    persistKaraokeVocalPct();
+    void applyKaraokeDsp();
+  }
   const palette = ref<CoverPalette>(DEFAULT_APPLE_PALETTE);
 
   // Raw lyrics exactly as fetched (usually Simplified). The exported
@@ -3965,6 +4022,7 @@ export const usePlayerStore = defineStore('player', () => {
 
   async function resetAllAudioEffects(): Promise<void> {
     echoSystem.haptic('selection');
+    syncKaraokeVocalPct(100);
     settingsStore.resetEq();
     settingsStore.clearSpatialEffectState();
     if (settingsStore.songEffectId !== 'off' || activeSongEffectId.value !== 'off') {
@@ -4023,6 +4081,9 @@ export const usePlayerStore = defineStore('player', () => {
     qualityCapReason,
     selectQualityForCurrentTrack,
     activeSongEffectId,
+    karaokeVocalPct,
+    setKaraokeVocalPct,
+    syncKaraokeVocalPct,
     activeSongEffectLabel,
     songEffectSwitching,
     songEffectSlow,

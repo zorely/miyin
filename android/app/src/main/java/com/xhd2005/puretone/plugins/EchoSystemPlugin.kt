@@ -221,6 +221,7 @@ private object SensitiveKvCipher {
         ),
         Permission(strings = [Manifest.permission.READ_MEDIA_VIDEO], alias = "videoMedia"),
         Permission(strings = [Manifest.permission.READ_EXTERNAL_STORAGE], alias = "legacyStorage"),
+        Permission(strings = [Manifest.permission.WRITE_EXTERNAL_STORAGE], alias = "galleryWrite"),
         Permission(strings = [Manifest.permission.RECORD_AUDIO], alias = "microphone"),
         Permission(strings = [Manifest.permission.CAMERA], alias = "camera"),
         Permission(
@@ -4174,6 +4175,118 @@ class EchoSystemPlugin : Plugin() {
             val mime = if (safeName.endsWith(".jpg", true) || safeName.endsWith(".jpeg", true)) "image/jpeg" else "image/png"
             val saved = saveImageToGallery(bytes, safeName, mime)
             call.resolve(JSObject().put("saved", saved))
+        }
+    }
+
+
+    // 1.0.27 分塊保存演唱片段到相簿：整段 base64 過橋易失敗，改
+    // begin/append/finish 串流寫 MediaStore，核實位元組才算成功。
+    private class VideoSaveSession(val uri: Uri?, val file: java.io.File?, val out: java.io.OutputStream) {
+        var bytes: Long = 0
+    }
+    private val videoSaveSessions = java.util.concurrent.ConcurrentHashMap<String, VideoSaveSession>()
+    private var pendingVideoBeginCall: PluginCall? = null
+
+    @PluginMethod
+    fun saveVideoBegin(call: PluginCall) {
+        // Android 10+ 寫自己建立的 MediaStore 項目免權限；舊版需寫入權限
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingVideoBeginCall = call
+            requestPermissionForAlias("galleryWrite", call, "galleryWritePermissionCallback")
+            return
+        }
+        doSaveVideoBegin(call)
+    }
+
+    @PermissionCallback
+    private fun galleryWritePermissionCallback(call: PluginCall) {
+        val pending = pendingVideoBeginCall ?: call
+        pendingVideoBeginCall = null
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+            doSaveVideoBegin(pending)
+        } else {
+            pending.resolve(JSObject().put("saved", false).put("message", "未允許寫入相簿權限"))
+        }
+    }
+
+    private fun doSaveVideoBegin(call: PluginCall) {
+        val rawName = call.getString("fileName")?.trim().takeIf { !it.isNullOrBlank() }
+            ?: "mein-selfie-sing-${System.currentTimeMillis()}.mp4"
+        val mime = call.getString("mimeType")?.trim().takeIf { !it.isNullOrBlank() } ?: "video/mp4"
+        val safeName = rawName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        ioExecutor.execute {
+            try {
+                val session: VideoSaveSession = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, safeName)
+                        put(MediaStore.Video.Media.MIME_TYPE, mime)
+                        put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Mein")
+                        put(MediaStore.Video.Media.IS_PENDING, 1)
+                    }
+                    val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("MediaStore insert failed")
+                    val out = context.contentResolver.openOutputStream(uri)
+                        ?: throw IllegalStateException("MediaStore stream null")
+                    VideoSaveSession(uri, null, out)
+                } else {
+                    @Suppress("DEPRECATION")
+                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Mein")
+                    if (!dir.exists()) dir.mkdirs()
+                    val file = File(dir, safeName)
+                    VideoSaveSession(null, file, java.io.FileOutputStream(file))
+                }
+                val id = java.util.UUID.randomUUID().toString()
+                videoSaveSessions[id] = session
+                call.resolve(JSObject().put("sessionId", id))
+            } catch (e: Exception) {
+                call.resolve(JSObject().put("saved", false).put("message", e.message ?: "無法建立相簿檔案"))
+            }
+        }
+    }
+
+    @PluginMethod
+    fun saveVideoAppend(call: PluginCall) {
+        val id = call.getString("sessionId") ?: ""
+        val chunk = call.getString("base64Chunk") ?: ""
+        val session = videoSaveSessions[id]
+        if (session == null) { call.resolve(JSObject().put("ok", false)); return }
+        ioExecutor.execute {
+            try {
+                val bytes = Base64.decode(chunk, Base64.DEFAULT)
+                synchronized(session) { session.out.write(bytes); session.bytes += bytes.size }
+                call.resolve(JSObject().put("ok", true))
+            } catch (_: Exception) {
+                call.resolve(JSObject().put("ok", false))
+            }
+        }
+    }
+
+    @PluginMethod
+    fun saveVideoFinish(call: PluginCall) {
+        val id = call.getString("sessionId") ?: ""
+        val expected = call.getLong("expectedBytes") ?: -1L
+        val session = videoSaveSessions.remove(id)
+        if (session == null) { call.resolve(JSObject().put("saved", false)); return }
+        ioExecutor.execute {
+            var saved = false
+            try {
+                synchronized(session) { session.out.flush(); session.out.close() }
+                saved = session.bytes > 0 && (expected <= 0 || session.bytes == expected)
+                if (saved && session.uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                    saved = context.contentResolver.update(session.uri, values, null, null) > 0
+                }
+                if (saved && session.file != null) {
+                    MediaScannerConnection.scanFile(context, arrayOf(session.file.absolutePath), null, null)
+                }
+                if (!saved) {
+                    try { session.uri?.let { context.contentResolver.delete(it, null, null) } } catch (_: Exception) {}
+                    try { session.file?.delete() } catch (_: Exception) {}
+                }
+            } catch (_: Exception) { saved = false }
+            call.resolve(JSObject().put("saved", saved).put("bytes", session.bytes))
         }
     }
 

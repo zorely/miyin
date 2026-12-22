@@ -37,9 +37,9 @@ const read = (path: string) => readFileSync(path, 'utf8');
 describe('v2.7 version', () => {
   it('versionCode 1 / 2.7 everywhere', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 27');
-    expect(gradle).toContain('versionName "1.0.26"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
+    expect(gradle).toContain('versionCode 28');
+    expect(gradle).toContain('versionName "1.0.27"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.27');
   });
 });
 

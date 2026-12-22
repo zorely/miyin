@@ -6,11 +6,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷你展開', () => {
   it('version 1.0.19 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.26');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.27');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.26"');
-    expect(g).toContain('versionCode 27');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
+    expect(g).toContain('versionName "1.0.27"');
+    expect(g).toContain('versionCode 28');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.27');
   });
 
   it('淡粉封面主色面積加權，不被小塊飽和紅染成深紅', () => {
@@ -63,7 +63,7 @@ describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷
     expect(np).toContain('data-np-karaoke-mic-btn');
     expect(np).toContain('data-np-karaoke-slider');
     expect(np).toContain('writing-mode: vertical-lr');
-    expect(np).toContain('plugins.setKaraokeStrength(1 - vocal / 100)');
+    expect(np).toContain('player.setKaraokeVocalPct');
   });
 
   it('自拍即唱全屏前鏡頭歌詞下方紅錄製鈕', () => {

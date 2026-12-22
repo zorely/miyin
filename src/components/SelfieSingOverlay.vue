@@ -2,14 +2,13 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { echoSystem } from '@/native/echoSystem';
 import { usePlayerStore } from '@/stores/player';
-import { usePluginsStore } from '@/stores/plugins';
+import { formatQualityPillLabel } from '@/services/playback/hiResBadge';
 
 // 1.0.17 自拍即唱：全屏前鏡頭、歌詞疊在下方、歌詞下方紅色錄製鈕。
 // 錄製用 MediaRecorder（鏡頭＋麥克風），停止後可預覽／儲存影片。
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 const player = usePlayerStore();
-const plugins = usePluginsStore();
 
 const videoRef = ref<HTMLVideoElement | null>(null);
 const errorText = ref('');
@@ -18,17 +17,8 @@ const recordedUrl = ref('');
 const elapsedSec = ref(0);
 const hasStream = ref(false);
 const requesting = ref(false);
-// 1.0.22 拍攝畫質選擇＋焦距（變焦）調整＋錄完保存／拍下一個
-type SelfieQuality = '480p' | '720p' | '1080p';
-const QUALITY_PRESETS: Record<SelfieQuality, { width: number; height: number; bitrate: number; label: string }> = {
-  '480p': { width: 854, height: 480, bitrate: 2_500_000, label: '480p' },
-  '720p': { width: 1280, height: 720, bitrate: 5_000_000, label: '720p' },
-  '1080p': { width: 1920, height: 1080, bitrate: 10_000_000, label: '1080p' },
-};
-const quality = ref<SelfieQuality>(
-  (typeof localStorage !== 'undefined' &&
-    (localStorage.getItem('mein-selfie-quality') as SelfieQuality)) || '720p',
-);
+// 1.0.27 默認 1080P 錄製，不再選畫質、畫面上不標示。
+const QUALITY_PRESET = { width: 1920, height: 1080, bitrate: 10_000_000 };
 const zoom = ref(1);
 const nativeZoomSupported = ref(false);
 const savedOnce = ref(false);
@@ -46,8 +36,20 @@ const trimStartSec = ref(0);
 const trimEndSec = ref(0);
 const recordedDurationSec = ref(0);
 const processing = ref(false);
-const vocalPct = ref(Number(localStorage.getItem('mein-karaoke-vocal-pct') ?? 100) || 100);
+const vocalPct = computed(() => player.karaokeVocalPct);
 const vocalOpen = ref(false);
+// 1.0.27 焦距選好自動隱藏、右上叉叉一併隱藏；點畫面再顯示，錄製中隱藏。
+const controlsVisible = ref(true);
+let controlsTimer: ReturnType<typeof setTimeout> | null = null;
+function showControls(autoHide = true) {
+  controlsVisible.value = true;
+  if (controlsTimer) clearTimeout(controlsTimer);
+  if (autoHide) controlsTimer = setTimeout(() => { controlsVisible.value = false; }, 2500);
+}
+function onStageTap() {
+  if (controlsVisible.value) { controlsVisible.value = false; if (controlsTimer) clearTimeout(controlsTimer); }
+  else showControls();
+}
 let recordedBlob: Blob | null = null;
 let stream: MediaStream | null = null;
 let recorder: MediaRecorder | null = null;
@@ -67,10 +69,30 @@ const activeLyricIndex = computed(() => {
 const visibleLyrics = computed(() => {
   const lines = player.lyrics.lines;
   const idx = activeLyricIndex.value;
+  const now = player.currentTimeMs;
   return [idx - 1, idx, idx + 1]
     .filter((i) => i >= 0 && i < lines.length)
-    .map((i) => ({ i, text: lines[i].text, translation: lines[i].translation || '', active: i === idx }));
+    .map((i) => {
+      const line = lines[i];
+      // 1.0.27 錄播逐字歌詞變色：有逐字時間用逐字，否則依行時長均分到字
+      let words = line.words?.length ? line.words : null;
+      if (!words && i === idx && line.text) {
+        const end = line.endMs > line.startMs ? line.endMs : (lines[i + 1]?.startMs || line.startMs + 3000);
+        const chars = Array.from(line.text);
+        const each = Math.max(60, (end - line.startMs) / Math.max(1, chars.length));
+        words = chars.map((text, k) => ({ text, startMs: line.startMs + k * each, durationMs: each }));
+      }
+      return {
+        i, text: line.text, translation: line.translation || '', active: i === idx,
+        words: (words || []).map((w) => ({
+          text: w.text,
+          sung: now >= w.startMs + (w.durationMs || 0),
+          current: now >= w.startMs && now < w.startMs + (w.durationMs || 0),
+        })),
+      };
+    });
 });
+const specLabel = computed(() => formatQualityPillLabel(player.displayAudioSpec));
 const elapsedLabel = computed(() => {
   const m = Math.floor(elapsedSec.value / 60);
   const s = elapsedSec.value % 60;
@@ -95,7 +117,7 @@ async function startCamera() {
       errorText.value = '無法開啟前鏡頭，請允許相機與麥克風權限';
       return;
     }
-    const preset = QUALITY_PRESETS[quality.value];
+    const preset = QUALITY_PRESET;
     // 1.0.24 自拍黑屏根因之一：直式前鏡頭卻要求橫式 1920x1080，
     // 部分裝置回黑幀。改直式約束（寬高互換）。
     const videoConstraints: MediaTrackConstraints = {
@@ -187,16 +209,7 @@ async function applyZoom() {
 function onZoomInput(event: Event) {
   zoom.value = Number((event.target as HTMLInputElement).value);
   void applyZoom();
-}
-async function setQuality(next: SelfieQuality) {
-  if (recording.value || quality.value === next) return;
-  quality.value = next;
-  try { localStorage.setItem('mein-selfie-quality', next); } catch { /* ignore */ }
-  // 換畫質重開鏡頭套用新解析度約束
-  stream?.getTracks().forEach((track) => track.stop());
-  stream = null;
-  hasStream.value = false;
-  await startCamera();
+  showControls(); // 選好焦距後自動隱藏
 }
 const saving = ref(false);
 function makeImpulse(ctx: AudioContext, seconds: number, decay: number) {
@@ -249,7 +262,7 @@ async function processRecording(): Promise<Blob> {
   } else gain.connect(dest);
   const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
   const mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: QUALITY_PRESETS[quality.value].bitrate });
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: QUALITY_PRESET.bitrate });
   const out: Blob[] = [];
   rec.ondataavailable = (e) => { if (e.data.size) out.push(e.data); };
   const done = new Promise<Blob>((res) => { rec.onstop = () => res(new Blob(out, { type: mime })); });
@@ -294,9 +307,8 @@ async function saveRecording() {
   }
 }
 function onVocalInput(event: Event) {
-  vocalPct.value = Number((event.target as HTMLInputElement).value);
-  try { localStorage.setItem('mein-karaoke-vocal-pct', String(vocalPct.value)); } catch { /* ignore */ }
-  void plugins.setKaraokeStrength(1 - vocalPct.value / 100);
+  // 1.0.27 與伴奏合併：滑到底伴奏、滑到頂原唱（共用狀態）
+  player.setKaraokeVocalPct(Number((event.target as HTMLInputElement).value));
 }
 async function shootNext() {
   // 拍下一個：清掉上一段預覽，回到前鏡頭待錄（串流還活著就直接接回）
@@ -328,7 +340,7 @@ function startRecording() {
   savedOnce.value = false;
   try {
     recorder = new MediaRecorder(stream, {
-      videoBitsPerSecond: QUALITY_PRESETS[quality.value].bitrate,
+      videoBitsPerSecond: QUALITY_PRESET.bitrate,
     });
   } catch {
     errorText.value = '此裝置不支援錄製';
@@ -347,6 +359,7 @@ function startRecording() {
   };
   recorder.start(250);
   recording.value = true;
+  controlsVisible.value = false;
   elapsedSec.value = 0;
   timer = setInterval(() => { elapsedSec.value += 1; if (elapsedSec.value >= MAX_RECORD_SEC) stopRecording(); }, 1000);
 }
@@ -368,7 +381,7 @@ function close() {
 watch(
   () => props.open,
   (open) => {
-    if (open) void startCamera();
+    if (open) { showControls(); void startCamera(); }
     else stopCamera();
   },
 );
@@ -376,7 +389,7 @@ onUnmounted(stopCamera);
 </script>
 
 <template>
-  <div v-if="open" class="selfie-sing" data-selfie-sing>
+  <div v-if="open" class="selfie-sing" data-selfie-sing @click.self="onStageTap">
     <video
       v-if="!recordedUrl"
       v-show="hasStream"
@@ -403,7 +416,7 @@ onUnmounted(stopCamera);
          placeholder 不顯示，空 recordedUrl 的 video 反而渲染（灰黑＋巨大
          播放三角＋圖片圖示）蓋住前鏡頭。改 v-else-if 有錄影才顯示。 -->
     <video v-else-if="recordedUrl" :src="recordedUrl" class="selfie-sing-video" controls playsinline data-selfie-recorded-video />
-    <button type="button" class="selfie-sing-close am-tap" aria-label="關閉自拍即唱" @click="close">✕</button>
+    <button v-show="controlsVisible" type="button" class="selfie-sing-close am-tap" data-selfie-close-btn aria-label="關閉自拍即唱" @click="close">✕</button>
     <div v-if="recording" class="selfie-sing-timer tabular-nums">● {{ elapsedLabel }} / 1:00</div>
     <!-- 1.0.26 Apple Sing 式小封面＋歌名歌手（左側，融在畫面上無背景框） -->
     <div class="selfie-sing-song" data-selfie-song-header>
@@ -411,46 +424,28 @@ onUnmounted(stopCamera);
       <div class="selfie-sing-song-text">
         <strong>{{ player.currentDisplayTitle }}</strong>
         <span>{{ player.currentDisplayArtist }}</span>
+        <!-- 1.0.27 規格在歌手下 -->
+        <small v-if="specLabel" class="selfie-sing-spec" data-selfie-spec>{{ specLabel }}</small>
       </div>
     </div>
-    <!-- 1.0.22 畫質選擇＋焦距調整 -->
-    <div v-if="!recordedUrl" class="selfie-sing-camera-controls" data-selfie-camera-controls>
-      <div class="selfie-sing-quality" role="group" aria-label="拍攝畫質">
-        <button
-          v-for="q in (['480p', '720p', '1080p'] as const)"
-          :key="q"
-          type="button"
-          class="selfie-sing-quality-btn am-tap"
-          :class="{ 'is-on': quality === q }"
-          :disabled="recording"
-          :data-selfie-quality="q"
-          @click="setQuality(q)"
-        >{{ q }}</button>
-      </div>
+    <!-- 1.0.27 只留焦距（選好自動隱藏），畫質默認 1080P 不顯示 -->
+    <div v-if="!recordedUrl && controlsVisible" class="selfie-sing-camera-controls" data-selfie-camera-controls>
       <label class="selfie-sing-zoom">
-        <span>焦距 {{ zoom.toFixed(1) }}x{{ nativeZoomSupported ? '' : '（預覽）' }}</span>
-        <input
-          type="range"
-          min="1"
-          max="3"
-          step="0.1"
-          :value="zoom"
-          data-selfie-zoom-slider
-          aria-label="焦距調整"
-          @input="onZoomInput"
-        />
+        <span>焦距 {{ zoom.toFixed(1) }}x</span>
+        <input type="range" min="1" max="3" step="0.1" :value="zoom" data-selfie-zoom-slider aria-label="焦距調整" @input="onZoomInput" @click.stop />
       </label>
     </div>
-    <div class="selfie-sing-bottom">
-      <div class="selfie-sing-lyrics">
+      <!-- 1.0.27 歌詞在標題區塊下 -->
+    <div v-if="!recordedUrl" class="selfie-sing-lyrics" data-selfie-lyrics>
         <p v-if="errorText" class="selfie-sing-error">{{ errorText }}</p>
         <p
           v-for="line in visibleLyrics"
           :key="line.i"
           :class="{ 'is-active': line.active }"
-        >{{ line.text }}<small v-if="line.translation" class="selfie-sing-translation">{{ line.translation }}</small></p>
+        ><template v-if="line.active && line.words.length"><span v-for="(w, wi) in line.words" :key="wi" class="selfie-sing-word" :class="{ 'is-sung': w.sung, 'is-current': w.current }">{{ w.text }}</span></template><template v-else>{{ line.text }}</template><small v-if="line.translation" class="selfie-sing-translation">{{ line.translation }}</small></p>
         <p v-if="!errorText && !visibleLyrics.length" class="is-active">{{ player.currentDisplayTitle }}</p>
       </div>
+    <div class="selfie-sing-bottom">
       <button
         type="button"
         class="selfie-sing-record am-tap"
@@ -536,10 +531,11 @@ onUnmounted(stopCamera);
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.72) 0%, transparent 100%);
 }
 .selfie-sing-song { position:absolute; left:20px; top:38%; z-index:3; display:flex; gap:10px; align-items:center; text-shadow:0 1px 8px rgba(0,0,0,.7); }
-.selfie-sing-song-cover { width:52px; height:52px; border-radius:8px; object-fit:cover; }
+.selfie-sing-song-cover { width:64px; height:64px; border-radius:8px; object-fit:cover; }
 .selfie-sing-song-text { display:flex; flex-direction:column; color:#fff; }
 .selfie-sing-song-text strong { font-size:17px; } .selfie-sing-song-text span { font-size:14px; opacity:.85; }
-.selfie-sing-lyrics { text-align: left; align-self: stretch; min-height: 96px; }
+.selfie-sing-lyrics { position:absolute; left:20px; right:96px; top:calc(38% + 92px); z-index:3; text-align:left; min-height:96px; }
+.selfie-sing-spec { font-size:12.5px; opacity:.8; margin-top:2px; }
 .selfie-sing-translation { display:block; font-size:14px; font-weight:500; opacity:.75; margin-top:2px; }
 .selfie-sing-vocal { position:absolute; right:18px; bottom:calc(max(var(--safe-bottom,0px),20px) + 8px); z-index:6; display:flex; flex-direction:column; align-items:center; gap:10px; }
 .selfie-sing-vocal-btn { width:52px; height:76px; border-radius:999px; border:0; background:#fff; font-size:22px; }
@@ -557,6 +553,9 @@ onUnmounted(stopCamera);
 }
 .selfie-sing-lyrics p.is-active { font-size: 24px; font-weight: 800; color: #fff; }
 .selfie-sing-error { color: #ffb3ab !important; }
+.selfie-sing-word { color: rgba(255,255,255,.45); transition: color 120ms linear; }
+.selfie-sing-word.is-sung { color: #ffd60a; }
+.selfie-sing-word.is-current { color: #fff; text-shadow: 0 0 14px rgba(255,214,10,.95), 0 1px 8px rgba(0,0,0,.7); }
 .selfie-sing-record {
   width: 72px; height: 72px; border-radius: 999px;
   border: 4px solid #fff; background: transparent;
@@ -583,13 +582,6 @@ onUnmounted(stopCamera);
   position: absolute; top: max(var(--safe-top, 0px), 16px); left: 16px; z-index: 3;
   display: flex; flex-direction: column; gap: 10px;
 }
-.selfie-sing-quality { display: flex; gap: 6px; }
-.selfie-sing-quality-btn {
-  padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.35);
-  background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 13px; font-weight: 600;
-}
-.selfie-sing-quality-btn.is-on { background: rgba(217, 164, 65, 0.35); border-color: #d9a441; color: #f7dc8f; }
-.selfie-sing-quality-btn:disabled { opacity: 0.45; }
 .selfie-sing-zoom {
   display: flex; align-items: center; gap: 8px; color: #fff; font-size: 12.5px;
   background: rgba(0, 0, 0, 0.45); border-radius: 999px; padding: 7px 14px;

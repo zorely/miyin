@@ -101,6 +101,7 @@ import {
   animatedArtworkVersion,
   ensureAnimatedArtworkLoaded,
   fetchAndCacheAnimatedArtwork,
+  animatedArtworkLookupForms,
   motionCoverPairForSong,
   pickMotionCoverSrc,
   type MotionCoverPair,
@@ -296,7 +297,7 @@ const coverSource = computed(() =>
 // 1.0.15 動態封面沒有就自動抓取、無需授權：切歌後本地無 tall/square、
 // 快取也沒有時，背景靜默抓一次（同專輯本 session 只試一次，失敗退
 // 靜態不打擾）；設定關閉動態封面/抓取時不抓。抓到後 pair 自動接上。
-const autoFetchTried = new Set<string>();
+const autoFetchTried = new Map<string, number>();
 watch(
   () => player.currentSong,
   (song) => {
@@ -306,13 +307,20 @@ watch(
     const album = String(song.album || '').trim();
     if (!artist || !album) return;
     const key = `${artist}|${album}`.toLowerCase();
-    if (autoFetchTried.has(key)) return;
-    void ensureAnimatedArtworkLoaded().then(() => {
+    // 1.0.27 檢測修：失敗不再整段 session 放棄，5 分鐘後可再試；
+    // 查詢形式含英文名/iTunes 補齊名，標籤名查不到換形式查。
+    const last = autoFetchTried.get(key) || 0;
+    if (Date.now() - last < 5 * 60 * 1000) return;
+    void ensureAnimatedArtworkLoaded().then(async () => {
       const pair = motionCoverPairFor(player.currentSong);
       if (pair.square || pair.tall) return;
-      if (autoFetchTried.has(key)) return;
-      autoFetchTried.add(key);
-      void fetchAndCacheAnimatedArtwork(artist, album).catch(() => undefined);
+      autoFetchTried.set(key, Date.now());
+      const forms = animatedArtworkLookupForms(song);
+      for (const a of forms.artists) {
+        for (const b of forms.albums) {
+          try { await fetchAndCacheAnimatedArtwork(a, b); return; } catch { /* 換形式再查 */ }
+        }
+      }
     });
   },
   { immediate: true },
@@ -1986,43 +1994,13 @@ const climaxBarStyle = computed(() => {
   };
 });
 
-// 1.0.17 K歌話筒圓鈕：點開垂直滑桿控人聲（上=人聲多=
- // 人聲消除 strength 低；下=伴奏為主）。
+// 1.0.17 K歌話筒圓鈕；1.0.27 與伴奏合併：共用 player.karaokeVocalPct，
+// 滑到底=伴奏、滑到頂=原唱、中間漸變人聲音量（沿用既有伴奏程式）。
 const karaokeSliderOpen = ref(false);
 const selfieSingOpen = ref(false);
-// 1.0.23 人聲滑桿拖不動根因：value 綁 karaokeState.strength 受控值，
-// 拖動每步都要等 pluginRuntime 非同步回寫才更新，thumb 被舊值拉回
-// 原位，看起來完全拖不動；加上 Android WebView 對 writing-mode
-// vertical 原生 range 支援不穩。修：本地樂觀值即時跟手顯示，
-// pointer 拖動以座標直接算百分比（不依賴原生垂直 range），
-// strength 延遲合併送出、放開立即送。
-const karaokeVocalLocal = ref<number | null>(null);
-// 1.0.25 初始顯示修正：無插件時 karaokeState 為 null，舊版預設
-// strength=1 顯示人聲 0%（與實際原唱相反）。改記住上次人聲%，
-// 預設 100%（原唱），滑到底 0% 為伴奏。
-const karaokeVocalStored = ref(
-  Math.max(0, Math.min(100, Number(localStorage.getItem('mein-karaoke-vocal') ?? 100) || 0)),
-);
-const karaokeVocalPct = computed(() => karaokeVocalLocal.value ?? karaokeVocalStored.value);
-let karaokeCommitTimer: ReturnType<typeof setTimeout> | null = null;
-let karaokeClearTimer: ReturnType<typeof setTimeout> | null = null;
-function commitKaraokeVocal() {
-  if (karaokeVocalLocal.value === null) return;
-  const vocal = karaokeVocalLocal.value;
-  void plugins.setKaraokeStrength(1 - vocal / 100).then(() => {
-    if (karaokeClearTimer) clearTimeout(karaokeClearTimer);
-    karaokeClearTimer = setTimeout(() => {
-      if (karaokeVocalLocal.value === vocal) karaokeVocalLocal.value = null;
-    }, 600);
-  });
-}
+const karaokeVocalPct = computed(() => player.karaokeVocalPct);
 function setKaraokeVocal(vocal: number, immediate = false) {
-  karaokeVocalLocal.value = Math.max(0, Math.min(100, Math.round(vocal)));
-  karaokeVocalStored.value = karaokeVocalLocal.value;
-  try { localStorage.setItem('mein-karaoke-vocal', String(karaokeVocalLocal.value)); } catch { /* ignore */ }
-  if (karaokeCommitTimer) clearTimeout(karaokeCommitTimer);
-  if (immediate) commitKaraokeVocal();
-  else karaokeCommitTimer = setTimeout(commitKaraokeVocal, 120);
+  player.setKaraokeVocalPct(vocal, immediate);
 }
 function onKaraokeVocalInput(event: Event) {
   setKaraokeVocal(Number((event.target as HTMLInputElement).value));

@@ -4,9 +4,9 @@ const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.26 Apple Sing 自拍錄歌', () => {
   const s = read('src/components/SelfieSingOverlay.vue');
   it('版號 1.0.26 / 27', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.26');
-    expect(read('android/app/build.gradle')).toContain('versionName "1.0.26"');
-    expect(read('android/app/build.gradle')).toContain('versionCode 27');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.27');
+    expect(read('android/app/build.gradle')).toContain('versionName "1.0.27"');
+    expect(read('android/app/build.gradle')).toContain('versionCode 28');
   });
   it('全屏前鏡頭＋小封面標題＋歌詞翻譯疊加', () => {
     expect(s).toContain('data-selfie-song-header');
@@ -32,6 +32,6 @@ describe('1.0.26 Apple Sing 自拍錄歌', () => {
   });
   it('右下話筒人聲伴奏滑桿', () => {
     expect(s).toContain('data-selfie-vocal-slider');
-    expect(s).toContain('setKaraokeStrength(1 - vocalPct.value / 100)');
+    expect(s).toContain('player.setKaraokeVocalPct');
   });
 });

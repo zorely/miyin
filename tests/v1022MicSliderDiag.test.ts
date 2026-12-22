@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.24 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞標題列切換／話筒海報旁拍照發音旁', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.26');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.27');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.26"');
-    expect(g).toContain('versionCode 27');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
+    expect(g).toContain('versionName "1.0.27"');
+    expect(g).toContain('versionCode 28');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.27');
   });
 
   it('封面手勢排除話筒／滑桿／按鈕等互動元素，不誤觸診斷', () => {
@@ -96,10 +96,10 @@ describe('1.0.24 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞
   it('自拍拍攝畫質選擇與焦距調整', () => {
     const s = read('src/components/SelfieSingOverlay.vue');
     expect(s).toContain('data-selfie-camera-controls');
-    expect(s).toContain(':data-selfie-quality="q"');
-    expect(s).toContain("'480p': { width: 854, height: 480");
-    expect(s).toContain("'1080p': { width: 1920, height: 1080");
-    expect(s).toContain('videoBitsPerSecond: QUALITY_PRESETS[quality.value].bitrate');
+    expect(s).not.toContain('data-selfie-quality'); // 1.0.27 默認1080P不選
+    expect(s).not.toContain('480p');
+    expect(s).toContain('width: 1920, height: 1080');
+    expect(s).toContain('videoBitsPerSecond: QUALITY_PRESET.bitrate');
     expect(s).toContain('data-selfie-zoom-slider');
     expect(s).toContain('function onZoomInput(event: Event)');
     expect(s).toContain('advanced: [{ zoom: zoom.value }');

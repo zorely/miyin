@@ -102,7 +102,11 @@ object MotionCover {
             "music", "download", "downloads", "dcim", "movies", "movie",
             "video", "videos", "camera", "pictures", "根目錄",
         )
-        if (folder.length >= 2 && folder !in generic && base.contains(folder)) return true
+        // 1.0.27 分隔符差異（底線/連字號/空格/括號）正規化後再比，
+        // 專輯名命名的影片才檢測得到；任意影片仍不用。
+        fun norm(v: String) = v.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), "")
+        val folderNorm = norm(folder)
+        if (folderNorm.length >= 2 && folder !in generic && norm(base).contains(folderNorm)) return true
         return false
     }
 
@@ -176,7 +180,10 @@ object MotionCover {
             return true
         }
         val tokens = base.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
-        return tokens.any { it in setOf("cover", "artwork", "animated") }
+        if (tokens.any { it in setOf("cover", "artwork", "animated", "motion", "front", "folder") }) return true
+        val joined = tokens.joinToString("")
+        return listOf("animatedartwork", "motioncover", "albumcover", "coverart", "animatedcover")
+            .any { joined.contains(it) }
     }
 
     /**

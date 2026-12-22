@@ -168,8 +168,12 @@ function selectSpatialSubTab(id: SpatialSubTab) {
 }
 
 async function onSelectSongEffect(id: SongEffectId) {
-  // Always allow immediate preemption so weak-network switches can be superseded or reverted to 原聲 immediately
+  // 1.0.27 伴奏與話筒滑桿合併：面板選伴奏=滑桿到底 0%，
+  // 原聲/人聲=滑桿到頂 100%，兩邊同步同一狀態。
+  if (id === 'accompany') player.syncKaraokeVocalPct(0);
+  else if (id === 'off' || id === 'vocal') player.syncKaraokeVocalPct(100);
   await player.applySongEffect(id);
+  if (id === 'accompany') player.syncKaraokeVocalPct(0);
 }
 
 function onCancelSongEffectSwitch() {

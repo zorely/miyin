@@ -162,16 +162,33 @@ export function parseLrcText(
     if (!bucket.includes(content)) bucket.push(content);
     entries.set(startMs, bucket);
   });
+  // 1.0.27 翻譯錯位修：翻譯/發音 LRC 時間戳常與原文差數十至
+  // 數百毫秒（或只到秒），舊版只認完全相同時間戳，翻譯被拆成
+  // 獨立行、整首錯位。改配到最近的原文行（容差 1.5 秒）。
+  const mainTimes = Array.from(entries.keys()).sort((a, b) => a - b);
+  const nearestMainTime = (startMs: number): number | null => {
+    let best: number | null = null;
+    let bestDiff = Infinity;
+    for (const t of mainTimes) {
+      const diff = Math.abs(t - startMs);
+      if (diff < bestDiff) { bestDiff = diff; best = t; }
+      if (t > startMs && diff > bestDiff) break;
+    }
+    return best !== null && bestDiff <= 1500 ? best : null;
+  };
   if (translationLrc) {
     parseTimestampedMap(translationLrc, (startMs, content) => {
-      const bucket = entries.get(startMs) ?? [];
+      const target = nearestMainTime(startMs);
+      if (target === null) return;
+      const bucket = entries.get(target) ?? [];
       if (!bucket.includes(content)) bucket.push(content);
-      entries.set(startMs, bucket);
+      entries.set(target, bucket);
     });
   }
   if (romanizationLrc) {
     parseTimestampedMap(romanizationLrc, (startMs, content) => {
-      if (!romaMap.has(startMs)) romaMap.set(startMs, content);
+      const target = nearestMainTime(startMs);
+      if (target !== null && !romaMap.has(target)) romaMap.set(target, content);
     });
   }
 

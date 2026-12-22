@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.24 規格緊跟歌名右邊／人聲滑桿可拖動', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.26');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.27');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.26"');
-    expect(g).toContain('versionCode 27');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.26');
+    expect(g).toContain('versionName "1.0.27"');
+    expect(g).toContain('versionCode 28');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.27');
   });
   it('歌名欄貼合內容寬，規格欄緊跟其右', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
@@ -26,7 +26,7 @@ describe('1.0.24 規格緊跟歌名右邊／人聲滑桿可拖動', () => {
   });
   it('人聲滑桿本地樂觀值＋pointer 拖動，不被受控值拉回', () => {
     const np = read('src/components/NowPlayingSheet.vue');
-    expect(np).toContain('karaokeVocalLocal');
+    expect(np).toContain('player.karaokeVocalPct');
     expect(np).toContain('function onKaraokeSliderPointer(event: PointerEvent)');
     expect(np).toContain('setPointerCapture');
     expect(np.split('@pointerdown.stop="onKaraokeSliderPointer"').length - 1).toBe(3);

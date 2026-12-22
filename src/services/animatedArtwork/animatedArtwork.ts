@@ -756,10 +756,15 @@ export function isExplicitLocalMotionCover(src: string, album: string): boolean 
   const base = name.replace(/\.[^.]+$/, '').trim().toLowerCase();
   if (['cover', 'folder', 'artwork', 'animated', 'motion', 'front', 'tall', 'square'].includes(base)) return true;
   const tokens = base.split(/[^a-z0-9]+/).filter(Boolean);
-  if (tokens.some((t) => ['cover', 'artwork', 'animated'].includes(t))) return true;
+  if (tokens.some((t) => ['cover', 'artwork', 'animated', 'motion', 'front', 'folder'].includes(t))) return true;
+  // 1.0.27 連寫命名（animatedartwork／motioncover／albumcover／coverart）
+  const joined = tokens.join('');
+  if (['animatedartwork', 'motioncover', 'albumcover', 'coverart', 'animatedcover'].some((k) => joined.includes(k))) return true;
   if (tokens.some((t) => ['tall', 'square'].includes(t)) && tokens.length <= 3) return true;
   const albumCore = artworkAlbumCore(album || '');
-  if (albumCore.length >= 2 && normalizeArtworkName(base).includes(albumCore)) return true;
+  // 1.0.27 分隔符差異（底線/連字號/空格）不該檢測不到：去空白再比
+  const baseNorm = normalizeArtworkName(base);
+  if (albumCore.length >= 2 && (baseNorm.includes(albumCore) || baseNorm.replace(/ /g, '').includes(albumCore.replace(/ /g, '')))) return true;
   return false;
 }
 

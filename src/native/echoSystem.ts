@@ -437,6 +437,9 @@ export interface EchoSystemPluginInterface {
   }>;
   saveImageToGallery(options: { base64Image: string; fileName?: string }): Promise<{ saved: boolean }>;
   saveVideoToGallery(options: { base64Video: string; fileName?: string; mimeType?: string }): Promise<{ saved: boolean }>;
+  saveVideoBegin(options: { fileName?: string; mimeType?: string }): Promise<{ sessionId?: string; saved?: boolean; message?: string }>;
+  saveVideoAppend(options: { sessionId: string; base64Chunk: string }): Promise<{ ok: boolean }>;
+  saveVideoFinish(options: { sessionId: string; expectedBytes?: number }): Promise<{ saved: boolean; bytes?: number; message?: string }>;
   shareImage(options: { base64Image: string; title?: string }): Promise<{ launched: boolean; message?: string }>;
   shareQrToWeChat(options: { base64Image: string }): Promise<{ launched: boolean; message?: string }>;
   startAudioMatchCapture(options?: {
@@ -1308,21 +1311,28 @@ export const echoSystem = {
     return false;
   },
 
-  // 1.0.25 自拍錄歌保存走原生 MediaStore（WebView download 連結無效）
+  // 1.0.27 保存相冊根因修：舊版整段影片 base64 一次過橋，1080P
+  // 一分鐘可達數十 MB，易失敗/被截斷。改 512KB 分塊寫入 MediaStore，
+  // 原生核實寫入位元組後才回成功。Android 10+ 寫自己建立的
+  // MediaStore 項目免權限；舊版由原生申請 WRITE_EXTERNAL_STORAGE。
   async saveVideoToGallery(blob: Blob, fileName: string): Promise<boolean> {
     if (Capacitor.isNativePlatform()) {
-      const buf = new Uint8Array(await blob.arrayBuffer());
-      let binary = '';
-      const CHUNK = 0x8000;
-      for (let i = 0; i < buf.length; i += CHUNK) {
-        binary += String.fromCharCode(...buf.subarray(i, i + CHUNK));
-      }
-      const res = await EchoSystemNative.saveVideoToGallery({
-        base64Video: btoa(binary),
-        fileName,
-        mimeType: blob.type || 'video/mp4',
-      }).catch(() => ({ saved: false }));
-      return Boolean(res?.saved);
+      try {
+        const begin = await EchoSystemNative.saveVideoBegin({ fileName, mimeType: blob.type || 'video/mp4' });
+        if (!begin?.sessionId) return false;
+        const CHUNK = 512 * 1024;
+        for (let off = 0; off < blob.size; off += CHUNK) {
+          const buf = new Uint8Array(await blob.slice(off, off + CHUNK).arrayBuffer());
+          let binary = '';
+          for (let i = 0; i < buf.length; i += 0x8000) {
+            binary += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+          }
+          const res = await EchoSystemNative.saveVideoAppend({ sessionId: begin.sessionId, base64Chunk: btoa(binary) });
+          if (!res?.ok) return false;
+        }
+        const fin = await EchoSystemNative.saveVideoFinish({ sessionId: begin.sessionId, expectedBytes: blob.size });
+        return Boolean(fin?.saved);
+      } catch { return false; }
     }
     if (typeof document !== 'undefined') {
       const url = URL.createObjectURL(blob);
