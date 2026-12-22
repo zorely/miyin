@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.5 各介面各自佈局', () => {
   it('版號 1.0.10 / versionCode 13', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.13');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.14');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.13"');
-    expect(g).toContain('versionCode 14');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.13');
+    expect(g).toContain('versionName "1.0.14"');
+    expect(g).toContain('versionCode 15');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.14');
   });
   it('控制區入流、HUD 隱藏退出流，不共用猜測預留', () => {
     const np = read('src/components/NowPlayingSheet.vue');

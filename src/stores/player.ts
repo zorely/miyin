@@ -414,7 +414,12 @@ export const usePlayerStore = defineStore('player', () => {
 
   const lyrics = computed<ParsedLyrics>(() => {
     const raw = rawLyrics.value;
-    if (!settingsStore.lyricsToTraditional || raw.lines.length === 0) return raw;
+    // 1.0.14 繁體介面歌詞一律繁體：zh-TW 不受開關保存值影響，
+    // 不再出現作词/习惯了孤单等簡體歌詞。
+    const wantTraditional =
+      settingsStore.lyricsToTraditional ||
+      resolveEffectiveLocale(settingsStore.locale) === 'zh-TW';
+    if (!wantTraditional || raw.lines.length === 0) return raw;
     // Track dictionary readiness so this recomputes once the lazy
     // OpenCC chunk arrives; until then show the original text.
     void zhConvertVersion.value;

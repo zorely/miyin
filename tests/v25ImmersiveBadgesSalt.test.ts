@@ -114,8 +114,8 @@ describe('v2.5 wiring', () => {
   });
   it('version 90 / 2.6.1', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 14');
-    expect(gradle).toContain('versionName "1.0.13"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.13');
+    expect(gradle).toContain('versionCode 15');
+    expect(gradle).toContain('versionName "1.0.14"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.14');
   });
 });

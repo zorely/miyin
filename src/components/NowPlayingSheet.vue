@@ -5720,3 +5720,29 @@ onUnmounted(() => {
   background: linear-gradient(to bottom, transparent 0, rgba(10, 8, 10, 0.55) 34%, rgba(10, 8, 10, 0.88) 100%);
 }
 </style>
+
+<style>
+/* ===== 1.0.14 方形封面放大居中 =====
+   根因：舞台左右 padding 28px＋歌詞預留高＋封面容器底部留白，
+   量測框邊長被容器高壓小、視覺置頂。修：左右 padding 收至
+   20px、間距收斂、容器不留底部白，封面邊長吃滿容器寬高
+   較小者（上限 640px），水平垂直居中，歌詞保留完整行。 */
+.np-content:not(.is-immersive) .np-cover-stage {
+  padding-left: 20px; padding-right: 20px; gap: 8px;
+  justify-content: center;
+}
+.np-content:not(.is-immersive) .np-artwork-wrap {
+  flex: 1 1 0; min-height: 0; width: 100%;
+  display: flex; align-items: center; justify-content: center;
+  padding-bottom: 0; container-type: size;
+}
+.np-content:not(.is-immersive) .np-artwork-slot {
+  width: min(100cqw, 100cqh, 640px);
+  height: min(100cqw, 100cqh, 640px);
+  max-width: 100%; max-height: 100%;
+  margin-inline: auto; flex: none;
+}
+.np-content:not(.is-immersive) .np-cover-lyrics {
+  min-height: clamp(52px, 7.5dvh, 72px);
+}
+</style>

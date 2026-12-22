@@ -240,13 +240,20 @@ function scheduleHudAutoHide() {
     if (!scrubbing.value) {
       hudVisible.value = false;
     }
-  }, 3000);
+  }, 2500);
 }
 
 function revealHud(autoHide = true) {
   hudVisible.value = true;
   if (autoHide) scheduleHudAutoHide();
   else clearHudTimer();
+}
+
+// 1.0.14 根層點按只負責喚出：舊版根層 @click 無條件 revealHud，
+ // 歌詞 tap-blank 的 toggleHud 隱藏後事件冒泡到根層立刻又喚出，
+ // 左上/右上/浮條永遠隱藏不了。
+function onRootTap() {
+  if (!hudVisible.value) revealHud(true);
 }
 
 function toggleHud() {
@@ -656,7 +663,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div v-if="player.currentSong" class="ls-root" :class="{ 'is-hud-hidden': !hudVisible }" data-landscape-studio @click="revealHud(true)">
+  <div v-if="player.currentSong" class="ls-root" :class="{ 'is-hud-hidden': !hudVisible }" data-landscape-studio @click="onRootTap">
     <!-- Minimal Auto-Hiding Corner Capsule HUD (ZERO center top-bar occlusion!) -->
     <div
       class="ls-corner-hud"
@@ -1802,5 +1809,61 @@ onUnmounted(() => {
 }
 @media (min-width: 900px) {
   .ls-compact-deck { padding: 8px 20px; }
+}
+
+/* ===== 1.0.14 橫屏浮條像 Apple 縮小（真單行薄條）=====
+   根因：舊覆寫層選擇器權重更高（> div:nth-of-type(2)／
+   > div:has(> .np-capsule)），1.0.13 單行規則被蓋掉，歌手與
+   規格被擠到第二列，再被 translateY 推出浮條外（歌手被切）。
+   修：本層用雙 class 提高權重一次定案——浮條固定 58px 單行，
+   歌名（列1靠下）／歌手（列2靠上）疊在條內左欄，進度／規格／
+   傳輸跨兩列垂直置中同行，無 transform 硬湊。 */
+.ls-compact-deck.ls-compact-deck {
+  height: 58px; box-sizing: border-box;
+  grid-template-columns: minmax(130px, 0.9fr) minmax(180px, 1.7fr) auto auto;
+  grid-template-rows: 1fr 1fr;
+  column-gap: clamp(12px, 2vw, 24px); row-gap: 0;
+  padding: 6px 18px; border-radius: 999px; align-items: center;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-title {
+  grid-column: 1; grid-row: 1; align-self: end; transform: none; min-width: 0;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-title .title-badge-row__title {
+  font-size: 14px; line-height: 1.25;
+}
+.ls-compact-deck.ls-compact-deck > div.ls-deck-artist {
+  grid-column: 1; grid-row: 2; align-self: start; transform: none; min-width: 0;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-artist button {
+  font-size: 11.5px; line-height: 1.3;
+}
+.ls-compact-deck.ls-compact-deck .ls-scrub-block {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center;
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+}
+.ls-compact-deck.ls-compact-deck .ls-scrub-hit { flex: 1; min-width: 0; margin-top: 0; padding: 8px 0; }
+.ls-compact-deck.ls-compact-deck .ls-scrub-times { display: contents; font-size: 11px; }
+.ls-compact-deck.ls-compact-deck .ls-scrub-times span:first-child { order: -1; }
+.ls-compact-deck.ls-compact-deck > div.ls-deck-spec {
+  grid-column: 3; grid-row: 1 / span 2; align-self: center;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-spec .np-capsule { padding: 3px 9px; font-size: 10.5px; }
+.ls-compact-deck.ls-compact-deck .ls-transport-row {
+  grid-column: 4; grid-row: 1 / span 2; align-self: center;
+  width: auto; margin-top: 0; justify-content: flex-end; gap: 2px;
+}
+.ls-compact-deck.ls-compact-deck .ls-mini-btn { width: 34px; height: 34px; }
+.ls-compact-deck.ls-compact-deck .ls-play-btn { width: 42px; height: 42px; }
+.ls-compact-deck.ls-compact-deck [data-landscape-badges],
+.ls-compact-deck.ls-compact-deck .spectrum-bars { display: none; }
+@media (max-width: 899px) {
+  .ls-compact-deck.ls-compact-deck {
+    height: 54px; padding: 5px 14px;
+    grid-template-columns: minmax(96px, 0.85fr) minmax(130px, 1.5fr) auto;
+  }
+  .ls-compact-deck.ls-compact-deck > div.ls-deck-spec { display: none; }
+  .ls-compact-deck.ls-compact-deck .ls-transport-row { grid-column: 3; }
+  .ls-compact-deck.ls-compact-deck .ls-mini-btn { width: 30px; height: 30px; }
+  .ls-compact-deck.ls-compact-deck .ls-play-btn { width: 38px; height: 38px; }
 }
 </style>

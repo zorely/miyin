@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 const ls = readFileSync('src/components/LandscapeStudioStage.vue', 'utf8');
 describe('1.0.13 橫屏浮條縮小變薄一行＋自動隱藏', () => {
-  it('版號 1.0.13 / versionCode 14', () => {
-    expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe('1.0.13');
+  it('版號 1.0.13 / versionCode 15', () => {
+    expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe('1.0.14');
     const g = readFileSync('android/app/build.gradle', 'utf8');
-    expect(g).toContain('versionName "1.0.13"');
-    expect(g).toContain('versionCode 14');
+    expect(g).toContain('versionName "1.0.14"');
+    expect(g).toContain('versionCode 15');
   });
   it('浮條單行薄條', () => {
     const tail = ls.slice(ls.indexOf('1.0.13 橫屏浮條'));
@@ -19,7 +19,7 @@ describe('1.0.13 橫屏浮條縮小變薄一行＋自動隱藏', () => {
     expect(ls).toContain(`class="ls-art-style-btn am-tap" :class="{ 'is-hidden': !hudVisible }"`);
     expect(ls).toContain('.ls-compact-deck.is-hidden');
     expect(ls).toContain('.ls-art-style-btn.is-hidden');
-    expect(ls).toContain('@click="revealHud(true)"');
+    expect(ls).toContain('@click="onRootTap"');
   });
   it('選單開著不隱藏', () => {
     expect(ls).toContain("lsMenuOpen.value || rightPane.value === 'queue'");

@@ -32,9 +32,9 @@ describe('1.0.9 離線橫幅不擋頂部按鈕', () => {
 
 describe('1.0.9 版號', () => {
   it('versionName 1.0.10 / versionCode 13', () => {
-    expect(pkg.version).toBe('1.0.13');
-    expect(gradle).toContain('versionCode 14');
-    expect(gradle).toContain('versionName "1.0.13"');
+    expect(pkg.version).toBe('1.0.14');
+    expect(gradle).toContain('versionCode 15');
+    expect(gradle).toContain('versionName "1.0.14"');
   });
 });
 
@@ -65,7 +65,7 @@ describe('1.0.9 橫屏右上按鈕列自動隱藏', () => {
   const ls = readFileSync('src/components/LandscapeStudioStage.vue', 'utf8');
   it('計時器不被 active/queue/offset 守衛擋住', () => {
     const fn = ls.slice(ls.indexOf('function scheduleHudAutoHide'), ls.indexOf('function revealHud'));
-    expect(fn).toContain('3000');
+    expect(fn).toContain('2500');
     expect(fn).not.toContain('!props.active');
     // 1.0.13：選單/待播清單開著時延後隱藏（不擋計時器排程本身）
     expect(fn).toContain("lsMenuOpen.value || rightPane.value === 'queue'");
