@@ -189,7 +189,7 @@ describe('v2.8.1 motion-cover wiring', () => {
     const scanner = read(
       'android/app/src/main/java/com/xhd2005/puretone/plugins/EchoSystemPlugin.kt',
     );
-    expect(scanner).toContain('MotionCover.inheritFolderCover(');
+    expect(scanner).toContain('MotionCover.inheritFolderPair(');
     expect(scanner).toContain('Size(1200, 1200)');
     expect(scanner).toContain('writeScaledJpeg(thumb, 480, 85, thumbTmp)');
   });
