@@ -865,22 +865,10 @@ onUnmounted(() => {
         <!-- Right Column (58%): Full-Height 120Hz Canvas Lyrics OR Queue -->
         <div class="ls-right-col">
           <!-- Duo 排版：左大封面＋左欄歌名歌手（只一處），右欄純歌詞；
-               右上只留星號與選單，不再重複歌名歌手。 -->
+               右上只留三點選單，不再重複歌名歌手。 -->
           <div class="ls-right-header" :class="{ 'is-hidden': !hudVisible && !lsMenuOpen }" data-landscape-right-header @click.stop>
             <div class="min-w-0 flex-1" />
-            <button
-              type="button"
-              class="ls-header-btn am-tap"
-              :aria-label="t('player.favorite')"
-              data-landscape-star-btn
-              @click="player.toggleFavorite(player.currentSong); revealHud(true)"
-            >
-              <Icon
-                :icon="player.isCurrentFavorite ? iconStarFilled : iconStar"
-                class="w-5 h-5"
-                :class="player.isCurrentFavorite ? 'text-[#ffd60a]' : 'text-white/90'"
-              />
-            </button>
+            <!-- 1.0.20 三點旁星號收藏鈕移除，只留三點；選單內「喜好」保留 -->
             <div class="relative shrink-0">
               <button
                 type="button"
@@ -2052,6 +2040,28 @@ onUnmounted(() => {
 /* 歌名右移一點點（歌手居中同步右移） */
 .ls-compact-deck.ls-compact-deck .ls-deck-title,
 .ls-compact-deck.ls-compact-deck > div.ls-deck-artist { margin-left: 8px; }
+
+/* ===== 1.0.20 浮條歌名歌手左對齊＋詞軸面板完整顯示 =====
+   歌名歌手：取代 1.0.16「歌手名居中」——歌手改靠左，歌名在上、
+   歌手在下，兩行左邊緣同為 margin-left:8px 對齊；規格兩行仍置中
+   （.ls-spec-row text-align:center 不動）。
+   詞軸面板根因：面板以詞軸按鈕左緣錨定（left:0）往右展開，
+   五鈕寬約 300px，但詞軸左緣距畫面右緣只剩工具列其餘按鈕寬，
+   +1s 被裁出右緣。修：改以詞軸按鈕右緣錨定（right:0）往左展開，
+   面板仍在詞軸下方、右緣不超出按鈕右緣，五鈕完整可見。 */
+.ls-compact-deck.ls-compact-deck .ls-deck-artist { justify-content: flex-start; }
+.ls-compact-deck.ls-compact-deck .ls-deck-artist button {
+  flex: 1 1 auto; max-width: 100%; text-align: left; margin-inline: 0;
+}
+.ls-compact-deck.ls-compact-deck .ls-deck-artist .title-badge-row__title,
+.ls-compact-deck.ls-compact-deck .ls-deck-artist [class*="marquee"] { text-align: left; }
+.ls-offset-panel {
+  left: auto;
+  right: 0;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+}
+.ls-offset-panel .ls-chip-pill { flex: 0 0 auto; padding: 0 10px; }
 </style>
 
 <style>

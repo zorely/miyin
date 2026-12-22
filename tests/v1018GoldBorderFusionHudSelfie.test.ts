@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.19 金邊毛玻璃／橫屏融合／右上隱藏／自拍權限', () => {
-  it('version 1.0.19 / versionCode 20', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.19');
+  it('version 1.0.19 / versionCode 21', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.20');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.19"');
-    expect(g).toContain('versionCode 20');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.19');
+    expect(g).toContain('versionName "1.0.20"');
+    expect(g).toContain('versionCode 21');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.20');
   });
 
   it('規格按定版圖：金邊毛玻璃白字，不是實心金', () => {

@@ -23,7 +23,7 @@ describe('1.0.8 橫屏 Duo 佈局', () => {
     expect(tail).toContain('.ls-cover-card::after');
     expect(tail).toContain('linear-gradient(90deg, transparent 76%');
     expect(ls).not.toContain('aria-label="Favorite"');
-    expect(ls).toContain('data-landscape-star-btn');
+    expect(ls).not.toContain('data-landscape-star-btn'); // 1.0.20 三點旁星號移除
     expect(ls).toContain('data-landscape-menu-btn');
     expect(ls).toContain('ls-art-style-btn');
   });

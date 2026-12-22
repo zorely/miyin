@@ -5,7 +5,12 @@ import { useSettingsStore, type LyricRenderMode } from '@/stores/settings';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import { advanceMonotonicLyricTime, findActiveLyricIndex } from '@/utils/lyricClock';
-import { lyricPaletteFromCover } from '@/utils/lyricPalette';
+import {
+  LYRIC_GRADIENT_TRANSITION_MS,
+  lyricPaletteFromCover,
+  pickRandomLyricHueOffset,
+  smoothLyricHueOffset,
+} from '@/utils/lyricPalette';
 import {
   computeDesiredScrollY,
   hitTestLyricLine,
@@ -98,6 +103,47 @@ let springTargetY = 0;
 let springVelocity = 0;
 let inertiaVelocity = 0; // px/sec after touch release
 let alphasConverging = false;
+
+// 1.0.20 當前歌詞行隨機漸變：換行時隨機挑色相偏移目標（封面主色
+// ±42°），1.4 秒 smoothstep 平滑過渡；灰階封面用隨機 fallback 色相。
+// 系統「減少動態效果」開啟時不漸變，維持封面主色。
+let gradientFromDeg = 0;
+let gradientToDeg = 0;
+let gradientStartAtMs = 0;
+let gradientFallbackHueDeg = Math.random() * 360;
+function gradientReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+function currentGradientOffsetDeg(nowMs: number): number {
+  if (gradientFromDeg === gradientToDeg) return gradientToDeg;
+  const progress = (nowMs - gradientStartAtMs) / LYRIC_GRADIENT_TRANSITION_MS;
+  if (progress >= 1) {
+    gradientFromDeg = gradientToDeg;
+    return gradientToDeg;
+  }
+  return smoothLyricHueOffset(gradientFromDeg, gradientToDeg, progress);
+}
+function gradientTransitioning(nowMs: number): boolean {
+  return (
+    gradientFromDeg !== gradientToDeg &&
+    nowMs - gradientStartAtMs < LYRIC_GRADIENT_TRANSITION_MS
+  );
+}
+function startNextLyricGradient(nowMs: number) {
+  if (gradientReducedMotion()) {
+    gradientFromDeg = 0;
+    gradientToDeg = 0;
+    return;
+  }
+  gradientFromDeg = currentGradientOffsetDeg(nowMs);
+  gradientToDeg = pickRandomLyricHueOffset(Math.random, gradientToDeg);
+  gradientStartAtMs = nowMs;
+  ensureRafRunning();
+}
 
 let rafId = 0;
 let lastRafNow = 0;
@@ -251,7 +297,16 @@ function drawNow() {
     renderMode: effectiveRenderMode.value,
     edgeMaskGradient,
     // v2.5: cover-adaptive ink + Apple Duo distance blur on dark theme.
-    colors: props.theme === 'dark' ? lyricPaletteFromCover(player.palette) : null,
+    colors:
+      props.theme === 'dark'
+        ? lyricPaletteFromCover(
+            player.palette,
+            currentGradientOffsetDeg(
+              typeof performance !== 'undefined' ? performance.now() : Date.now(),
+            ),
+            gradientFallbackHueDeg,
+          )
+        : null,
     distanceBlur: props.theme === 'dark',
   });
 }
@@ -286,6 +341,12 @@ function syncClock(forceSnap = false): boolean {
   if (nextIdx !== activeIndex) {
     activeIndex = nextIdx;
     alphasConverging = true;
+    // 換行隨機漸變到下一個色相（封面主色 ±42°，平滑過渡不閃爍）
+    if (nextIdx >= 0) {
+      startNextLyricGradient(
+        typeof performance !== 'undefined' ? performance.now() : Date.now(),
+      );
+    }
     scrollToActive(!forceSnap);
     return true;
   }
@@ -349,7 +410,10 @@ function needsRaf(): boolean {
     player.isPlaying ||
     springActive ||
     Math.abs(inertiaVelocity) > 12 ||
-    alphasConverging
+    alphasConverging ||
+    gradientTransitioning(
+      typeof performance !== 'undefined' ? performance.now() : Date.now(),
+    )
   );
 }
 
@@ -383,7 +447,8 @@ function tick(now: number) {
     lineChanged ||
     wasMoving ||
     springActive ||
-    alphasConverging
+    alphasConverging ||
+    gradientTransitioning(now)
   ) {
     drawNow();
   }
@@ -740,6 +805,8 @@ watch(
 watch(
   () => player.palette,
   () => {
+    // 換專輯重挑灰階封面用的隨機 fallback 色相
+    gradientFallbackHueDeg = Math.random() * 360;
     if (props.active) drawNow();
   },
 );

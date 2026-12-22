@@ -100,8 +100,8 @@ describe('album shelf (唱片架) display mode', () => {
   it('second Miyin release bumps Android version for overwrite install', () => {
     const gradle = read('android/app/build.gradle');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(gradle).toContain('versionCode 20');
-    expect(gradle).toContain('versionName "1.0.19"');
+    expect(gradle).toContain('versionCode 21');
+    expect(gradle).toContain('versionName "1.0.20"');
   });
 });
 

@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.5 批次', () => {
   it('版號 1.0.10 / versionCode 13', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.19');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.20');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.19"');
-    expect(gradle).toContain('versionCode 20');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.19');
+    expect(gradle).toContain('versionName "1.0.20"');
+    expect(gradle).toContain('versionCode 21');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.20');
   });
 
   it('系統啟動單音符刪除，啟動頁彩虹雙音符，上游圖形全清', () => {
@@ -69,7 +69,7 @@ describe('1.0.5 橫屏 Apple 參考排版', () => {
   it('左大封面、右上歌名歌手星號⋯、毛玻璃選單', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
     expect(ls).toContain('data-landscape-right-header');
-    expect(ls).toContain('data-landscape-star-btn');
+    expect(ls).not.toContain('data-landscape-star-btn'); // 1.0.20 三點旁星號移除
     expect(ls).toContain('data-landscape-menu-card');
     for (const item of ['download', 'favorite', 'share', 'playlist', 'album', 'artist']) {
       expect(ls).toContain(`data-landscape-menu-${item}`);
