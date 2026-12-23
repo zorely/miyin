@@ -101,14 +101,14 @@ describe('display spec prefers file metadata over decoder output', () => {
     expect(formatQualityPillLabel(spec)).toBe('ALAC 24 Bit 48 kHz');
   });
 
-  it('local file with unknown depth does not borrow decoder output depth', () => {
+  it('local file depth from native file probe (1.0.30: complete spec, not bare kbps)', () => {
     const spec = resolveDisplayAudioSpec(
       { codec: 'ALAC' },
       { codec: 'ALAC', bitDepth: 16, sampleRate: 48000 },
       { isLocal: true },
     );
-    expect(spec?.bitDepth).toBeUndefined();
-    expect(formatQualityPillLabel(spec)).toBe('ALAC 48 kHz');
+    expect(spec?.bitDepth).toBe(16);
+    expect(formatQualityPillLabel(spec)).toBe('ALAC 16 Bit 48 kHz');
   });
 
   it('streaming falls back to decoded spec; AAC bitrate fills from decoder', () => {

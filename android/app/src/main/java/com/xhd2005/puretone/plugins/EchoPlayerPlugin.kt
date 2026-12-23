@@ -2171,6 +2171,7 @@ class EchoPlayerPlugin : Plugin(), PlayerBridgeListener {
         outputBitDepth: Int,
         outputIsFloat: Boolean,
         isDolbyAtmos: Boolean,
+        is360Ra: Boolean,
     ) {
         notifyListeners(
             "audioSpec",
@@ -2184,7 +2185,8 @@ class EchoPlayerPlugin : Plugin(), PlayerBridgeListener {
                 .put("trackSeq", trackSeq)
                 .put("outputBitDepth", outputBitDepth)
                 .put("outputIsFloat", outputIsFloat)
-                .put("isDolbyAtmos", isDolbyAtmos),
+                .put("isDolbyAtmos", isDolbyAtmos)
+                .put("is360Ra", is360Ra),
         )
     }
 }

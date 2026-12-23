@@ -19,9 +19,10 @@ export const SPECTRUM_BARS_DENSITY_COUNTS: Record<SpectrumBarsDensity, number> =
 };
 
 export const SPECTRUM_BARS_HEIGHT_PX: Record<SpectrumBarsHeight, number> = {
-  compact: 28,
-  standard: 40,
-  tall: 56,
+  // 1.0.30 頻譜加大（跟封面色、真實頻帶節奏跳，原 28/40/56 太小）
+  compact: 40,
+  standard: 64,
+  tall: 88,
 };
 
 /** bars 的地板高度（比例）：靜止時留一條細線，不完全消失。 */

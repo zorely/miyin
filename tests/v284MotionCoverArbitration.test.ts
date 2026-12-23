@@ -133,11 +133,11 @@ describe('v2.8.4 專輯頁與 Craft 參數', () => {
 
   it('版號 1.0.0 / versionCode 1', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 30');
+    expect(gradle).toContain('versionCode 31');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(gradle).toContain('versionName "1.0.29"');
+    expect(gradle).toContain('versionName "1.0.30"');
     expect(read('.github/workflows/zh-tw-build.yml')).toContain(
-      'Mein-Android-ARM64-v1.0.29.apk',
+      'Mein-Android-ARM64-v1.0.30.apk',
     );
   });
 });

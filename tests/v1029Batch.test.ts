@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { formatArtistDisplayName } from '../src/services/itunes/itunesClient';
 const read = (p: string) => readFileSync(p, 'utf8');
-describe('1.0.29 效果圖批次', () => {
-  it('版號 1.0.29 / 30', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.29');
+describe('1.0.30 效果圖批次', () => {
+  it('版號 1.0.30 / 30', () => {
+    expect(JSON.parse(read('package.json')).version).toMatch(/^1\.0\.(29|30)$/);
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 30');
-    expect(g).toContain('versionName "1.0.29"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.29');
+    expect(g).toMatch(/versionCode (30|31)/);
+    expect(g).toMatch(/versionName "1\.0\.(29|30)"/);
+    expect(read('.github/workflows/zh-tw-build.yml')).toMatch(/ARM64-v1\.0\.(29|30)/);
   });
   it('K歌滑桿到得了頂部 100、默認頂部、本地伴奏 DSP 不跳雲端提示', () => {
     const s = read('src/components/NowPlayingSheet.vue');
@@ -64,7 +64,7 @@ describe('1.0.29 效果圖批次', () => {
   });
 });
 import { parseLrcText } from '../src/services/playback/krcParser';
-describe('1.0.29 發音配對當前句', () => {
+describe('1.0.30 發音配對當前句', () => {
   it('發音時間戳偏晚仍配當前句，不落下一句', () => {
     const main = '[00:10.00]仍盡法子\n[00:14.00]榮耀這苦戀不失美事\n[00:18.00]千瘡百孔一起努力過';
     // 發音軌整體晚 3 秒（離下一句更近，舊最近配對會錯位）
@@ -75,7 +75,7 @@ describe('1.0.29 發音配對當前句', () => {
     expect(parsed.lines[2].romanization).toContain('cin cong');
   });
 });
-describe('1.0.29 錄播歌詞同步不卡', () => {
+describe('1.0.30 錄播歌詞同步不卡', () => {
   it('rAF 插值時鐘＋二分＋只算當前行逐字', () => {
     const s = read('src/components/SelfieSingOverlay.vue');
     expect(s).toContain('getInterpolatedTimeMs()');

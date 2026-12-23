@@ -949,7 +949,9 @@ object LocalAudioTagParser {
     }
 
     private fun mergeMp4Probe(a: Mp4AudioProbe, b: Mp4AudioProbe): Mp4AudioProbe = Mp4AudioProbe(
-        codec = a.codec ?: b.codec,
+        // 1.0.30: mha1/mhm1 wins over an earlier ALAC/AAC entry (dual-
+        // track 360RA files showed ALAC).
+        codec = if (b.is360Ra) "360RA" else a.codec ?: b.codec,
         bitDepth = if (a.bitDepth > 0) a.bitDepth else b.bitDepth,
         sampleRate = if (a.sampleRate > 0) a.sampleRate else b.sampleRate,
         isItunesPurchase = a.isItunesPurchase || b.isItunesPurchase,

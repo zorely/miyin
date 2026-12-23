@@ -233,6 +233,7 @@ interface PlayerBridgeListener {
         outputBitDepth: Int = 0,
         outputIsFloat: Boolean = false,
         isDolbyAtmos: Boolean = false,
+        is360Ra: Boolean = false,
     ) {}
 }
 
@@ -618,6 +619,9 @@ class EchoPlaybackService : MediaLibraryService() {
         // E-AC-3 JOC evidence from the stream mime (audio/eac3-joc).
         // Plain E-AC-3 stays false: it is surround, not Atmos.
         val isDolbyAtmos: Boolean = false,
+        // MPEG-H mha1/mhm1 evidence (1.0.30: was missing, so a stale
+        // ALAC file label won and 360RA showed as ALAC).
+        val is360Ra: Boolean = false,
     )
 
     @Volatile
@@ -696,7 +700,7 @@ class EchoPlaybackService : MediaLibraryService() {
         serviceScope.launch {
             val probe = runCatching { probeLocalMp4(url) }.getOrNull()
             alacProbeInFlight.remove(url)
-            if (probe != null && (probe.bitDepth > 0 || probe.sampleRate > 0)) {
+            if (probe != null && (probe.bitDepth > 0 || probe.sampleRate > 0 || probe.codec != null)) {
                 alacProbeCache[url] = probe
                 mainHandler.post {
                     // Only re-emit if this track is still the active one.
@@ -772,8 +776,7 @@ class EchoPlaybackService : MediaLibraryService() {
                 }
             }
             val fmt = chosen ?: player.audioFormat ?: return
-            val codec = mapFormatToCodec(fmt)
-            if (codec.isBlank()) return
+            var codec = mapFormatToCodec(fmt)
             var sampleRate = if (fmt.sampleRate != Format.NO_VALUE && fmt.sampleRate > 0) fmt.sampleRate else 0
             val channels = if (fmt.channelCount != Format.NO_VALUE && fmt.channelCount > 0) fmt.channelCount else 2
             val rawBr = when {
@@ -783,7 +786,11 @@ class EchoPlaybackService : MediaLibraryService() {
             }
             val bitrateKbps = if (rawBr > 0) (rawBr + 500) / 1000 else 0
             var bitDepth = mapPcmEncodingToBitDepth(fmt.pcmEncoding)
-            if (codec == "ALAC") {
+            var is360Ra = codec == "360RA"
+            // 1.0.30: probe every local MP4-family track (not only ALAC),
+            // so codec/bitDepth/sampleRate are complete even when the scan
+            // cache is stale (bare "1608 kbps") or mislabels 360RA as ALAC.
+            if (codec == "ALAC" || codec == "360RA" || codec == "AAC" || codec.isBlank()) {
                 // The panel spec must be the file's true spec: extractor
                 // pcmEncoding is unset for ALAC and the FFmpeg renderer
                 // outputs float/16-bit only (no 24-bit mode exists in the
@@ -795,11 +802,14 @@ class EchoPlaybackService : MediaLibraryService() {
                 if (url.isNotEmpty() && isLocalTrackUrl(url)) {
                     val probe = alacProbeForUrl(url, player)
                     if (probe != null) {
-                        if (probe.bitDepth > 0) bitDepth = probe.bitDepth
+                        if (probe.is360Ra) { codec = "360RA"; is360Ra = true; bitDepth = 0 }
+                        else if (codec.isBlank() && probe.codec != null) codec = probe.codec
+                        if (!is360Ra && probe.bitDepth > 0) bitDepth = probe.bitDepth
                         if (probe.sampleRate > 0) sampleRate = probe.sampleRate
                     }
                 }
             }
+            if (codec.isBlank()) return
             val sinkOutputEncoding = decks.getOrNull(activeDeckIndex)?.sink
                 ?.takeIf { sink ->
                     sink.outputEncoding != C.ENCODING_INVALID &&
@@ -818,6 +828,7 @@ class EchoPlaybackService : MediaLibraryService() {
                     .outputBitDepthForEncoding(sinkOutputEncoding),
                 outputIsFloat = sinkOutputEncoding == C.ENCODING_PCM_FLOAT,
                 isDolbyAtmos = codec == "EAC3-JOC",
+                is360Ra = is360Ra,
             )
             if (snap == latestAudioSpec) return
             latestAudioSpec = snap
@@ -832,6 +843,7 @@ class EchoPlaybackService : MediaLibraryService() {
                 outputBitDepth = snap.outputBitDepth,
                 outputIsFloat = snap.outputIsFloat,
                 isDolbyAtmos = snap.isDolbyAtmos,
+                is360Ra = snap.is360Ra,
             )
         } catch (_: Exception) {
             // non-fatal telemetry

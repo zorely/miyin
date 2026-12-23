@@ -163,12 +163,18 @@ export function formatSpecLabel(spec?: AudioSpecLike | null): string {
   if (!spec) return '';
   const rawCodec = String(spec.codec || '').trim().toUpperCase();
   if (rawCodec.startsWith('DSD')) return rawCodec;
-  const codec =
-    rawCodec === 'EAC3-JOC' || rawCodec === 'E-AC-3-JOC' || rawCodec === 'EC-3-JOC'
+  // 1.0.30: mha1/mhm1 evidence wins over a stale/container codec label
+  // (360RA .m4a scanned/cached as ALAC showed "ALAC 1616 kbps").
+  const codec = has360RaEvidence(null, spec)
+    ? '360RA'
+    : rawCodec === 'EAC3-JOC' || rawCodec === 'E-AC-3-JOC' || rawCodec === 'EC-3-JOC'
       ? 'E-AC-3'
       : rawCodec === 'MP4A'
         ? 'AAC'
         : rawCodec;
+  // 1.0.30: never a bare "1608 kbps" capsule — without a codec the spec
+  // is incomplete; the native probe fills codec/rate at playback.
+  if (!codec) return '';
   const bits = Number(spec.bitDepth || 0);
   const rate = Number(spec.sampleRate || 0);
   const kbps = Math.round(Number(spec.bitrateKbps || 0));
@@ -347,7 +353,16 @@ export function resolveDisplayAudioSpec(
   decodedSpec?: AudioSpecLike | null,
   options?: { isLocal?: boolean },
 ): AudioSpecLike | null {
-  const codec = String(fileSpec?.codec || decodedSpec?.codec || '').trim().toUpperCase();
+  const fileCodec = String(fileSpec?.codec || '').trim().toUpperCase();
+  const decodedCodec = String(decodedSpec?.codec || '').trim().toUpperCase();
+  // 1.0.30: decoded-stream 360RA/Atmos evidence overrides a stale file
+  // label (ALAC); otherwise file metadata wins as before.
+  const codec =
+    has360RaEvidence(fileSpec, decodedSpec)
+      ? '360RA'
+      : decodedCodec === 'EAC3-JOC' && fileCodec !== 'E-AC-3'
+        ? decodedCodec
+        : fileCodec || decodedCodec;
   const fileBits = Number(fileSpec?.bitDepth || 0);
   const decodedBits = Number(decodedSpec?.bitDepth || 0);
   // v2.5 HR fix: the native spec's bitDepth is the FILE depth (ALAC cookie
@@ -358,13 +373,18 @@ export function resolveDisplayAudioSpec(
   // decoded depth for lossless codecs; lossy codecs have no meaningful
   // bit depth, so theirs stays unknown on local files.
   const bitDepth =
-    fileBits > 0
+    codec === '360RA'
+      ? 0
+      : fileBits > 0
       ? fileBits
       : options?.isLocal
         ? // Local: trust only a hi-res decoded depth (>16) from a lossless
           // codec — a 16-bit decoded value may be a down-converted output
           // container, so it stays unknown rather than mislabeling.
-          isLosslessCodec(codec) && decodedBits > 16
+          // 1.0.30: native bitDepth is the file depth (cookie/streaminfo
+          // probe), so trust 16 too — otherwise 16-bit ALAC showed only
+          // "1608 kbps" with no codec depth/rate completeness.
+          isLosslessCodec(codec) && decodedBits > 0
           ? decodedBits
           : 0
         : decodedBits;
@@ -473,8 +493,8 @@ export function backfillSongSpecFromDecoded(
   if (!song || !spec) return false;
   let changed = false;
   const codec = String(spec.codec || '').trim().toUpperCase();
-  if (codec && !song.codec) {
-    song.codec = codec === 'EAC3-JOC' ? 'E-AC-3' : codec;
+  if (codec && (!song.codec || (has360RaEvidence(null, spec) && song.codec !== '360RA'))) {
+    song.codec = has360RaEvidence(null, spec) ? '360RA' : codec === 'EAC3-JOC' ? 'E-AC-3' : codec;
     changed = true;
   }
   const bits = Number(spec.bitDepth || 0);

@@ -99,7 +99,7 @@ describe('播放介面統一設計語言', () => {
     expect(ls).toContain("emit('spec-tap')");
     expect(ls).not.toContain('data-landscape-quality-badge'); // 1.0.16 浮條不要 HR 圖標
     // 方形上移、沉浸下移分開調
-    expect(np).toContain('padding-bottom: calc(var(--safe-bottom) + 52px)');
+    expect(np).toContain('padding-bottom: calc(var(--safe-bottom) + 10px)');
     expect(np).toContain('padding: 8px 28px calc(var(--safe-bottom) + 4px)');
   });
 });

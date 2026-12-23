@@ -1775,8 +1775,12 @@ class EchoSystemPlugin : Plugin() {
         val codec = probe.codec
         if (codec != null) {
             trackObj.put("codec", codec)
-            // .m4a container label upgrades to the actual codec (ALAC/AAC/E-AC-3).
-            if (format == "M4A" || format == "MP4") trackObj.put("format", codec)
+            // .m4a container label upgrades to the actual codec; a probed
+            // 360RA/E-AC-3 also overrides a mime-guessed ALAC/AAC format
+            // (1.0.30: 360RA .m4a kept format=ALAC and showed as ALAC).
+            if (format == "M4A" || format == "MP4" || codec == "360RA" || codec == "E-AC-3") {
+                trackObj.put("format", codec)
+            }
         }
         if (probe.bitDepth > 0) trackObj.put("bitDepth", probe.bitDepth)
         if (probe.sampleRate > 0) trackObj.put("sampleRate", probe.sampleRate)

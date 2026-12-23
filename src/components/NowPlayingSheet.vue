@@ -3043,8 +3043,6 @@ onUnmounted(() => {
                 </div>
                 <div class="text-[13px] text-white/65 truncate flex items-center gap-1.5">
                   <MarqueeTitle :text="player.currentDisplayArtist" class="flex-1 min-w-0" data-np-mini-artist />
-                  <!-- 1.0.29 規格在歌手下面（小膠囊），上面不重複 -->
-                  <span v-if="currentSpecLabel" class="np-capsule np-capsule--gradient-glass shrink-0" data-np-mini-spec>{{ currentSpecLabel }}</span>
                   <span
                     v-if="player.sleepTimerBadge"
                     class="px-1.5 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold text-white/90 tabular-nums shrink-0 inline-flex items-center gap-0.5"
@@ -3052,6 +3050,10 @@ onUnmounted(() => {
                     <Icon :icon="iconMoon" class="w-2.5 h-2.5" />
                     {{ player.sleepTimerBadge }}
                   </span>
+                </div>
+                <!-- 1.0.30 規格膠囊歌手下面左對齊（1.0.29 與歌手同行被擠到右邊） -->
+                <div v-if="currentSpecLabel" class="flex justify-start mt-1">
+                  <span class="np-capsule np-capsule--gradient-glass shrink-0" data-np-mini-spec>{{ currentSpecLabel }}</span>
                 </div>
               </div>
             </button>
@@ -3484,7 +3486,7 @@ onUnmounted(() => {
           <SpectrumBars
             v-if="settings.spectrumBarsEnabled"
             class="mb-2.5"
-            :max-height-px="36"
+            :max-height-px="72"
             :active="ui.nowPlayingOpen && !isLyricsImmersive && !immersiveHudHidden"
           />
           <div class="px-1">
@@ -3910,7 +3912,7 @@ onUnmounted(() => {
               <SpectrumBars
                 v-if="settings.spectrumBarsEnabled"
                 :active="ui.nowPlayingOpen"
-                :max-height-px="32"
+                :max-height-px="56"
               />
 
               <!-- Scrubber -->
@@ -4701,11 +4703,10 @@ onUnmounted(() => {
     background 260ms ease;
 }
 
-/* 方形（非沉浸）控制區塊上移一點：底部留白 14→38px，
-   音量列移除後進度／播放控制不往下沉、底部圖標離底緣遠一點。 */
+/* 1.0.30 控制區整體下移填底部空白：方形模式原 padding-bottom
+   safe+52px 把波形/進度/膠囊/播放鍵整塊頂上去、底部一大片空白。 */
 .np-content:not(.is-immersive) .np-controls {
-  /* 方形模式：控制區整塊上移、底部留白增加（與沉浸下移分開調） */
-  padding-bottom: calc(var(--safe-bottom) + 52px);
+  padding-bottom: calc(var(--safe-bottom) + 10px);
 }
 
 .np-controls.is-lyrics-backdrop {

@@ -279,6 +279,8 @@ export interface AudioStreamSpecEvent {
   outputIsFloat?: boolean;
   /** True only with E-AC-3 JOC evidence (audio/eac3-joc); plain E-AC-3 is false/absent. */
   isDolbyAtmos?: boolean;
+  /** True only with MPEG-H mha1/mhm1 evidence (360RA). */
+  is360Ra?: boolean;
 }
 
 export interface AudioCacheStats {

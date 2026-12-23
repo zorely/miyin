@@ -6,11 +6,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.16 詞軸下方展開／封面來源／浮條無 HR／規格膠囊金色', () => {
   it('version 1.0.16 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.29');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.30');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.29"');
-    expect(g).toContain('versionCode 30');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.29');
+    expect(g).toContain('versionName "1.0.30"');
+    expect(g).toContain('versionCode 31');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.30');
   });
 
   it('詞軸內容錨定在詞軸按鈕下方，不再渲染到右欄頂部', () => {
