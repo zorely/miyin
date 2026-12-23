@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.10 AirPlay 音訊投送', () => {
   it('版號 1.0.10 / versionCode 13', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.34');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.35');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 35');
-    expect(gradle).toContain('versionName "1.0.34"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.34');
+    expect(gradle).toContain('versionCode 36');
+    expect(gradle).toContain('versionName "1.0.35"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.35');
     expect(read('CHANGELOG.md')).toContain('## v1.0.10');
   });
 

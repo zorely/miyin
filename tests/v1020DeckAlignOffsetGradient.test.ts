@@ -12,11 +12,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.20 浮條左對齊／詞軸面板完整／歌詞隨機漸變／刪星號', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.34');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.35');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.34"');
-    expect(g).toContain('versionCode 35');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.34');
+    expect(g).toContain('versionName "1.0.35"');
+    expect(g).toContain('versionCode 36');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.35');
   });
 
   it('橫屏浮條歌名歌手左對齊（取代歌手居中），規格兩行仍置中', () => {

@@ -251,12 +251,12 @@ describe('MELUNE v2.7.3-beta.2 Zero-Flicker Iron Law, Legacy WebView Plugin Icon
 
   it('aligns v2.7.4-beta.1 version metadata and historical v2.7.3 changelog cleanly', () => {
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.version).toBe('1.0.34');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.34');
+    expect(pkg.version).toBe('1.0.35');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.35');
 
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 35');
-    expect(gradle).toContain('versionName "1.0.34"');
+    expect(gradle).toContain('versionCode 36');
+    expect(gradle).toContain('versionName "1.0.35"');
 
     const stableNotes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
     expect(stableNotes).toContain('迷音 Mein 1.0.8');

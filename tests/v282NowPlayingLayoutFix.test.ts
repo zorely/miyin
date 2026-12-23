@@ -92,11 +92,11 @@ describe('MELUNE v2.8.2 Android Hotfix — Zero-Overlap NowPlaying Cover & Top-B
     const tauriConf = JSON.parse(read('src-tauri/tauri.conf.json')) as { version: string; identifier: string };
     const cargo = read('src-tauri/Cargo.toml');
 
-    expect(pkg.version).toBe('1.0.34');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.34');
+    expect(pkg.version).toBe('1.0.35');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.35');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(gradle).toContain('versionCode 35');
-    expect(gradle).toContain('versionName "1.0.34"');
+    expect(gradle).toContain('versionCode 36');
+    expect(gradle).toContain('versionName "1.0.35"');
 
     // Desktop remains isolated at 2.8.1 (no redundant desktop release)
     expect(tauriConf.identifier).toBe('com.meinmusic');

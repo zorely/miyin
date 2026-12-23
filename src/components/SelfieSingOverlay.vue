@@ -59,6 +59,13 @@ let recordedBlob: Blob | null = null;
 let stream: MediaStream | null = null;
 let recorder: MediaRecorder | null = null;
 let chunks: Blob[] = [];
+// 1.0.35 佔位圖根因一：stopRecording 在 onstop（非同步）前就把
+// recorder 清成 null，onstop 讀 recorder?.mimeType 拿到 null，
+// MP4 位元組被標成 video/webm，WebView 預覽解不出畫面只剩佔位圖。
+// 改：mime 存獨立變數，onstop 用它標 blob，recorder 在 onstop 內才清。
+let recordMimeType = '';
+let compositeCanvas: HTMLCanvasElement | null = null;
+let compositeTrack: MediaStreamTrack | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
 // 1.0.29 錄播歌詞卡頓根因：舊版吃原生 250ms 採樣的 currentTimeMs
@@ -295,6 +302,7 @@ async function processRecording(): Promise<Blob> {
   const end = trimEndSec.value > start ? Math.min(trimEndSec.value, dur) : dur;
   const canvas = document.createElement('canvas');
   canvas.width = video.videoWidth || 720; canvas.height = video.videoHeight || 1280;
+  mountHiddenCanvas(canvas); // 同 1.0.35：未掛 DOM 的 canvas 可能不產幀
   const cctx = canvas.getContext('2d'); if (!cctx) throw new Error('canvas');
   const actx = new AudioContext();
   const src = actx.createMediaElementSource(video);
@@ -345,6 +353,7 @@ async function processRecording(): Promise<Blob> {
   });
   video.pause(); rec.stop();
   const blob = await done;
+  canvas.remove();
   await actx.close().catch(() => undefined);
   URL.revokeObjectURL(url);
   if (!blob.size) throw new Error('empty');
@@ -477,7 +486,10 @@ function drawCompositeFrame(canvas: HTMLCanvasElement) {
   const left = 20 * u; const headerTop = h * 0.38; const coverSize = 64 * u;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(left, headerTop, coverSize, coverSize, 8 * u);
+  // 1.0.35 根因三：舊 WebView 無 ctx.roundRect，每幀丟錯且 rAF 不再
+  // 排程，合成迴圈第一幀就停。不支援就退回 rect。
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(left, headerTop, coverSize, coverSize, 8 * u);
+  else ctx.rect(left, headerTop, coverSize, coverSize);
   ctx.clip();
   if (coverImage) ctx.drawImage(coverImage, left, headerTop, coverSize, coverSize);
   else {
@@ -523,11 +535,73 @@ function drawCompositeFrame(canvas: HTMLCanvasElement) {
   ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 }
 function startCompositeLoop(canvas: HTMLCanvasElement) {
-  const loop = () => { drawCompositeFrame(canvas); compositeRaf = requestAnimationFrame(loop); };
+  const loop = () => {
+    // try/finally 保證單幀丟錯不殺死整個合成迴圈
+    try {
+      drawCompositeFrame(canvas);
+      // 明確要求 captureStream 產幀（有支援才呼叫）
+      (compositeTrack as (MediaStreamTrack & { requestFrame?: () => void }) | null)?.requestFrame?.();
+    } catch { /* 單幀失敗跳過，下一幀繼續 */ } finally {
+      compositeRaf = requestAnimationFrame(loop);
+    }
+  };
   loop();
 }
+// 1.0.35 根因二：合成 canvas 未掛 DOM，部分 Android WebView 不產幀
+// 或只產空白幀。掛進 DOM（透明、不擋觸控）再 captureStream。
+function mountHiddenCanvas(canvas: HTMLCanvasElement) {
+  canvas.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1;';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(canvas);
+}
+function unmountCompositeCanvas() {
+  compositeCanvas?.remove();
+  compositeCanvas = null;
+  compositeTrack = null;
+}
+// 1.0.35 錄完像素自驗：把 blob 載入暫時 video、seek 0.1 秒、畫到
+// 小 canvas 檢查非全灰/非單色且有亮部（歌名歌詞白字黃字）。
+// 驗不過明確報錯，不再把空白佔位圖丟給使用者。
+async function verifyRecordedBlob(blob: Blob): Promise<boolean> {
+  const url = URL.createObjectURL(blob);
+  try {
+    const video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.src = url;
+    const loaded = await new Promise<boolean>((res) => {
+      const t = setTimeout(() => res(false), 3000);
+      video.onloadeddata = () => { clearTimeout(t); res(true); };
+      video.onerror = () => { clearTimeout(t); res(false); };
+    });
+    if (!loaded || !video.videoWidth || !video.videoHeight) return false;
+    await new Promise<void>((res) => {
+      const t = setTimeout(res, 800);
+      video.onseeked = () => { clearTimeout(t); res(); };
+      try { video.currentTime = Math.min(0.1, (video.duration || 1) / 2); } catch { clearTimeout(t); res(); }
+    });
+    const c = document.createElement('canvas');
+    c.width = 90; c.height = 160;
+    const cctx = c.getContext('2d', { willReadFrequently: true });
+    if (!cctx) return false;
+    cctx.drawImage(video, 0, 0, c.width, c.height);
+    const data = cctx.getImageData(0, 0, c.width, c.height).data;
+    const colors = new Set<number>();
+    let bright = 0; let samples = 0;
+    for (let i = 0; i < data.length; i += 16) {
+      const r = data[i]; const g = data[i + 1]; const b = data[i + 2];
+      colors.add(((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
+      if (r > 200 && g > 200 && b > 200) bright += 1; // 白字
+      else if (r > 200 && g > 170 && b < 90) bright += 1; // 黃字 #ffd60a
+      samples += 1;
+    }
+    return colors.size >= 12 && bright >= Math.max(2, samples * 0.001);
+  } catch {
+    return false;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 async function startRecording() {
-  if (!stream || recording.value) return;
+  if (!stream || recording.value || (recorder && recorder.state !== 'inactive')) return;
   chunks = [];
   if (recordedUrl.value) URL.revokeObjectURL(recordedUrl.value);
   recordedUrl.value = '';
@@ -540,11 +614,15 @@ async function startRecording() {
   const canvas = document.createElement('canvas');
   canvas.width = portrait ? 1080 : 1920;
   canvas.height = portrait ? 1920 : 1080;
+  mountHiddenCanvas(canvas);
+  compositeCanvas = canvas;
   drawCompositeFrame(canvas);
   let recordStream: MediaStream = stream;
   try {
+    const canvasTracks = canvas.captureStream(30).getVideoTracks();
+    compositeTrack = canvasTracks[0] || null;
     recordStream = new MediaStream([
-      ...canvas.captureStream(30).getVideoTracks(),
+      ...canvasTracks,
       ...stream.getAudioTracks(),
     ]);
     startCompositeLoop(canvas);
@@ -560,21 +638,35 @@ async function startRecording() {
       ...(recordMime ? { mimeType: recordMime } : {}),
       videoBitsPerSecond: QUALITY_PRESET.bitrate,
     });
+    // 實際 mime 以 recorder 回報為準，存獨立變數供 onstop 標 blob
+    recordMimeType = recorder.mimeType || recordMime || 'video/webm';
   } catch {
     errorText.value = '此裝置不支援錄製';
+    cancelAnimationFrame(compositeRaf);
+    unmountCompositeCanvas();
     return;
   }
+  const myChunks: Blob[] = [];
+  chunks = myChunks;
   recorder.ondataavailable = (event) => {
-    if (event.data.size > 0) chunks.push(event.data);
+    if (event.data.size > 0) myChunks.push(event.data);
   };
   recorder.onstop = () => {
     cancelAnimationFrame(compositeRaf);
-    const blob = new Blob(chunks, { type: recorder?.mimeType || 'video/webm' });
+    unmountCompositeCanvas();
+    recorder = null; // onstop 內才清，不在 stopRecording 先清
+    const blob = new Blob(myChunks, { type: recordMimeType || 'video/webm' });
     recordedBlob = blob;
     recordedUrl.value = URL.createObjectURL(blob);
     recordedDurationSec.value = Math.max(1, elapsedSec.value);
     trimStartSec.value = 0;
     trimEndSec.value = recordedDurationSec.value;
+    // 像素自驗：解不出畫面/空白幀就明說，不假裝錄好
+    void verifyRecordedBlob(blob).then((ok) => {
+      if (!ok && recordedBlob === blob) {
+        errorText.value = '這段錄製畫面驗證失敗（預覽解不出影像），請拍下一個重錄';
+      }
+    });
   };
   recorder.start(250);
   recording.value = true;
@@ -588,8 +680,8 @@ function stopRecording() {
   recording.value = false;
   // 1.0.34 錄完歌曲停止，不要繼續播（預覽/編輯/保存期間保持暫停）
   if (wasRecording && player.isPlaying) void player.togglePlay(false);
+  // 不在這裡清 recorder：onstop 非同步，清了 mime 就讀不到（1.0.35）
   try { recorder?.stop(); } catch { /* already stopped */ }
-  recorder = null;
 }
 function toggleRecording() {
   if (recording.value) stopRecording();
@@ -707,6 +799,7 @@ onUnmounted(() => { cancelAnimationFrame(lyricRaf); stopCamera(); });
         <label class="selfie-sing-edit-row"><span>剪輯結束 {{ trimEndSec.toFixed(0) }}s / {{ recordedDurationSec }}s</span>
           <input type="range" min="1" :max="recordedDurationSec" step="1" v-model.number="trimEndSec" data-selfie-trim-end aria-label="剪輯結束" /></label>
       </div>
+      <p v-if="recordedUrl && errorText" class="selfie-sing-error" data-selfie-recorded-error>{{ errorText }}</p>
       <!-- 1.0.22 錄完保存與拍下一個 -->
       <div v-if="recordedUrl && !recording" class="selfie-sing-done-actions">
         <button

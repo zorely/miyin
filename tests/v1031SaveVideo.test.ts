@@ -4,10 +4,10 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.32 錄播保存影片修復', () => {
   it('版號 1.0.32 / 32', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.34');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.35');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 35');
-    expect(g).toContain('versionName "1.0.34"');
+    expect(g).toContain('versionCode 36');
+    expect(g).toContain('versionName "1.0.35"');
   });
   it('mime 正規化去掉 codecs 參數（MediaStore 拒 insert 根因）', () => {
     const ts = read('src/native/echoSystem.ts');
