@@ -60,7 +60,7 @@ describe('1.0.31 規格亂顯示修復', () => {
     const specIdx = s.indexOf('data-np-mini-spec');
     expect(specIdx).toBeGreaterThan(artistIdx);
     expect(s).toContain('歌詞頁規格不要膠囊');
-    expect(s).toContain('flex justify-start mt-1');
+    expect(s).toContain('flex justify-start mt-0.5');
   });
 
   it('原生 is360Ra 橋接與播放探測補全', () => {

@@ -6,7 +6,7 @@ describe('1.0.31 效果圖批次', () => {
   it('版號 1.0.31 / 30', () => {
     expect(JSON.parse(read('package.json')).version).toMatch(/^1\.0\.(29|30|31)$/);
     const g = read('android/app/build.gradle');
-    expect(g).toMatch(/versionCode (30|31)/);
+    expect(g).toMatch(/versionCode (30|31|32)/);
     expect(g).toMatch(/versionName "1\.0\.(29|30|31)"/);
     expect(read('.github/workflows/zh-tw-build.yml')).toMatch(/ARM64-v1\.0\.(29|30|31)/);
   });
