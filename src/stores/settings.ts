@@ -25,6 +25,10 @@ import {
 import { tauriSystemBridge } from '@/platform/tauriBridges';
 import { applyLocaleToDocument, resolveEffectiveLocale } from '@/i18n';
 import {
+  sanitizeItunesDisplay,
+  type ItunesDisplayPrefs,
+} from '@/services/itunes/itunesDisplayPrefs';
+import {
   applyLiquidGlassToDocument,
   DEFAULT_LIQUID_GLASS_INTENSITY,
   DEFAULT_LIQUID_GLASS_PRESET,
@@ -253,6 +257,8 @@ export interface PersistedSettings {
   itunesEnabled?: boolean;
   /** iTunes 商店地區（v2.8.1），預設 TW。 */
   itunesCountry?: ItunesCountry;
+  /** iTunes 資訊顯示勾選（1.0.32），逐項開關。 */
+  itunesDisplay?: Partial<ItunesDisplayPrefs>;
   /** Apple Music 動態封面抓取（v2.8.1 第 19 條）。預設開；只在使用者主動抓取時連線。 */
   animatedArtworkEnabled?: boolean;
   // ---- v2.8.1 播放介面 ----
@@ -390,6 +396,7 @@ const DEFAULTS: PersistedSettings = {
   coverWallpaperEnabled: false,
   itunesEnabled: true,
   itunesCountry: 'TW',
+  itunesDisplay: sanitizeItunesDisplay(null),
   animatedArtworkEnabled: true,
   lyricFontSizePx: 24,
   lyricCentered: false,
@@ -858,6 +865,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const coverWallpaperEnabled = ref<boolean>(false);
   const itunesEnabled = ref<boolean>(true);
   const itunesCountry = ref<ItunesCountry>('TW');
+  const itunesDisplay = ref<ItunesDisplayPrefs>(sanitizeItunesDisplay(null));
   const animatedArtworkEnabled = ref<boolean>(true);
   // v2.8.1 播放介面
   const lyricFontSizePx = ref<number>(DEFAULTS.lyricFontSizePx ?? 24);
@@ -2088,6 +2096,7 @@ export const useSettingsStore = defineStore('settings', () => {
       saved.itunesCountry === 'HK' || saved.itunesCountry === 'US' || saved.itunesCountry === 'JP'
         ? saved.itunesCountry
         : 'TW';
+    itunesDisplay.value = sanitizeItunesDisplay(saved.itunesDisplay);
     animatedArtworkEnabled.value =
       typeof saved.animatedArtworkEnabled === 'boolean' ? saved.animatedArtworkEnabled : true;
     // v2.8.1：數值字級優先，舊設定只有分級時換算（standard 24 / large 28 / xlarge 32）。
@@ -2298,6 +2307,7 @@ export const useSettingsStore = defineStore('settings', () => {
       coverWallpaperEnabled,
       itunesEnabled,
       itunesCountry,
+      itunesDisplay,
       animatedArtworkEnabled,
       lyricFontSizePx,
       lyricCentered,
@@ -2471,6 +2481,7 @@ export const useSettingsStore = defineStore('settings', () => {
       coverWallpaperEnabled: coverWallpaperEnabled.value,
       itunesEnabled: itunesEnabled.value,
       itunesCountry: itunesCountry.value,
+      itunesDisplay: sanitizeItunesDisplay(itunesDisplay.value),
       animatedArtworkEnabled: animatedArtworkEnabled.value,
       lyricFontSizePx: sanitizeLyricFontPx(lyricFontSizePx.value, lyricFontSize.value),
       lyricCentered: lyricCentered.value,
@@ -2712,6 +2723,9 @@ export const useSettingsStore = defineStore('settings', () => {
       saved.itunesCountry === 'JP'
     ) {
       itunesCountry.value = saved.itunesCountry;
+    }
+    if (saved.itunesDisplay !== undefined) {
+      itunesDisplay.value = sanitizeItunesDisplay(saved.itunesDisplay);
     }
     if (typeof saved.animatedArtworkEnabled === 'boolean') {
       animatedArtworkEnabled.value = saved.animatedArtworkEnabled;
@@ -3065,6 +3079,7 @@ export const useSettingsStore = defineStore('settings', () => {
     coverWallpaperEnabled,
     itunesEnabled,
     itunesCountry,
+    itunesDisplay,
     animatedArtworkEnabled,
     lyricFontSizePx,
     lyricCentered,

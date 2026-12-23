@@ -27,7 +27,7 @@ describe('MELUNE v2.8.1-beta.4 — Audio Stability, Dynamic FM, Tray Console, Ha
   it('1. Migrates all GitHub URLs to HaydenXue while preserving permanent Android/Tauri package identities', () => {
     expect(APP_REPO).toBe('zorely/miyin'); // zh-TW fork update channel
     expect(DEFAULT_PLUGIN_REGISTRY_URL).toBe('https://raw.githubusercontent.com/zorely/miyin/plugins/melune-registry.json'); // 1.0.0 正式版商店伺服器放使用者 GitHub
-    expect(FALLBACK_APP_VERSION).toBe('1.0.31');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.32');
 
     const manifests = buildManifestCandidateUrls('auto', '', 'beta', 'android');
     expect(manifests.some((m) => m.url.includes('zorely/miyin'))).toBe(true);
@@ -43,8 +43,8 @@ describe('MELUNE v2.8.1-beta.4 — Audio Stability, Dynamic FM, Tray Console, Ha
     // Permanent immutable identities MUST NOT change (breaks overwrite installs & Windows Keyring!)
     const gradle = read('android/app/build.gradle');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(gradle).toContain('versionCode 32');
-    expect(gradle).toContain('versionName "1.0.31"');
+    expect(gradle).toContain('versionCode 33');
+    expect(gradle).toContain('versionName "1.0.32"');
 
     const tauriConf = JSON.parse(read('src-tauri/tauri.conf.json'));
     expect(tauriConf.identifier).toBe('com.meinmusic');

@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.24 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞標題列切換／話筒海報旁拍照發音旁', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.31');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.32');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.31"');
-    expect(g).toContain('versionCode 32');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.31');
+    expect(g).toContain('versionName "1.0.32"');
+    expect(g).toContain('versionCode 33');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.32');
   });
 
   it('封面手勢排除話筒／滑桿／按鈕等互動元素，不誤觸診斷', () => {
@@ -45,7 +45,7 @@ describe('1.0.24 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞
   it('診斷面板上移，下緣在歌名列與控制區之上不壓話筒', () => {
     const np = read('src/components/NowPlayingSheet.vue');
     const sheet = np.slice(np.indexOf('.np-motion-diag-sheet {'));
-    expect(sheet).toContain('height: min(56dvh, 520px);'); // 1.0.31 診斷固定高度可滑動
+    expect(sheet).toContain('height: min(56dvh, 520px);'); // 1.0.32 診斷固定高度可滑動
     expect(sheet).toContain('overflow-y: auto;');
     expect(sheet).not.toContain('bottom: calc(var(--safe-bottom, 0px) + 12px);');
   });

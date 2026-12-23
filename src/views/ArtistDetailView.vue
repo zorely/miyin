@@ -1,17 +1,29 @@
 <script setup lang="ts">
+/**
+ * 歌手頁（1.0.32 改造）：全屏歌手照片底部漸變融合、置中歌手名
+ * （英文名）、資訊 / 播放 / 收藏、最新單曲卡、熱門歌曲、專輯與
+ * 更多作品捲動區塊。版面概念參考 Apple Music 歌手頁，獨立實作。
+ *
+ * 資料：酷狗提供可播放歌曲 / 專輯 / 簡介 / 關注；iTunes（設定開啟
+ * 且使用者進入本頁時才查詢）補英文名、類型、最新發行、專輯清單與
+ * 全欄位資訊。本地 / 酷狗已有值優先，iTunes 只補缺，補不到留空
+ * 不編造。各區塊與欄位依設定「iTunes 資訊顯示」勾選顯示隱藏。
+ */
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Icon } from '@iconify/vue';
 import iconChevronLeft from '@iconify/icons-tabler/chevron-left';
 import iconPlayerPlayFilled from '@iconify/icons-tabler/player-play-filled';
-import iconHeart from '@iconify/icons-tabler/heart';
-import iconHeartFilled from '@iconify/icons-tabler/heart-filled';
-import iconCopy from '@iconify/icons-tabler/copy';
-import iconSearch from '@iconify/icons-tabler/search';
-import iconX from '@iconify/icons-tabler/x';
-import iconUser from '@iconify/icons-tabler/user';
+import iconStar from '@iconify/icons-tabler/star';
+import iconStarFilled from '@iconify/icons-tabler/star-filled';
+import iconInfoCircle from '@iconify/icons-tabler/info-circle';
+import iconShare from '@iconify/icons-tabler/share';
+import iconDots from '@iconify/icons-tabler/dots';
+import iconPlus from '@iconify/icons-tabler/plus';
+import iconMusic from '@iconify/icons-tabler/music';
 import iconDisc from '@iconify/icons-tabler/disc';
-import iconCake from '@iconify/icons-tabler/cake';
+import iconX from '@iconify/icons-tabler/x';
+import iconCopy from '@iconify/icons-tabler/copy';
 import type { AlbumSummary, ArtistDetail, Song } from '@/types/music';
 import { formatCompactCount, kugouApi } from '@/services/kugou/kugouEngine';
 import { useAccountsStore } from '@/stores/accounts';
@@ -19,12 +31,20 @@ import { usePlayerStore } from '@/stores/player';
 import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
-import SongRow from '@/components/SongRow.vue';
 import AlbumStackView from '@/components/AlbumStackView.vue';
 import AlbumShelfView from '@/components/AlbumShelfView.vue';
 import AlbumDisplayToggle from '@/components/AlbumDisplayToggle.vue';
 import { useSettingsStore } from '@/stores/settings';
-import { formatArtistDisplayName } from '@/services/itunes/itunesClient';
+import {
+  fetchItunesArtistPage,
+  formatArtistDisplayName,
+  formatItunesPrice,
+  isExplicitItunes,
+  normalizeMatchText,
+  type ItunesAlbum,
+  type ItunesArtistPage,
+} from '@/services/itunes/itunesClient';
+import { convertToTraditionalChars, ensureZhConvertLoaded, zhConvertVersion } from '@/utils/zhConvert';
 
 const route = useRoute();
 const router = useRouter();
@@ -33,6 +53,7 @@ const player = usePlayerStore();
 const ui = useUiStore();
 const { t, effectiveLocale } = useI18n();
 const settings = useSettingsStore();
+const show = computed(() => settings.itunesDisplay);
 
 const artistId = computed(() => decodeURIComponent(String(route.params.id || '')));
 const fallbackName = computed(() => String(route.query.name || ''));
@@ -40,63 +61,104 @@ const fallbackAvatar = computed(() => String(route.query.avatar || ''));
 
 const detail = ref<ArtistDetail | null>(null);
 const loadingMeta = ref(true);
-const activeTab = ref<'songs' | 'albums'>('songs');
-const artistTabDir = ref<'am-slide-left' | 'am-slide-right'>('am-slide-left');
-const activeTabIndex = computed(() => (activeTab.value === 'albums' ? 1 : 0));
-
-const songSort = ref<'hot' | 'new'>('hot');
 const songs = ref<Song[]>([]);
 const songsPage = ref(1);
 const songsHasMore = ref(false);
 const loadingSongs = ref(false);
-const filterQuery = ref('');
-
-const albums = ref<AlbumSummary[]>([]);
-const albumsPage = ref(1);
-const albumsHasMore = ref(false);
-const loadingAlbums = ref(false);
-const albumsLoaded = ref(false);
-
+const albums = ref<AlbumSummary[]>([]); // 酷狗專輯（可播放，iTunes 無資料時用）
+const itunesPage = ref<ItunesArtistPage | null>(null);
 const isFollowed = ref(false);
 const togglingFollow = ref(false);
-const bioModalOpen = ref(false);
-const activeBioSectionIdx = ref(0);
-const bioScrollRef = ref<HTMLElement | null>(null);
+const infoOpen = ref(false);
+const menuOpen = ref(false);
 const scrollTop = ref(0);
 
-const bioSections = computed(() => {
-  const secs = detail.value?.bioSections;
-  if (Array.isArray(secs) && secs.length > 0) return secs;
-  const fallback = detail.value?.longIntro || detail.value?.intro || '';
-  return fallback ? [{ title: t('artist.bioModalTitle'), content: fallback }] : [];
-});
+// 歌名 / 歌手 / 專輯只做字形簡轉繁，不改原始資料。
+const tc = (text: string) => {
+  void zhConvertVersion.value;
+  return convertToTraditionalChars(text || '');
+};
+const rawName = computed(() => detail.value?.name || fallbackName.value || 'Artist');
+const englishName = computed(
+  () => detail.value?.englishName || itunesPage.value?.englishName || '',
+);
+const displayName = computed(() =>
+  formatArtistDisplayName(
+    player.displayTextOf(rawName.value),
+    show.value.englishName ? englishName.value : '',
+  ),
+);
+const heroName = computed(() => tc(rawName.value));
+const genre = computed(() => itunesPage.value?.artist?.genre || '');
+/**
+ * 全屏歌手照片：酷狗頭像優先；iTunes Search API 不提供歌手照片，
+ * 缺頭像時以最新發行高解析封面墊底，仍缺則漸變佔位，不編造照片。
+ */
+const heroPhoto = computed(() =>
+  show.value.artistPhoto
+    ? detail.value?.avatar || fallbackAvatar.value || itunesPage.value?.latest?.artworkUrlHiRes || ''
+    : '',
+);
+const latest = computed(() => itunesPage.value?.latest ?? null);
+const latestIsSingle = computed(() => (latest.value?.trackCount ?? 0) === 1);
+const itunesAlbums = computed(() => itunesPage.value?.albums ?? []);
+const moreWorks = computed(() => itunesPage.value?.moreWorks ?? []);
+/** 專輯區塊資料：iTunes 專輯優先，缺則酷狗專輯（皆可點入）。 */
+const albumItems = computed(() =>
+  itunesAlbums.value.length
+    ? itunesAlbums.value.map((a) => ({
+        id: `itunes:${a.collectionId}`,
+        name: a.collectionName,
+        subtitle: a.releaseDate ? a.releaseDate.slice(0, 4) : '',
+        artist: a.artistName,
+        coverUrl: a.artworkUrlHiRes || a.artworkUrl,
+      }))
+    : albums.value.map((a) => ({
+        id: a.id,
+        name: a.name,
+        subtitle: a.publishDate || '',
+        artist: a.artist || rawName.value,
+        coverUrl: a.coverUrl,
+      })),
+);
+const bioText = computed(() => detail.value?.intro || detail.value?.longIntro || '');
+const compactTitleOpacity = computed(() =>
+  Number(Math.max(0, Math.min(1, (scrollTop.value - 260) / 40)).toFixed(3)),
+);
 
-function jumpToBioSection(idx: number) {
-  echoSystem.haptic('selection');
-  activeBioSectionIdx.value = idx;
-  const container = bioScrollRef.value;
-  if (!container) return;
-  const target = container.querySelector<HTMLElement>(`[data-bio-sec="${idx}"]`);
-  if (target) {
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+/** 熱門歌曲列副標：專輯 · 年份（年份取歌曲發行日，缺留空）。 */
+function songSub(song: Song): string {
+  const year = (song.releaseDate || '').slice(0, 4);
+  return [tc(song.album), year ? `${year}年` : ''].filter(Boolean).join(' · ');
+}
+/** explicit 標記：歌曲本身或 iTunes 熱門曲同名比對命中才標。 */
+function songExplicit(song: Song): boolean {
+  if (song.itunesExplicit) return true;
+  const hit = itunesPage.value?.topSongs.find(
+    (s) => normalizeMatchText(s.trackName) === normalizeMatchText(song.title),
+  );
+  return hit ? isExplicitItunes(hit) : false;
 }
 
-const rawName = computed(() => detail.value?.name || fallbackName.value || 'Artist');
-// 歌手頁標題同步「中文名 (英文名)」；複製簡介/跳轉參數仍用原始名。
-const displayName = computed(() =>
-  formatArtistDisplayName(player.displayTextOf(rawName.value), detail.value?.englishName),
-);
-const displayAvatar = computed(() => detail.value?.avatar || fallbackAvatar.value || '');
-const compactTitleOpacity = computed(() => Number(Math.max(0, Math.min(1, (scrollTop.value - 130) / 40)).toFixed(3)));
-const headerGlassActive = computed(() => scrollTop.value > 110);
-
-const filteredSongs = computed(() => {
-  const kw = filterQuery.value.trim().toLowerCase();
-  if (!kw) return songs.value;
-  return songs.value.filter(
-    (s) => s.title.toLowerCase().includes(kw) || s.album.toLowerCase().includes(kw),
-  );
+/** 資訊面板列：依勾選組 iTunes 全欄位，缺值不列。 */
+const infoRows = computed(() => {
+  const a = itunesPage.value?.artist;
+  const l = latest.value;
+  const rows: Array<{ label: string; value: string }> = [];
+  const add = (on: boolean, label: string, value?: string) => {
+    if (on && value) rows.push({ label, value });
+  };
+  add(show.value.englishName, t('itunes.fieldArtistEnglish'), englishName.value);
+  add(show.value.genre, t('itunes.fieldGenre'), genre.value);
+  add(show.value.releaseDate, t('itunes.fieldReleaseDate'), l?.releaseDate);
+  add(show.value.copyright, t('itunes.fieldCopyright'), l?.copyright);
+  add(show.value.price, t('itunes.fieldPrice'), l ? formatItunesPrice(l.collectionPrice, l.currency) : '');
+  add(show.value.country, t('itunes.fieldCountry'), l?.storeCountry || a?.country);
+  add(show.value.trackCount, t('itunes.fieldTrackCount'), l?.trackCount ? String(l.trackCount) : '');
+  add(show.value.explicit, t('itunes.fieldExplicit'), l && isExplicitItunes(l) ? 'Explicit' : '');
+  add(show.value.links, t('itunes.fieldLink'), a?.artistLinkUrl);
+  if (detail.value?.birthday) rows.push({ label: t('artist.info'), value: detail.value.birthday });
+  return rows;
 });
 
 function onScroll(e: Event) {
@@ -117,17 +179,15 @@ async function loadArtistMeta() {
 }
 
 async function loadSongs(reset = true) {
-  if (loadingSongs.value) return;
-  if (!reset && !songsHasMore.value) return;
+  if (loadingSongs.value || (!reset && !songsHasMore.value)) return;
   loadingSongs.value = true;
   const targetPage = reset ? 1 : songsPage.value + 1;
   try {
-    const res = await kugouApi.getArtistSongs(artistId.value, songSort.value, targetPage, 30);
+    const res = await kugouApi.getArtistSongs(artistId.value, 'hot', targetPage, 30);
     songsPage.value = targetPage;
     songsHasMore.value = res.hasMore;
-    if (reset) {
-      songs.value = res.songs;
-    } else {
+    if (reset) songs.value = res.songs;
+    else {
       const seen = new Set(songs.value.map((s) => s.hash || s.id));
       songs.value = [...songs.value, ...res.songs.filter((s) => !seen.has(s.hash || s.id))];
     }
@@ -136,42 +196,22 @@ async function loadSongs(reset = true) {
   }
 }
 
-async function loadAlbums(reset = true) {
-  if (loadingAlbums.value) return;
-  if (!reset && !albumsHasMore.value) return;
-  loadingAlbums.value = true;
-  const targetPage = reset ? 1 : albumsPage.value + 1;
+async function loadAlbums() {
   try {
-    const res = await kugouApi.getArtistAlbums(artistId.value, targetPage, 24);
-    albumsPage.value = targetPage;
-    albumsHasMore.value = res.hasMore;
-    albumsLoaded.value = true;
-    if (reset) {
-      albums.value = res.albums;
-    } else {
-      const seen = new Set(albums.value.map((a) => a.id));
-      albums.value = [...albums.value, ...res.albums.filter((a) => !seen.has(a.id))];
-    }
-  } finally {
-    loadingAlbums.value = false;
+    const res = await kugouApi.getArtistAlbums(artistId.value, 1, 24);
+    albums.value = res.albums;
+  } catch {
+    albums.value = [];
   }
 }
 
-function switchTab(next: 'songs' | 'albums') {
-  if (activeTab.value === next) return;
-  artistTabDir.value = next === 'albums' ? 'am-slide-left' : 'am-slide-right';
-  echoSystem.haptic('selection');
-  activeTab.value = next;
-  if (next === 'albums' && !albumsLoaded.value) {
-    void loadAlbums(true);
-  }
-}
-
-function switchSort(next: 'hot' | 'new') {
-  if (songSort.value === next) return;
-  echoSystem.haptic('selection');
-  songSort.value = next;
-  void loadSongs(true);
+/** iTunes 彙總：設定開啟才查；查不到留空，頁面照常以酷狗資料呈現。 */
+async function loadItunes() {
+  itunesPage.value = null;
+  if (!settings.itunesEnabled) return;
+  const name = fallbackName.value || detail.value?.name || '';
+  if (!name) return;
+  itunesPage.value = await fetchItunesArtistPage(name, { country: settings.itunesCountry });
 }
 
 async function toggleFollow() {
@@ -187,11 +227,8 @@ async function toggleFollow() {
   isFollowed.value = next;
   try {
     const ok = await kugouApi.setArtistFollow(artistId.value, next);
-    if (ok) {
-      ui.showToast(next ? t('artist.followSuccess') : t('artist.unfollowSuccess'));
-    } else {
-      isFollowed.value = !next;
-    }
+    if (ok) ui.showToast(next ? t('artist.followSuccess') : t('artist.unfollowSuccess'));
+    else isFollowed.value = !next;
   } catch {
     isFollowed.value = !next;
   } finally {
@@ -199,36 +236,71 @@ async function toggleFollow() {
   }
 }
 
-async function copyBio() {
-  const txt = detail.value?.longIntro || detail.value?.intro || rawName.value;
+async function shareArtist() {
   echoSystem.haptic('light');
-  await echoSystem.copyToClipboard(`${rawName.value}\n${txt}`);
+  const link = show.value.links ? itunesPage.value?.artist?.artistLinkUrl : '';
+  await echoSystem.copyToClipboard([displayName.value, link].filter(Boolean).join('\n'));
+  ui.showToast(t('common.copied'));
+}
+
+async function copyBio() {
+  menuOpen.value = false;
+  echoSystem.haptic('light');
+  await echoSystem.copyToClipboard(`${rawName.value}\n${bioText.value}`);
   ui.showToast(t('common.copied'));
 }
 
 function playAllHot() {
-  const list = filteredSongs.value;
-  if (!list.length) return;
+  if (!songs.value.length) return;
   echoSystem.haptic('medium');
-  void player.playQueue(list, 0);
+  void player.playQueue(songs.value, 0);
 }
 
 function playSong(song: Song) {
-  const list = filteredSongs.value;
-  const idx = list.findIndex((s) => s.id === song.id && s.hash === song.hash);
-  void player.playQueue(list, idx >= 0 ? idx : 0);
+  const idx = songs.value.findIndex((s) => s.id === song.id && s.hash === song.hash);
+  void player.playQueue(songs.value, idx >= 0 ? idx : 0);
 }
 
-function openAlbum(al: AlbumSummary) {
+/** 最新單曲「+」：找得到同名可播放曲才加入歌單，找不到明說。 */
+function addLatest() {
+  const name = latest.value?.collectionName.replace(/\s*-\s*Single$/i, '') || '';
+  const hit = songs.value.find(
+    (s) => normalizeMatchText(s.title) === normalizeMatchText(name),
+  );
+  if (hit) ui.openAddToPlaylist(hit);
+  else ui.showToast(t('artist.notPlayable'));
+}
+
+/** 點專輯：酷狗專輯直達；iTunes 專輯先以名稱解析酷狗專輯，解析不到開資訊面板。 */
+async function openAlbumItem(item: { id: string; name: string; coverUrl: string }) {
   echoSystem.haptic('light');
-  void router.push({
-    path: `/album/${encodeURIComponent(al.id)}`,
-    query: {
-      name: al.name,
-      cover: al.coverUrl,
-      artist: al.artist || rawName.value,
-      artistId: artistId.value,
-    },
+  if (!item.id.startsWith('itunes:')) {
+    void router.push({
+      path: `/album/${encodeURIComponent(item.id)}`,
+      query: { name: item.name, cover: item.coverUrl, artist: rawName.value, artistId: artistId.value },
+    });
+    return;
+  }
+  const found = await kugouApi
+    .searchAlbums(`${item.name} ${rawName.value}`.trim(), 1, 5)
+    .catch(() => [] as AlbumSummary[]);
+  const hit =
+    found.find((a) => normalizeMatchText(a.name) === normalizeMatchText(item.name)) || found[0];
+  if (hit) {
+    void router.push({
+      path: `/album/${encodeURIComponent(hit.id)}`,
+      query: { name: hit.name, cover: hit.coverUrl || item.coverUrl, artist: rawName.value, artistId: artistId.value },
+    });
+  } else {
+    infoOpen.value = true;
+  }
+}
+
+function openMoreWork(work: ItunesAlbum) {
+  void openAlbumItem({
+    id: `itunes:${work.collectionId}`,
+    name: work.collectionName,
+    coverUrl: work.artworkUrlHiRes || work.artworkUrl,
   });
 }
 
@@ -236,221 +308,194 @@ async function bootstrap() {
   detail.value = null;
   songs.value = [];
   albums.value = [];
-  albumsLoaded.value = false;
-  activeTab.value = 'songs';
-  songSort.value = 'hot';
-  filterQuery.value = '';
-  await Promise.all([loadArtistMeta(), loadSongs(true)]);
+  scrollTop.value = 0;
+  await Promise.all([loadArtistMeta(), loadSongs(true), loadAlbums()]);
+  void loadItunes();
 }
 
-onMounted(() => void bootstrap());
+onMounted(() => {
+  void ensureZhConvertLoaded();
+  void bootstrap();
+});
 watch(artistId, () => void bootstrap());
 </script>
 
 <template>
-  <div class="h-full flex flex-col relative bg-[var(--bg-canvas)]">
-    <!-- Collapsing Top Navigation Header -->
-    <header class="sticky-bar" :class="{ 'sticky-glass': headerGlassActive }">
-      <div class="h-11 px-3 flex items-center justify-between gap-2">
-        <button
-          type="button"
-          class="flex items-center gap-0.5 text-[15.5px] font-medium am-accent-text bg-transparent border-0 p-1 am-tap shrink-0"
-          @click="router.back()"
-        >
-          <Icon :icon="iconChevronLeft" class="w-6 h-6" />
-          <span>{{ t('common.back') }}</span>
-        </button>
-        <span
-          class="text-[16px] font-bold truncate flex-1 text-center text-[var(--text-primary)] pointer-events-none"
-          :style="{ opacity: compactTitleOpacity }"
-        >
-          {{ displayName }}
-        </span>
-        <div class="w-14 shrink-0" />
-      </div>
-    </header>
-
+  <div class="h-full flex flex-col relative bg-[var(--bg-canvas)]" data-artist-page>
     <div class="flex-1 am-scroll pb-48 relative" @scroll.passive="onScroll">
-      <!-- Ambient Blurred Artist Halo -->
-      <div v-if="displayAvatar" class="artist-ambient pointer-events-none">
-        <img :src="displayAvatar" alt="" class="w-full h-full object-cover scale-125 blur-3xl opacity-22" />
-        <div class="artist-ambient-fade" />
-      </div>
+      <!-- 全屏歌手照片 hero：底部漸變融合進頁面底色 -->
+      <section class="artist-hero" data-artist-hero>
+        <img
+          v-if="heroPhoto"
+          :src="heroPhoto"
+          :alt="heroName"
+          class="absolute inset-0 w-full h-full object-cover"
+          referrerpolicy="no-referrer"
+          data-artist-photo
+        />
+        <div v-else class="absolute inset-0 artist-hero-placeholder" aria-hidden="true">
+          <Icon :icon="iconMusic" class="artist-hero-note" />
+        </div>
+        <div class="artist-hero-gradient" aria-hidden="true" />
 
-      <!-- Hero Artist Profile Card (EchoMusic-inspired, iOS 26 Liquid Glass!) -->
-      <section class="relative z-10 px-5 pt-[calc(var(--safe-top)+56px)] pb-4 space-y-4">
-        <div class="flex items-start gap-4">
-          <div class="w-[104px] h-[104px] rounded-[22px] overflow-hidden bg-[var(--bg-subtle)] shrink-0 shadow-xl flex items-center justify-center ring-1 ring-white/15">
-            <img v-if="displayAvatar" :src="displayAvatar" :alt="displayName" class="w-full h-full object-cover" />
-            <Icon v-else :icon="iconUser" class="w-10 h-10 text-[var(--text-tertiary)]" />
+        <!-- 返回 + 分享 / 更多 -->
+        <div class="artist-hero-top">
+          <button
+            type="button"
+            class="artist-glass-btn"
+            :aria-label="t('common.back')"
+            @click="router.back()"
+          >
+            <Icon :icon="iconChevronLeft" class="w-5 h-5" />
+          </button>
+          <span
+            class="flex-1 text-center text-[16px] font-bold text-white truncate pointer-events-none"
+            :style="{ opacity: compactTitleOpacity }"
+          >
+            {{ displayName }}
+          </span>
+          <div class="artist-glass-pill">
+            <button type="button" class="artist-glass-icon" :aria-label="t('artist.share')" @click="shareArtist">
+              <Icon :icon="iconShare" class="w-5 h-5" />
+            </button>
+            <button type="button" class="artist-glass-icon" :aria-label="t('artist.info')" @click="menuOpen = !menuOpen">
+              <Icon :icon="iconDots" class="w-5 h-5" />
+            </button>
           </div>
+        </div>
+        <div v-if="menuOpen" class="artist-menu" data-artist-menu>
+          <button type="button" @click="infoOpen = true; menuOpen = false">{{ t('artist.info') }}</button>
+          <button type="button" @click="copyBio">{{ t('artist.copyBio') }}</button>
+          <button type="button" @click="shareArtist(); menuOpen = false">{{ t('artist.share') }}</button>
+        </div>
 
-          <div class="min-w-0 flex-1 pt-0.5 space-y-1.5">
-            <div class="flex items-center gap-2 min-w-0">
-              <h1 class="text-[24px] font-bold tracking-tight text-[var(--text-primary)] truncate leading-tight m-0">
-                {{ displayName }}
-              </h1>
-              <span class="px-1.5 py-0.5 rounded-md border border-[var(--accent)]/40 text-[9.5px] font-extrabold am-accent-text tracking-wider shrink-0">
-                {{ t('artist.badge') }}
-              </span>
-            </div>
-
-            <!-- Stats Row: Songs · Albums · Fans -->
-            <div v-if="detail" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] font-semibold am-accent-text tabular-nums">
-              <span v-if="detail.songCount > 0">{{ t('artist.songsUnit', { count: formatCompactCount(detail.songCount, effectiveLocale) }) }}</span>
-              <span v-if="detail.albumCount > 0">· {{ t('artist.albumsUnit', { count: formatCompactCount(detail.albumCount, effectiveLocale) }) }}</span>
-              <span v-if="detail.fansCount > 0">· {{ t('artist.fansUnit', { count: formatCompactCount(detail.fansCount, effectiveLocale) }) }}</span>
-            </div>
-
-            <!-- Birthday Chip -->
-            <div
-              v-if="detail?.birthday"
-              class="inline-flex items-center gap-1 text-[11.5px] text-[var(--text-secondary)] tabular-nums"
+        <!-- 置中歌手名（英文名）+ 類型 + 資訊 / 播放 / 收藏 -->
+        <div class="artist-hero-body">
+          <h1 class="artist-hero-name">{{ heroName }}</h1>
+          <div v-if="show.englishName && englishName" class="artist-hero-english" data-artist-english>
+            {{ englishName }}
+          </div>
+          <div v-if="show.genre && genre" class="artist-hero-genre" data-artist-genre>{{ genre }}</div>
+          <div v-if="detail" class="artist-hero-stats">
+            <span v-if="detail.songCount > 0">{{ t('artist.songsUnit', { count: formatCompactCount(detail.songCount, effectiveLocale) }) }}</span>
+            <span v-if="detail.albumCount > 0">· {{ t('artist.albumsUnit', { count: formatCompactCount(detail.albumCount, effectiveLocale) }) }}</span>
+            <span v-if="detail.fansCount > 0">· {{ t('artist.fansUnit', { count: formatCompactCount(detail.fansCount, effectiveLocale) }) }}</span>
+          </div>
+          <div class="artist-hero-actions">
+            <button
+              type="button"
+              class="artist-round-btn"
+              :aria-label="t('artist.info')"
+              data-artist-info-btn
+              @click="infoOpen = true"
             >
-              <Icon :icon="iconCake" class="w-3.5 h-3.5 opacity-75 shrink-0" />
-              <span>{{ detail.birthday }}</span>
+              <Icon :icon="iconInfoCircle" class="w-6 h-6" />
+            </button>
+            <button
+              type="button"
+              class="artist-play-btn"
+              :disabled="!songs.length"
+              :aria-label="t('artist.playHot')"
+              data-artist-play-btn
+              @click="playAllHot"
+            >
+              <Icon :icon="iconPlayerPlayFilled" class="w-9 h-9 ml-1" />
+            </button>
+            <button
+              type="button"
+              class="artist-round-btn"
+              :disabled="togglingFollow"
+              :aria-label="isFollowed ? t('artist.followed') : t('artist.follow')"
+              data-artist-follow-btn
+              @click="toggleFollow"
+            >
+              <Icon :icon="isFollowed ? iconStarFilled : iconStar" class="w-6 h-6" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 最新單曲卡 -->
+      <section v-if="show.latestSingle && latest" class="px-5 pt-2" data-artist-latest>
+        <div class="artist-latest-card">
+          <img
+            v-if="latest.artworkUrlHiRes || latest.artworkUrl"
+            :src="latest.artworkUrlHiRes || latest.artworkUrl"
+            :alt="tc(latest.collectionName)"
+            class="w-[72px] h-[72px] rounded-[12px] object-cover shrink-0"
+            referrerpolicy="no-referrer"
+          />
+          <div v-else class="w-[72px] h-[72px] rounded-[12px] bg-[var(--bg-subtle)] flex items-center justify-center shrink-0">
+            <Icon :icon="iconMusic" class="w-7 h-7 text-[var(--text-tertiary)]" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-[12px] text-[var(--text-secondary)] tabular-nums">
+              <template v-if="show.releaseDate && latest.releaseDate">{{ latest.releaseDate }} · </template>{{ latestIsSingle ? t('artist.latestSingle') : t('artist.latestAlbum') }}
+            </div>
+            <div class="text-[17px] font-bold text-[var(--text-primary)] truncate">
+              {{ tc(latest.collectionName) }}
+              <span v-if="show.explicit && isExplicitItunes(latest)" class="artist-explicit">E</span>
+            </div>
+            <div v-if="show.trackCount && latest.trackCount" class="text-[12.5px] text-[var(--text-secondary)] tabular-nums">
+              {{ t('common.songsCount', { count: latest.trackCount }) }}
             </div>
           </div>
-        </div>
-
-        <!-- Collapsible Artist Biography + "View Full Bio" -->
-        <div
-          v-if="detail?.intro || detail?.longIntro"
-          class="rounded-[18px] bg-[var(--bg-card)]/90 px-3.5 py-3 shadow-xs space-y-1.5 cursor-pointer am-tap"
-          @click="bioModalOpen = true"
-        >
-          <p class="text-[12.5px] leading-relaxed text-[var(--text-secondary)] line-clamp-2 m-0">
-            {{ detail.intro || detail.longIntro }}
-          </p>
-          <div class="text-right">
-            <span class="text-[11.5px] font-semibold am-accent-text">{{ t('artist.viewBio') }} ›</span>
-          </div>
-        </div>
-
-        <!-- Primary Action Row: Play Top / Follow / Copy Bio -->
-        <div class="flex items-center gap-2.5">
           <button
             type="button"
-            class="flex-1 h-10 px-4 rounded-full am-accent-bg text-[var(--accent-fg)] text-[14px] font-semibold border-0 inline-flex items-center justify-center gap-1.5 shadow-sm am-tap min-w-0"
-            :disabled="!songs.length"
-            @click="playAllHot"
+            class="artist-add-btn"
+            :aria-label="t('song.addToPlaylist')"
+            data-artist-latest-add
+            @click="addLatest"
           >
-            <Icon :icon="iconPlayerPlayFilled" class="w-4 h-4 shrink-0" />
-            <span class="truncate">{{ t('artist.playHot') }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="h-10 px-4 rounded-full text-[13.5px] font-semibold border-0 inline-flex items-center justify-center gap-1.5 am-tap shrink-0 transition-colors"
-            :class="
-              isFollowed
-                ? 'bg-[var(--accent)]/15 am-accent-text'
-                : 'bg-[var(--bg-subtle)] text-[var(--text-primary)]'
-            "
-            :disabled="togglingFollow"
-            @click="toggleFollow"
-          >
-            <Icon :icon="isFollowed ? iconHeartFilled : iconHeart" class="w-4 h-4 shrink-0" />
-            <span>{{ isFollowed ? t('artist.followed') : t('artist.follow') }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="w-10 h-10 rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)] border-0 inline-flex items-center justify-center am-tap shrink-0"
-            :aria-label="t('artist.copyBio')"
-            @click="copyBio"
-          >
-            <Icon :icon="iconCopy" class="w-4.5 h-4.5" />
-          </button>
-        </div>
-
-        <!-- Songs / Albums Segmented Tabs with Flicker-Free Sliding Pill Thumb -->
-        <div class="pt-seg-group grid-cols-2">
-          <div
-            class="pt-seg-thumb"
-            :style="{
-              width: 'calc(50% - 3px)',
-              left: activeTabIndex === 0 ? '3px' : '50%',
-            }"
-          />
-          <button
-            type="button"
-            class="pt-seg-btn tabular-nums bg-transparent"
-            :class="activeTab === 'songs' ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'"
-            @click="switchTab('songs')"
-          >
-            {{ t('artist.tabSongs') }}<template v-if="detail?.songCount"> ({{ formatCompactCount(detail.songCount, effectiveLocale) }})</template>
-          </button>
-          <button
-            type="button"
-            class="pt-seg-btn tabular-nums bg-transparent"
-            :class="activeTab === 'albums' ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'"
-            @click="switchTab('albums')"
-          >
-            {{ t('artist.tabAlbums') }}<template v-if="detail?.albumCount"> ({{ formatCompactCount(detail.albumCount, effectiveLocale) }})</template>
+            <Icon :icon="iconPlus" class="w-5 h-5" />
           </button>
         </div>
       </section>
 
-      <div class="pt-tab-overlap">
-      <Transition :name="artistTabDir">
-        <!-- ==================== TAB 1: ARTIST SONGS ==================== -->
-        <section v-if="activeTab === 'songs'" key="artist-songs" class="relative z-10">
-        <!-- Quick Filter & Hot/New Sort Bar -->
-        <div class="px-5 pb-2.5 flex items-center gap-2">
-          <div class="flex-1 h-9 px-3 rounded-xl bg-[var(--bg-subtle)] flex items-center gap-2 min-w-0">
-            <Icon :icon="iconSearch" class="w-4 h-4 text-[var(--text-tertiary)] shrink-0" />
-            <input
-              v-model="filterQuery"
-              type="text"
-              :placeholder="t('artist.searchPlaceholder')"
-              class="flex-1 min-w-0 bg-transparent border-0 outline-none text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)]"
-            />
-            <button
-              v-if="filterQuery"
-              type="button"
-              class="bg-transparent border-0 p-0 text-[var(--text-tertiary)] shrink-0"
-              @click="filterQuery = ''"
-            >
-              <Icon :icon="iconX" class="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div class="flex p-0.5 rounded-xl bg-[var(--bg-subtle)] shrink-0">
-            <button
-              type="button"
-              class="px-2.5 h-8 rounded-[9px] text-[12px] font-semibold border-0 transition-all"
-              :class="songSort === 'hot' ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs' : 'bg-transparent text-[var(--text-secondary)]'"
-              @click="switchSort('hot')"
-            >
-              {{ t('artist.sortHot') }}
-            </button>
-            <button
-              type="button"
-              class="px-2.5 h-8 rounded-[9px] text-[12px] font-semibold border-0 transition-all"
-              :class="songSort === 'new' ? 'bg-[var(--bg-card)] text-[var(--text-primary)] shadow-xs' : 'bg-transparent text-[var(--text-secondary)]'"
-              @click="switchSort('new')"
-            >
-              {{ t('artist.sortNew') }}
-            </button>
-          </div>
-        </div>
-
-        <div v-if="(loadingSongs || loadingMeta) && !songs.length" class="py-12 text-center text-[13.5px] text-[var(--text-secondary)]">
+      <!-- 熱門歌曲 -->
+      <section v-if="show.hotSongs" class="pt-5" data-artist-hot-songs>
+        <h2 class="px-5 text-[20px] font-bold text-[var(--text-primary)] m-0 mb-1">{{ t('artist.hotSongs') }} ›</h2>
+        <div v-if="(loadingSongs || loadingMeta) && !songs.length" class="py-10 text-center text-[13.5px] text-[var(--text-secondary)]">
           {{ t('common.loading') }}
         </div>
-        <div v-else-if="!filteredSongs.length" class="py-12 text-center text-[13.5px] text-[var(--text-secondary)]">
+        <div v-else-if="!songs.length" class="py-10 text-center text-[13.5px] text-[var(--text-secondary)]">
           {{ t('search.noResults') }}
         </div>
-        <div v-else>
-          <SongRow
-            v-for="(song, idx) in filteredSongs"
+        <template v-else>
+          <div
+            v-for="(song, idx) in songs"
             :key="`${song.hash || song.id}-${idx}`"
-            :song="song"
-            :index="idx"
-            @play="playSong(song)"
-          />
-          <div v-if="songsHasMore && !filterQuery" class="px-5 pt-4">
+            class="artist-song-row"
+            @click="playSong(song)"
+          >
+            <img
+              v-if="song.coverThumbUrl || song.coverUrl"
+              :src="song.coverThumbUrl || song.coverUrl"
+              :alt="tc(song.title)"
+              class="w-12 h-12 rounded-[8px] object-cover shrink-0"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+            <div v-else class="w-12 h-12 rounded-[8px] bg-[var(--bg-subtle)] flex items-center justify-center shrink-0">
+              <Icon :icon="iconMusic" class="w-5 h-5 text-[var(--text-tertiary)]" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-[15px] font-semibold text-[var(--text-primary)] truncate">
+                {{ tc(song.title) }}
+                <span v-if="show.explicit && songExplicit(song)" class="artist-explicit">E</span>
+              </div>
+              <div class="text-[12.5px] text-[var(--text-secondary)] truncate">{{ songSub(song) }}</div>
+            </div>
+            <button
+              type="button"
+              class="artist-song-more"
+              :aria-label="t('artist.info')"
+              @click.stop="ui.openSongActions(song)"
+            >
+              <Icon :icon="iconDots" class="w-5 h-5" />
+            </button>
+          </div>
+          <div v-if="songsHasMore" class="px-5 pt-3">
             <button
               type="button"
               class="w-full h-10 rounded-2xl bg-[var(--bg-subtle)] text-[13px] font-semibold am-accent-text border-0 am-tap"
@@ -460,81 +505,90 @@ watch(artistId, () => void bootstrap());
               {{ loadingSongs ? t('common.loading') : t('common.loadMore') }}
             </button>
           </div>
-        </div>
+        </template>
       </section>
 
-      <!-- ==================== TAB 2: ARTIST ALBUMS ==================== -->
-      <section v-else key="artist-albums" class="relative z-10 px-5 pt-1">
-        <div v-if="loadingAlbums && !albums.length" class="py-12 text-center text-[13.5px] text-[var(--text-secondary)]">
-          {{ t('common.loading') }}
+      <!-- 專輯捲動區塊 -->
+      <section v-if="show.albums && albumItems.length" class="pt-6" data-artist-albums>
+        <div class="px-5 flex items-center justify-between">
+          <h2 class="text-[20px] font-bold text-[var(--text-primary)] m-0">{{ t('artist.tabAlbums') }} ›</h2>
+          <AlbumDisplayToggle />
         </div>
-        <div v-else-if="!albums.length" class="py-12 text-center text-[13.5px] text-[var(--text-secondary)]">
-          {{ t('album.empty') }}
-        </div>
-        <div v-else class="space-y-4">
-          <div class="flex justify-end"><AlbumDisplayToggle /></div>
-          <AlbumStackView
-            v-if="settings.albumDisplayMode === 'stack'"
-            :items="albums"
-            @select="(item) => openAlbum(item as AlbumSummary)"
-          />
-          <AlbumShelfView
-            v-else-if="settings.albumDisplayMode === 'shelf'"
-            :items="albums"
-            @select="(item) => openAlbum(item as AlbumSummary)"
-          />
-          <div v-else class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <div
-              v-for="al in albums"
-              :key="al.id"
-              class="cursor-pointer am-tap min-w-0"
-              @click="openAlbum(al)"
-            >
-              <div class="aspect-square rounded-[14px] overflow-hidden bg-[var(--bg-subtle)] shadow-sm flex items-center justify-center">
-                <img v-if="al.coverUrl" :src="al.coverUrl" :alt="al.name" class="w-full h-full object-cover" loading="lazy" />
-                <Icon v-else :icon="iconDisc" class="w-10 h-10 text-[var(--text-tertiary)]" />
-              </div>
-              <div class="text-[13.5px] font-semibold text-[var(--text-primary)] truncate mt-2">{{ al.name }}</div>
-              <div class="text-[11.5px] text-[var(--text-secondary)] tabular-nums truncate mt-0.5">
-                {{ al.publishDate || displayName }}
-              </div>
-            </div>
-          </div>
-
+        <AlbumStackView
+          v-if="settings.albumDisplayMode === 'stack'"
+          :items="albumItems"
+          @select="(item) => openAlbumItem(item)"
+        />
+        <AlbumShelfView
+          v-else-if="settings.albumDisplayMode === 'shelf'"
+          :items="albumItems"
+          @select="(item) => openAlbumItem(item)"
+        />
+        <div v-else class="artist-hscroll">
           <button
-            v-if="albumsHasMore"
+            v-for="item in albumItems"
+            :key="item.id"
             type="button"
-            class="w-full h-10 rounded-2xl bg-[var(--bg-subtle)] text-[13px] font-semibold am-accent-text border-0 am-tap"
-            :disabled="loadingAlbums"
-            @click="loadAlbums(false)"
+            class="artist-work-card"
+            @click="openAlbumItem(item)"
           >
-            {{ loadingAlbums ? t('common.loading') : t('common.loadMore') }}
+            <img v-if="item.coverUrl" :src="item.coverUrl" :alt="tc(item.name)" class="artist-work-cover" loading="lazy" referrerpolicy="no-referrer" />
+            <span v-else class="artist-work-cover artist-work-placeholder"><Icon :icon="iconDisc" class="w-8 h-8" /></span>
+            <span class="artist-work-name">{{ tc(item.name) }}</span>
+            <span v-if="show.releaseDate && item.subtitle" class="artist-work-sub">{{ item.subtitle }}</span>
           </button>
         </div>
       </section>
-      </Transition>
-      </div>
+
+      <!-- 更多作品（單曲 / EP） -->
+      <section v-if="show.moreWorks && moreWorks.length" class="pt-6" data-artist-more-works>
+        <h2 class="px-5 text-[20px] font-bold text-[var(--text-primary)] m-0">{{ t('artist.moreWorks') }} ›</h2>
+        <div class="artist-hscroll">
+          <button
+            v-for="work in moreWorks"
+            :key="work.collectionId"
+            type="button"
+            class="artist-work-card"
+            @click="openMoreWork(work)"
+          >
+            <img
+              v-if="work.artworkUrlHiRes || work.artworkUrl"
+              :src="work.artworkUrlHiRes || work.artworkUrl"
+              :alt="tc(work.collectionName)"
+              class="artist-work-cover"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+            <span v-else class="artist-work-cover artist-work-placeholder"><Icon :icon="iconDisc" class="w-8 h-8" /></span>
+            <span class="artist-work-name">
+              {{ tc(work.collectionName) }}
+              <span v-if="show.explicit && isExplicitItunes(work)" class="artist-explicit">E</span>
+            </span>
+            <span v-if="show.releaseDate && work.releaseDate" class="artist-work-sub">{{ work.releaseDate.slice(0, 4) }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 簡介 -->
+      <section v-if="show.bio && bioText" class="px-5 pt-6" data-artist-bio>
+        <h2 class="text-[20px] font-bold text-[var(--text-primary)] m-0 mb-2">{{ t('artist.bioModalTitle') }}</h2>
+        <p class="text-[13.5px] leading-relaxed text-[var(--text-secondary)] m-0 line-clamp-4">{{ bioText }}</p>
+        <button type="button" class="mt-1 text-[13px] font-semibold am-accent-text bg-transparent border-0 p-0 am-tap" @click="infoOpen = true">
+          {{ t('artist.viewBio') }} ›
+        </button>
+      </section>
     </div>
 
-    <!-- Full Artist Biography Modal (Structured Multi-Section Reader) -->
+    <!-- 資訊面板：簡介全文 + iTunes 全欄位（依勾選） -->
     <Transition name="lg-modal" appear>
-      <div
-        v-if="bioModalOpen"
-        class="fixed inset-0 z-[95] flex flex-col justify-end lg-scrim"
-        @click="bioModalOpen = false"
-      >
+      <div v-if="infoOpen" class="fixed inset-0 z-[95] flex flex-col justify-end lg-scrim" @click="infoOpen = false">
         <div class="lg-sheet-slide" @click.stop>
           <div class="lg-sheet-panel rounded-t-[28px] max-h-[84vh] flex flex-col overflow-hidden">
             <div class="pt-2.5 pb-1 flex justify-center shrink-0">
               <div class="w-11 h-1.5 rounded-full bg-[var(--text-tertiary)]/55" />
             </div>
             <div class="px-5 py-2.5 flex items-center justify-between gap-2 am-hairline-b shrink-0">
-              <div class="min-w-0">
-                <div class="text-[17px] font-bold text-[var(--text-primary)] truncate">{{ displayName }}</div>
-                <div class="text-[11.5px] text-[var(--text-secondary)]">
-                  {{ t('artist.bioModalTitle') }}<template v-if="detail?.birthday"> · {{ detail.birthday }}</template>
-                </div>
-              </div>
+              <div class="text-[17px] font-bold text-[var(--text-primary)] truncate">{{ displayName }}</div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
@@ -546,56 +600,25 @@ watch(artistId, () => void bootstrap());
                 </button>
                 <button
                   type="button"
-                  class="w-8 h-8 rounded-full bg-[var(--bg-subtle)] border-0 flex items-center justify-center text-[var(--text-secondary)] am-tap shrink-0"
-                  @click="bioModalOpen = false"
+                  class="w-8 h-8 rounded-full bg-[var(--bg-subtle)] border-0 flex items-center justify-center text-[var(--text-secondary)] am-tap"
+                  @click="infoOpen = false"
                 >
                   <Icon :icon="iconX" class="w-4 h-4" />
                 </button>
               </div>
             </div>
-
-            <!-- Section Quick-Jump Pills (简介 / 基本资料 / 演艺经历 / 主要作品 / 荣誉记录) -->
-            <div
-              v-if="bioSections.length > 1"
-              class="px-5 py-2.5 flex items-center gap-1.5 am-hscroll am-hairline-b shrink-0"
-            >
-              <button
-                v-for="(sec, idx) in bioSections"
-                :key="`${sec.title}-${idx}`"
-                type="button"
-                class="px-3 h-7 rounded-full text-[12px] font-semibold border-0 shrink-0 transition-colors am-tap"
-                :class="
-                  activeBioSectionIdx === idx
-                    ? 'am-accent-bg text-[var(--accent-fg)] shadow-xs'
-                    : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                "
-                @click="jumpToBioSection(idx)"
-              >
-                {{ sec.title }}
-              </button>
-            </div>
-
-            <div
-              ref="bioScrollRef"
-              class="flex-1 am-scroll px-5 py-4 pb-[calc(var(--safe-bottom)+28px)] space-y-4"
-            >
-              <template v-if="bioSections.length">
-                <section
-                  v-for="(sec, idx) in bioSections"
-                  :key="`body-${sec.title}-${idx}`"
-                  :data-bio-sec="idx"
-                  class="rounded-[18px] bg-[var(--bg-card)] p-4 space-y-2 shadow-xs"
-                >
-                  <div v-if="bioSections.length > 1" class="flex items-center gap-2">
-                    <span class="w-1 h-4 rounded-full am-accent-bg shrink-0" />
-                    <h3 class="text-[14.5px] font-bold text-[var(--text-primary)] m-0">{{ sec.title }}</h3>
-                  </div>
-                  <p class="text-[13.5px] leading-[1.7] text-[var(--text-primary)] whitespace-pre-wrap break-words m-0">
-                    {{ sec.content }}
-                  </p>
-                </section>
-              </template>
-              <p v-else class="text-[14px] text-center py-10 text-[var(--text-secondary)] m-0">
+            <div class="flex-1 am-scroll px-5 py-4 pb-[calc(var(--safe-bottom)+28px)] space-y-4">
+              <p v-if="show.bio && bioText" class="text-[13.5px] leading-[1.7] text-[var(--text-primary)] whitespace-pre-wrap break-words m-0">
+                {{ bioText }}
+              </p>
+              <section v-if="infoRows.length" data-artist-info-rows>
+                <h3 class="text-[15px] font-bold text-[var(--text-primary)] m-0 mb-2">{{ t('itunes.infoTitle') }}</h3>
+                <div v-for="row in infoRows" :key="row.label" class="flex gap-3 py-1.5 text-[13.5px]">
+                  <span class="w-24 shrink-0 text-[var(--text-secondary)]">{{ row.label }}</span>
+                  <span class="min-w-0 break-all">{{ row.value }}</span>
+                </div>
+              </section>
+              <p v-if="!bioText && !infoRows.length" class="text-[14px] text-center py-10 text-[var(--text-secondary)] m-0">
                 {{ t('artist.noBio') }}
               </p>
             </div>
@@ -607,19 +630,255 @@ watch(artistId, () => void bootstrap());
 </template>
 
 <style scoped>
-.artist-ambient {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 290px;
+/* 1.0.32 歌手頁 hero：照片全幅、底部漸變融進底色，內容置中疊其上。 */
+.artist-hero {
+  position: relative;
+  min-height: min(78dvh, 640px);
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  z-index: 0;
 }
-
-.artist-ambient-fade {
+.artist-hero-placeholder {
+  background: linear-gradient(180deg, #8a5a44 0%, #4a2f33 55%, var(--bg-canvas) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.artist-hero-note {
+  width: 120px;
+  height: 120px;
+  color: rgba(255, 255, 255, 0.35);
+  transform: translate(70px, -60px);
+}
+.artist-hero-gradient {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, transparent 0%, var(--bg-canvas) 95%);
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.28) 0%,
+    transparent 30%,
+    rgba(0, 0, 0, 0.55) 72%,
+    var(--bg-canvas) 100%
+  );
+}
+.artist-hero-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(var(--safe-top) + 10px) 16px 0;
+}
+.artist-glass-btn,
+.artist-glass-pill {
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fff;
+}
+.artist-glass-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.artist-glass-pill {
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.artist-glass-icon {
+  background: transparent;
+  border: 0;
+  color: #fff;
+  display: inline-flex;
+  padding: 4px;
+}
+.artist-menu {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--safe-top) + 62px);
+  right: 16px;
+  min-width: 168px;
+  border-radius: 16px;
+  padding: 6px;
+  background: var(--bg-card);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+}
+.artist-menu button {
+  background: transparent;
+  border: 0;
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--text-primary);
+  border-radius: 10px;
+}
+.artist-hero-body {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  text-align: center;
+  padding: 0 20px 18px;
+  color: #fff;
+}
+.artist-hero-name {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin: 0;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.5);
+}
+.artist-hero-english {
+  font-size: 17px;
+  opacity: 0.92;
+  margin-top: 2px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+}
+.artist-hero-genre,
+.artist-hero-stats {
+  font-size: 12.5px;
+  opacity: 0.85;
+  margin-top: 4px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+}
+.artist-hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  margin-top: 16px;
+}
+.artist-round-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.artist-play-btn {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 0;
+  background: #fff;
+  color: #111;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.artist-play-btn:disabled {
+  opacity: 0.5;
+}
+.artist-latest-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--hairline);
+}
+.artist-add-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.artist-song-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 20px;
+  cursor: pointer;
+}
+.artist-song-more {
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  padding: 6px;
+  flex-shrink: 0;
+}
+.artist-explicit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  background: var(--text-tertiary);
+  color: var(--bg-canvas);
+  font-size: 10px;
+  font-weight: 800;
+  vertical-align: 2px;
+}
+.artist-hscroll {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 12px 20px 4px;
+  scrollbar-width: none;
+}
+.artist-hscroll::-webkit-scrollbar {
+  display: none;
+}
+.artist-work-card {
+  width: 148px;
+  flex-shrink: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.artist-work-cover {
+  width: 148px;
+  height: 148px;
+  border-radius: 12px;
+  object-fit: cover;
+  margin-bottom: 6px;
+}
+.artist-work-placeholder {
+  background: var(--bg-subtle);
+  color: var(--text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.artist-work-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.artist-work-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 </style>

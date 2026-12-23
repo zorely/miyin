@@ -21,7 +21,31 @@ return raw === 'HK' || raw === 'US' || raw === 'JP' || raw === 'TW'? raw: 'TW';
 }
 
 export interface ItunesTrack {
+wrapperType?: string;
+kind?: string;
 trackId: number;
+trackCensoredName?: string;
+collectionCensoredName?: string;
+artistViewUrl?: string;
+collectionViewUrl?: string;
+trackViewUrl?: string;
+artworkUrl30?: string;
+artworkUrl60?: string;
+artworkUrl100?: string;
+collectionPrice?: number;
+trackPrice?: number;
+currency?: string;
+/** API 回傳的 country 原文（如 TWN）；country 欄位為查詢商店。 */
+storeCountry?: string;
+releaseDateRaw?: string;
+primaryGenreName?: string;
+genreIds?: number[];
+trackExplicitness?: string;
+collectionExplicitness?: string;
+trackTimeMillis?: number;
+isStreamable?: boolean;
+/** 其餘公開欄位原文保存（previewUrl 除外：不取得不播放 30 秒預覽）。 */
+extra?: Record<string, unknown>;
 trackName: string;
 artistId: number;
 artistName: string;
@@ -42,7 +66,27 @@ country: ItunesCountry;
 }
 
 export interface ItunesAlbum {
+wrapperType?: string;
+collectionType?: string;
 collectionId: number;
+collectionCensoredName?: string;
+collectionArtistId?: number;
+collectionArtistName?: string;
+collectionArtistViewUrl?: string;
+artistViewUrl?: string;
+collectionViewUrl?: string;
+artworkUrl30?: string;
+artworkUrl60?: string;
+artworkUrl100?: string;
+collectionPrice?: number;
+currency?: string;
+storeCountry?: string;
+releaseDateRaw?: string;
+primaryGenreName?: string;
+genreIds?: number[];
+collectionExplicitness?: string;
+contentAdvisoryRating?: string;
+extra?: Record<string, unknown>;
 collectionName: string;
 artistId: number;
 artistName: string;
@@ -56,10 +100,17 @@ country: ItunesCountry;
 }
 
 export interface ItunesArtist {
+wrapperType?: string;
+artistType?: string;
 artistId: number;
 artistName: string;
+artistLinkUrl?: string;
+amgArtistId?: number;
+primaryGenreId?: number;
+primaryGenreName?: string;
 genre: string;
 country: ItunesCountry;
+extra?: Record<string, unknown>;
 }
 
 export interface ItunesSearchResult {
@@ -227,6 +278,49 @@ function str(raw: unknown): string {
 return typeof raw === 'string'? raw.trim(): '';
 }
 
+
+// 1.0.32：公開欄位全部解析保存。已知欄位型別化，其餘標量欄位進
+// extra 原文保存；previewUrl 明確丟棄（使用者規則：不要 30 秒預覽，
+// 不取得、不保存、不播放）。
+const ITUNES_KNOWN_KEYS = new Set([
+  'wrapperType','kind','collectionType','artistType','trackId','trackName',
+  'trackCensoredName','artistId','artistName','artistViewUrl','artistLinkUrl',
+  'amgArtistId','collectionId','collectionName','collectionCensoredName',
+  'collectionArtistId','collectionArtistName','collectionArtistViewUrl',
+  'collectionViewUrl','trackViewUrl','artworkUrl30','artworkUrl60',
+  'artworkUrl100','collectionPrice','trackPrice','currency','country',
+  'releaseDate','primaryGenreName','primaryGenreId','genreIds','copyright',
+  'trackCount','discCount','discNumber','trackNumber','trackTimeMillis',
+  'trackExplicitness','collectionExplicitness','contentAdvisoryRating',
+  'isStreamable','previewUrl',
+]);
+
+function extraFields(raw: any): Record<string, unknown> | undefined {
+  const extra: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw || {})) {
+    if (ITUNES_KNOWN_KEYS.has(k)) continue;
+    if (v === null || ['string', 'number', 'boolean'].includes(typeof v)) extra[k] = v;
+    else if (Array.isArray(v) && v.every((x) => ['string', 'number'].includes(typeof x))) extra[k] = v;
+  }
+  return Object.keys(extra).length ? extra : undefined;
+}
+
+function optNum(raw: unknown): number | undefined {
+  const n = Number(raw);
+  return raw !== undefined && raw !== null && raw !== '' && Number.isFinite(n) ? n : undefined;
+}
+
+function optStr(raw: unknown): string | undefined {
+  const v = str(raw);
+  return v || undefined;
+}
+
+function numArray(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const list = raw.map((x) => Number(x)).filter((n) => Number.isFinite(n));
+  return list.length ? list : undefined;
+}
+
 export function parseItunesTrack(raw: any, country: ItunesCountry): ItunesTrack | null {
 if (!raw || typeof raw!== 'object') return null;
 const trackId = num(raw.trackId);
@@ -249,6 +343,28 @@ trackNumber: num(raw.trackNumber) > 0? num(raw.trackNumber): undefined,
 trackCount: num(raw.trackCount) > 0? num(raw.trackCount): undefined,
 discNumber: num(raw.discNumber) > 0? num(raw.discNumber): undefined,
 discCount: num(raw.discCount) > 0? num(raw.discCount): undefined,
+wrapperType: optStr(raw.wrapperType),
+kind: optStr(raw.kind),
+trackCensoredName: optStr(raw.trackCensoredName),
+collectionCensoredName: optStr(raw.collectionCensoredName),
+artistViewUrl: optStr(raw.artistViewUrl),
+collectionViewUrl: optStr(raw.collectionViewUrl),
+trackViewUrl: optStr(raw.trackViewUrl),
+artworkUrl30: optStr(raw.artworkUrl30),
+artworkUrl60: optStr(raw.artworkUrl60),
+artworkUrl100: optStr(raw.artworkUrl100),
+collectionPrice: optNum(raw.collectionPrice),
+trackPrice: optNum(raw.trackPrice),
+currency: optStr(raw.currency),
+storeCountry: optStr(raw.country),
+releaseDateRaw: optStr(raw.releaseDate),
+primaryGenreName: optStr(raw.primaryGenreName),
+genreIds: numArray(raw.genreIds),
+trackExplicitness: optStr(raw.trackExplicitness),
+collectionExplicitness: optStr(raw.collectionExplicitness),
+trackTimeMillis: optNum(raw.trackTimeMillis),
+isStreamable: typeof raw.isStreamable === 'boolean' ? raw.isStreamable : undefined,
+extra: extraFields(raw),
 country,
 };
 }
@@ -270,6 +386,26 @@ releaseDate: parseItunesReleaseDate(raw.releaseDate),
 genre: str(raw.primaryGenreName),
 trackCount: num(raw.trackCount) > 0? num(raw.trackCount): undefined,
 copyright: str(raw.copyright) || undefined,
+wrapperType: optStr(raw.wrapperType),
+collectionType: optStr(raw.collectionType),
+collectionCensoredName: optStr(raw.collectionCensoredName),
+collectionArtistId: optNum(raw.collectionArtistId),
+collectionArtistName: optStr(raw.collectionArtistName),
+collectionArtistViewUrl: optStr(raw.collectionArtistViewUrl),
+artistViewUrl: optStr(raw.artistViewUrl),
+collectionViewUrl: optStr(raw.collectionViewUrl),
+artworkUrl30: optStr(raw.artworkUrl30),
+artworkUrl60: optStr(raw.artworkUrl60),
+artworkUrl100: optStr(raw.artworkUrl100),
+collectionPrice: optNum(raw.collectionPrice),
+currency: optStr(raw.currency),
+storeCountry: optStr(raw.country),
+releaseDateRaw: optStr(raw.releaseDate),
+primaryGenreName: optStr(raw.primaryGenreName),
+genreIds: numArray(raw.genreIds),
+collectionExplicitness: optStr(raw.collectionExplicitness),
+contentAdvisoryRating: optStr(raw.contentAdvisoryRating),
+extra: extraFields(raw),
 country,
 };
 }
@@ -283,6 +419,13 @@ return {
 artistId,
 artistName,
 genre: str(raw.primaryGenreName),
+wrapperType: optStr(raw.wrapperType),
+artistType: optStr(raw.artistType),
+artistLinkUrl: optStr(raw.artistLinkUrl),
+amgArtistId: optNum(raw.amgArtistId),
+primaryGenreId: optNum(raw.primaryGenreId),
+primaryGenreName: optStr(raw.primaryGenreName),
+extra: extraFields(raw),
 country,
 };
 }
@@ -616,4 +759,113 @@ return deriveArtistEnglishName(localName, name);
 } catch {
 return '';
 }
+}
+
+// ---------------------------------------------------------------------------
+// 歌手頁彙總（1.0.32）：最新發行 / 專輯 / 更多作品分類，純函式可測
+// ---------------------------------------------------------------------------
+
+export interface ItunesArtistPage {
+  artist: ItunesArtist | null;
+  englishName: string;
+  /** 最新發行（單曲優先判讀由 UI 依 trackCount 標示，不編造）。 */
+  latest: ItunesAlbum | null;
+  /** 專輯：曲目數 >= 4 或未知。 */
+  albums: ItunesAlbum[];
+  /** 更多作品：單曲 / EP（曲目數 1–3），不含已列為最新發行者。 */
+  moreWorks: ItunesAlbum[];
+  /** 熱門歌曲（lookup entity=song 順序）。 */
+  topSongs: ItunesTrack[];
+}
+
+/** 由搜尋結果挑歌手：正規化完全相同優先，其次互相包含，否則第一位。 */
+export function pickItunesArtist(
+  artists: ItunesArtist[],
+  name: string,
+): ItunesArtist | null {
+  if (!artists.length) return null;
+  const target = normalizeMatchText(name);
+  if (!target) return artists[0];
+  return (
+    artists.find((a) => normalizeMatchText(a.artistName) === target) ||
+    artists.find((a) => {
+      const n = normalizeMatchText(a.artistName);
+      return n && (n.includes(target) || target.includes(n));
+    }) ||
+    artists[0]
+  );
+}
+
+/** 專輯分類：依發行日新到舊；最新一張獨立成卡，其餘分專輯 / 更多作品。 */
+export function splitArtistWorks(albums: ItunesAlbum[]): {
+  latest: ItunesAlbum | null;
+  albums: ItunesAlbum[];
+  moreWorks: ItunesAlbum[];
+} {
+  const sorted = [...albums].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate));
+  const latest = sorted[0] ?? null;
+  const rest = sorted.slice(1);
+  return {
+    latest,
+    albums: rest.filter((a) => !a.trackCount || a.trackCount >= 4),
+    moreWorks: rest.filter((a) => a.trackCount && a.trackCount < 4),
+  };
+}
+
+/**
+ * 歌手頁 iTunes 資料：搜尋歌手 → lookup 專輯 + 熱門曲 → 英文名
+ * （本地名含中文且商店名非拉丁時查 US）。查不到回空彙總不拋錯，
+ * 歌手頁仍以酷狗 / 本地資料呈現，缺的留空不編造。
+ */
+export async function fetchItunesArtistPage(
+  name: string,
+  opts: ItunesRequestOptions = {},
+): Promise<ItunesArtistPage> {
+  const empty: ItunesArtistPage = {
+    artist: null, englishName: '', latest: null, albums: [], moreWorks: [], topSongs: [],
+  };
+  const clean = String(name || '').trim();
+  if (!clean) return empty;
+  try {
+    const found = await searchItunes(clean, opts);
+    const artist = pickItunesArtist(found.artists, clean);
+    if (!artist) return empty;
+    const [albumRes, topSongs, englishName] = await Promise.all([
+      lookupItunesArtistAlbums(artist.artistId, opts).catch(() => ({ artist, albums: [] as ItunesAlbum[] })),
+      lookupItunesArtistTopSongs(artist.artistId, opts).catch(() => [] as ItunesTrack[]),
+      fetchArtistEnglishName(artist.artistId, clean, opts),
+    ]);
+    // lookup 無專輯時退回搜尋結果中同歌手專輯。
+    const works = albumRes.albums.length
+      ? albumRes.albums
+      : found.albums.filter((a) => a.artistId === artist.artistId);
+    return {
+      artist,
+      englishName: englishName || deriveArtistEnglishName(clean, artist.artistName),
+      ...splitArtistWorks(works),
+      topSongs: topSongs.filter((s) => !s.artistId || s.artistId === artist.artistId),
+    };
+  } catch {
+    return empty;
+  }
+}
+
+/** 是否 explicit（track / collection 任一標 explicit）。 */
+export function isExplicitItunes(item: {
+  trackExplicitness?: string;
+  collectionExplicitness?: string;
+  contentAdvisoryRating?: string;
+}): boolean {
+  return (
+    item.trackExplicitness === 'explicit' ||
+    item.collectionExplicitness === 'explicit' ||
+    item.contentAdvisoryRating === 'Explicit'
+  );
+}
+
+/** 價格顯示：有價格才組「NT$90」式字串，缺留空不編造。 */
+export function formatItunesPrice(price?: number, currency?: string): string {
+  if (price === undefined || !Number.isFinite(price)) return '';
+  const cur = String(currency || '').trim();
+  return cur ? `${cur} ${price}` : String(price);
 }

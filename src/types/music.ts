@@ -113,6 +113,15 @@ export interface Song {
   itunesTrackId?: number;
   itunesCollectionId?: number;
   itunesArtistId?: number;
+  /** 1.0.32 iTunes 全欄位補齊（本地 tag 優先、缺才補，不寫入檔案）。 */
+  itunesCopyright?: string;
+  itunesPrice?: number;
+  itunesCurrency?: string;
+  itunesCountry?: string;
+  itunesExplicit?: boolean;
+  itunesTrackCount?: number;
+  itunesArtistLinkUrl?: string;
+  itunesCollectionViewUrl?: string;
   /**
    * 插播佇列標記（v1.0.1）：僅存在於播放佇列條目（隨佇列持久化），
    * 表示此曲是獨立動態佇列的插播、非原播放清單成員。

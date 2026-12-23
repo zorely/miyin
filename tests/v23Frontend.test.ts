@@ -101,7 +101,7 @@ describe('display spec prefers file metadata over decoder output', () => {
     expect(formatQualityPillLabel(spec)).toBe('ALAC 24 Bit 48 kHz');
   });
 
-  it('local file depth from native file probe (1.0.31: complete spec, not bare kbps)', () => {
+  it('local file depth from native file probe (1.0.32: complete spec, not bare kbps)', () => {
     const spec = resolveDisplayAudioSpec(
       { codec: 'ALAC' },
       { codec: 'ALAC', bitDepth: 16, sampleRate: 48000 },

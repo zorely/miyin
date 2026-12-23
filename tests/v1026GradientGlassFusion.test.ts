@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.26 漸變玻璃雙膠囊／橫屏融合無硬邊／浮條最上', () => {
-  it('version 1.0.26 / versionCode 32', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.31');
+  it('version 1.0.26 / versionCode 33', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.32');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.31"');
-    expect(g).toContain('versionCode 32');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.31');
+    expect(g).toContain('versionName "1.0.32"');
+    expect(g).toContain('versionCode 33');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.32');
   });
   it('上面規格不顯示，下面規格＋跳轉副歌同款漸變玻璃、無黃/金', () => {
     const np = read('src/components/NowPlayingSheet.vue');

@@ -46,6 +46,14 @@ export interface ItunesMetaOverride {
   itunesTrackId?: number;
   itunesCollectionId?: number;
   itunesArtistId?: number;
+  copyright?: string;
+  price?: number;
+  currency?: string;
+  storeCountry?: string;
+  explicit?: boolean;
+  trackCount?: number;
+  artistLinkUrl?: string;
+  collectionViewUrl?: string;
   updatedAt: number;
 }
 
@@ -88,6 +96,14 @@ function sanitizeRecord(raw: any): ItunesMetaOverride | null {
     itunesTrackId: num(raw.itunesTrackId),
     itunesCollectionId: num(raw.itunesCollectionId),
     itunesArtistId: num(raw.itunesArtistId),
+    copyright: str(raw.copyright),
+    price: typeof raw.price === 'number' && Number.isFinite(raw.price) ? raw.price : undefined,
+    currency: str(raw.currency),
+    storeCountry: str(raw.storeCountry),
+    explicit: typeof raw.explicit === 'boolean' ? raw.explicit : undefined,
+    trackCount: num(raw.trackCount),
+    artistLinkUrl: str(raw.artistLinkUrl),
+    collectionViewUrl: str(raw.collectionViewUrl),
     updatedAt: Number(raw.updatedAt) || 0,
   };
 }
@@ -200,6 +216,14 @@ export interface ItunesMetaPatch {
   itunesTrackId?: number;
   itunesCollectionId?: number;
   itunesArtistId?: number;
+  copyright?: string;
+  price?: number;
+  currency?: string;
+  storeCountry?: string;
+  explicit?: boolean;
+  trackCount?: number;
+  artistLinkUrl?: string;
+  collectionViewUrl?: string;
 }
 
 /**
@@ -250,6 +274,17 @@ export function buildItunesMetaPatch(
   if (candidate.discNumber && (overwrite || !song.discNumber)) {
     patch.discNumber = candidate.discNumber;
   }
+  // 1.0.32 全欄位：有值就保存（顯示與否由設定勾選控制）。
+  const price = candidate.trackPrice ?? candidate.collectionPrice;
+  if (price !== undefined) patch.price = price;
+  if (candidate.currency) patch.currency = candidate.currency;
+  if (candidate.storeCountry) patch.storeCountry = candidate.storeCountry;
+  patch.explicit =
+    candidate.trackExplicitness === 'explicit' ||
+    candidate.collectionExplicitness === 'explicit';
+  if (candidate.trackCount) patch.trackCount = candidate.trackCount;
+  if (candidate.artistViewUrl) patch.artistLinkUrl = candidate.artistViewUrl;
+  if (candidate.collectionViewUrl) patch.collectionViewUrl = candidate.collectionViewUrl;
   return patch;
 }
 
@@ -270,6 +305,14 @@ export function applyItunesMetaToSong<T extends Song>(
   if (record.itunesTrackId) song.itunesTrackId = record.itunesTrackId;
   if (record.itunesCollectionId) song.itunesCollectionId = record.itunesCollectionId;
   if (record.itunesArtistId) song.itunesArtistId = record.itunesArtistId;
+  if (record.copyright) song.itunesCopyright = record.copyright;
+  if (record.price !== undefined) song.itunesPrice = record.price;
+  if (record.currency) song.itunesCurrency = record.currency;
+  if (record.storeCountry) song.itunesCountry = record.storeCountry;
+  if (record.explicit !== undefined) song.itunesExplicit = record.explicit;
+  if (record.trackCount) song.itunesTrackCount = record.trackCount;
+  if (record.artistLinkUrl) song.itunesArtistLinkUrl = record.artistLinkUrl;
+  if (record.collectionViewUrl) song.itunesCollectionViewUrl = record.collectionViewUrl;
   const cover = (record as ItunesMetaOverride).coverDataUrl;
   if (cover) song.coverUrl = cover;
   return song;

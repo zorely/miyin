@@ -62,7 +62,7 @@ describe('1.0.12-C 歌手英文名全介面同步', () => {
     }
     expect(read('src/views/PersonalFmView.vue')).toContain('player.currentDisplayArtist');
     expect(read('src/views/ArtistDetailView.vue')).toContain(
-      'formatArtistDisplayName(player.displayTextOf(rawName.value), detail.value?.englishName)',
+      'detail.value?.englishName || itunesPage.value?.englishName',
     );
     expect(read('src/components/AlbumShelfView.vue')).toContain('artistEnglishName');
     expect(read('src/components/AlbumStackView.vue')).toContain('artistEnglishName');
@@ -170,6 +170,6 @@ describe('1.0.12-C 音質分析數值平滑', () => {
   });
 
   it('不改版號', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.31');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.32');
   });
 });

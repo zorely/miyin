@@ -33,7 +33,15 @@ import { coverUrlAtSize, pickCoverUrl } from '@/utils/coverImage';
 import { normalizeCoverUrl } from '@/services/cover/artwork';
 import { useSettingsStore } from '@/stores/settings';
 import { isLocalSong } from '@/services/playback/localOfflineGuard';
-import { formatArtistDisplayName, formatReleaseDate } from '@/services/itunes/itunesClient';
+import {
+  formatArtistDisplayName,
+  formatItunesPrice,
+  formatReleaseDate,
+  isExplicitItunes,
+  normalizeMatchText,
+  searchItunes,
+  type ItunesAlbum,
+} from '@/services/itunes/itunesClient';
 import { ensureItunesMetaLoaded, getItunesMetaOverride } from '@/services/itunes/itunesMeta';
 import { useCoverTheme } from '@/composables/useCoverTheme';
 import { useAnimatedArtworkFetch } from '@/composables/useAnimatedArtworkFetch';
@@ -67,6 +75,31 @@ const loading = ref(true);
 const introExpanded = ref(false);
 const scrollTop = ref(0);
 const albumMotionReady = ref(false);
+// 1.0.32：iTunes 專輯全欄位（本地 tag 優先、缺才補），顯示依勾選。
+const itunesAlbum = ref<ItunesAlbum | null>(null);
+const showItunes = computed(() => settings.itunesDisplay);
+async function loadItunesAlbum() {
+  itunesAlbum.value = null;
+  if (!settings.itunesEnabled) return;
+  const name = album.value?.name || fallbackName.value;
+  const artist = album.value?.artist || fallbackArtist.value;
+  if (!name) return;
+  try {
+    const res = await searchItunes(`${artist} ${name}`.trim(), {
+      country: settings.itunesCountry,
+    });
+    itunesAlbum.value =
+      res.albums.find(
+        (a) => normalizeMatchText(a.collectionName) === normalizeMatchText(name),
+      ) ||
+      res.albums.find(
+        (a) => normalizeMatchText(a.artistName) === normalizeMatchText(artist),
+      ) ||
+      null;
+  } catch {
+    itunesAlbum.value = null; // 查不到留空不編造
+  }
+}
 
 // Display-layer Traditional conversion only: English titles/artists stay
 // exactly as-is, Simplified characters become Taiwan Traditional.
@@ -92,15 +125,19 @@ const displayReleaseDate = computed(
   () =>
     formatReleaseDate(album.value?.releaseDate || album.value?.publishDate) ||
     album.value?.publishDate?.slice(0, 4) ||
+    itunesAlbum.value?.releaseDate ||
     '',
 );
-const displayGenre = computed(() => album.value?.genre || album.value?.language || '');
+const displayGenre = computed(
+  () => album.value?.genre || album.value?.language || itunesAlbum.value?.genre || '',
+);
 const displayLanguage = computed(() => album.value?.language || ''); // 1.0.29 粵語等語言與類型分開顯示
 const displayArtist = computed(() => {
   void zhConvertVersion.value;
   const local = convertToTraditionalChars(album.value?.artist || fallbackArtist.value || '');
-  const english =
-    album.value?.artistEnglishName || album.value?.songs?.[0]?.artistEnglishName;
+  const english = showItunes.value.englishName
+    ? album.value?.artistEnglishName || album.value?.songs?.[0]?.artistEnglishName
+    : '';
   return formatArtistDisplayName(local, english);
 });
 const displayIntro = computed(() => {
@@ -117,8 +154,8 @@ const creditRows = computed(() => {
     { label: '作詞', value: pick('lyricist') },
     { label: '製作', value: pick('producer') },
     { label: '編曲', value: pick('arranger') },
-    { label: '類型', value: displayGenre.value },
-    { label: '發行', value: displayReleaseDate.value },
+    { label: '類型', value: showItunes.value.genre ? displayGenre.value : '' },
+    { label: '發行', value: showItunes.value.releaseDate ? displayReleaseDate.value : '' },
   ].filter((r) => r.value);
 });
 const { themeStyle, palette: coverPalette } = useCoverTheme(displayCover);
@@ -250,6 +287,7 @@ async function loadAlbum() {
   } finally {
     loading.value = false;
   }
+  void loadItunesAlbum();
 }
 
 function expandToNowPlaying() {
@@ -489,7 +527,7 @@ watch(albumId, () => void loadAlbum());
                 <Icon :icon="iconChevronRight" class="w-4 h-4 opacity-70" />
               </button>
               <div class="album-hero-meta text-[11px] flex items-center justify-center md:justify-start gap-1.5 flex-wrap">
-                <AlbumMetaLine :genre="displayGenre" :year="displayReleaseDate" :songs="songs" hide-badges />
+                <AlbumMetaLine :genre="showItunes.genre ? displayGenre : ''" :year="showItunes.releaseDate ? displayReleaseDate : ''" :songs="songs" hide-badges />
                 <template v-if="displayLanguage && displayLanguage !== displayGenre"><span class="opacity-55">·</span><span data-album-language>{{ displayLanguage }}</span></template>
                 <template v-if="songs.length"><span class="opacity-55">·</span><span class="tabular-nums">{{ t('common.songsCount', { count: songs.length }) }}</span></template>
               </div>
@@ -575,7 +613,7 @@ watch(albumId, () => void loadAlbum());
 
         <!-- Expandable Album Intro -->
         <div
-          v-if="displayIntro"
+          v-if="showItunes.bio && displayIntro"
           class="w-full text-left rounded-[18px] bg-[var(--bg-card)] px-4 py-3 shadow-xs space-y-1 cursor-pointer" data-album-intro-collapsible
           @click="introExpanded = !introExpanded"
         >
@@ -651,8 +689,19 @@ watch(albumId, () => void loadAlbum());
         class="album-release-info"
         data-album-release-info
       >
-        <div v-if="displayReleaseDate" data-album-release-date>{{ displayReleaseDate }}</div>
+        <div v-if="showItunes.releaseDate && displayReleaseDate" data-album-release-date>{{ displayReleaseDate }}</div>
         <div v-if="albumCompany" data-album-release-company>{{ albumCompany }}</div>
+        <div v-if="showItunes.copyright && itunesAlbum?.copyright" data-album-itunes-copyright>{{ itunesAlbum.copyright }}</div>
+        <div v-if="showItunes.price && itunesAlbum && formatItunesPrice(itunesAlbum.collectionPrice, itunesAlbum.currency)" data-album-itunes-price>
+          {{ t('itunes.fieldPrice') }} {{ formatItunesPrice(itunesAlbum.collectionPrice, itunesAlbum.currency) }}
+        </div>
+        <div v-if="showItunes.country && itunesAlbum?.storeCountry" data-album-itunes-country>
+          {{ t('itunes.fieldCountry') }} {{ itunesAlbum.storeCountry }}
+        </div>
+        <div v-if="showItunes.explicit && itunesAlbum && isExplicitItunes(itunesAlbum)" data-album-itunes-explicit>Explicit</div>
+        <div v-if="showItunes.links && itunesAlbum?.collectionViewUrl" class="break-all" data-album-itunes-link>
+          {{ itunesAlbum.collectionViewUrl }}
+        </div>
         <div class="tabular-nums" data-album-release-count>
           {{ t('common.songsCount', { count: songs.length }) }}<template v-if="albumTotalDurationText"> · {{ albumTotalDurationText }}</template>
         </div>

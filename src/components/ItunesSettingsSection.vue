@@ -12,6 +12,14 @@ import { echoSystem } from '@/native/echoSystem';
 import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
 import { clearItunesCache, ITUNES_COUNTRIES } from '@/services/itunes/itunesClient';
+import {
+  ITUNES_DISPLAY_KEYS,
+  type ItunesDisplayKey,
+} from '@/services/itunes/itunesDisplayPrefs';
+
+// 1.0.32：iTunes 資訊顯示逐項勾選（歌手頁 / 專輯頁即時生效）。
+const displayLabelKey = (key: ItunesDisplayKey) =>
+  `itunes.display.${key}` as I18nKey;
 
 const { t } = useI18n();
 const settings = useSettingsStore();
@@ -79,6 +87,24 @@ function onClearCache() {
             {{ t(countryLabelKey[country]) }} {{ country }}
           </button>
         </div>
+      </div>
+
+      <div class="px-4 py-3.5 space-y-1" data-itunes-display-prefs>
+        <div class="text-[14px] font-semibold text-[var(--text-primary)]">{{ t('itunes.displayTitle') }}</div>
+        <div class="text-[11.5px] leading-snug text-[var(--text-secondary)]">{{ t('itunes.displayDesc') }}</div>
+        <label
+          v-for="key in ITUNES_DISPLAY_KEYS"
+          :key="key"
+          class="flex items-center gap-3 py-2 cursor-pointer"
+        >
+          <span class="flex-1 text-[13.5px] text-[var(--text-primary)]">{{ t(displayLabelKey(key)) }}</span>
+          <input
+            v-model="settings.itunesDisplay[key]"
+            type="checkbox"
+            class="ios-switch shrink-0"
+            :data-itunes-display="key"
+          />
+        </label>
       </div>
 
       <button
