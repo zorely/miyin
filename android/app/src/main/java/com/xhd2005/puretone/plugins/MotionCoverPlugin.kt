@@ -1291,11 +1291,11 @@ class MotionCoverPlugin : Plugin() {
     private fun releaseAll() {
         setBackdropMode(false)
         player?.let { exo ->
-            textureView?.let { exo.clearVideoTextureView(it) }
-            exo.release()
+            runCatching { textureView?.let { exo.clearVideoTextureView(it) } }
+            runCatching { exo.release() }
         }
         player = null
-        preloadPlayer?.release()
+        runCatching { preloadPlayer?.release() }
         preloadPlayer = null
         preloadSrc = ""
         preloadFirstFrame = false

@@ -53,6 +53,7 @@ class MainActivity : BridgeActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        CrashLog.install(this) // 1.0.32 上次閃退紀錄
         // Hold the native AndroidX SplashScreen smoothly until Vue paints its very first frame
         // (hard-capped at 900ms) so cold launches NEVER flash a blank white or navy intermediate screen.
         val launchStartedAtMs = SystemClock.elapsedRealtime()

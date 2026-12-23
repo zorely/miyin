@@ -1,5 +1,7 @@
 package com.xhd2005.puretone.plugins
 
+import com.xhd2005.puretone.CrashLog
+
 import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
@@ -386,6 +388,24 @@ class EchoSystemPlugin : Plugin() {
             put("updated_at", System.currentTimeMillis())
         }
         dbHelper.writableDatabase.insertWithOnConflict("kv_store", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    // 1.0.32 上次閃退紀錄：讀取 / 清除 / JS error 追加存檔
+    @PluginMethod
+    fun getLastCrashLog(call: PluginCall) {
+        call.resolve(JSObject().put("log", CrashLog.read(context)))
+    }
+
+    @PluginMethod
+    fun clearCrashLog(call: PluginCall) {
+        CrashLog.clear(context)
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun recordJsError(call: PluginCall) {
+        CrashLog.appendJsError(context, call.getString("message") ?: "")
+        call.resolve(JSObject().put("ok", true))
     }
 
     @PluginMethod

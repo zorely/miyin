@@ -168,3 +168,27 @@ describe('1.0.32 iTunes 資訊顯示勾選', () => {
     expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.32');
   });
 });
+
+describe('1.0.32 上次閃退紀錄與閃退防護', () => {
+  it('原生未捕獲例外存檔 + 設定頁入口 + JS error 記錄', () => {
+    const crash = read('android/app/src/main/java/com/xhd2005/puretone/CrashLog.kt');
+    expect(crash).toContain('setDefaultUncaughtExceptionHandler');
+    expect(crash).toContain('last-crash.txt');
+    expect(read('android/app/src/main/java/com/xhd2005/puretone/MainActivity.kt'))
+      .toContain('CrashLog.install(this)');
+    const plugin = read('android/app/src/main/java/com/xhd2005/puretone/plugins/EchoSystemPlugin.kt');
+    expect(plugin).toContain('fun getLastCrashLog');
+    expect(plugin).toContain('fun recordJsError');
+    const js = read('src/services/crashLog.ts');
+    expect(js).toContain('unhandledrejection');
+    expect(js).toContain('melune.lastJsCrash');
+    expect(read('src/main.ts')).toContain('installJsCrashLog()');
+    expect(read('src/components/SettingsTabPanel.vue')).toContain('CrashLogSettingsSection');
+    expect(read('src/components/CrashLogSettingsSection.vue')).toContain('data-settings-crash-log');
+  });
+  it('360RA renderer 僅原生庫可用時加入、建立失敗降級', () => {
+    const svc = read('android/app/src/main/java/com/xhd2005/puretone/player/EchoPlaybackService.kt');
+    expect(svc).toContain('DecoderAdaptation.mpeghAvailable()');
+    expect(svc).toContain('CrashLog.install(this)');
+  });
+});

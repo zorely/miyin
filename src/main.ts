@@ -5,6 +5,10 @@ import App from './App.vue';
 import router from './router';
 import './styles/apple-music.css';
 import { installZhDomConverter } from './utils/zhDomConvert';
+import { installJsCrashLog, recordJsCrash } from './services/crashLog';
+
+// 1.0.32 上次閃退紀錄：JS error 存檔，設定頁可看
+installJsCrashLog();
 
 // Taiwan Traditional build: convert remote/plugin/server text at display layer.
 installZhDomConverter();
@@ -41,6 +45,7 @@ if (windowRole === 'desktop-lyrics') {
   });
 } else {
   const app = createApp(App);
+  app.config.errorHandler = (err) => recordJsCrash('vue', err);
   app.use(createPinia());
   app.use(router);
   app.mount('#app');

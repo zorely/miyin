@@ -425,6 +425,9 @@ export interface EchoSystemPluginInterface {
   }>;
   cancelUpdateDownload(): Promise<{ cancelled: boolean }>;
   copyToClipboard(options: { text: string }): Promise<void>;
+  getLastCrashLog(): Promise<{ log: string }>;
+  clearCrashLog(): Promise<{ ok: boolean }>;
+  recordJsError(options: { message: string }): Promise<{ ok: boolean }>;
   isWeChatInstalled(): Promise<{ installed: boolean }>;
   launchKugouWithQr(options: { base64Image: string }): Promise<{
     launched: boolean;
@@ -1269,6 +1272,23 @@ export const echoSystem = {
     } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(text).catch(() => {});
     }
+  },
+
+  // 1.0.32 上次閃退紀錄（原生未捕獲例外 + JS error 存檔）
+  async getLastCrashLog(): Promise<string> {
+    if (!Capacitor.isNativePlatform()) return '';
+    const res = await EchoSystemNative.getLastCrashLog().catch(() => ({ log: '' }));
+    return res?.log || '';
+  },
+
+  async clearCrashLog(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    await EchoSystemNative.clearCrashLog().catch(() => {});
+  },
+
+  async recordJsError(message: string): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    await EchoSystemNative.recordJsError({ message }).catch(() => {});
   },
 
   async isWeChatInstalled(): Promise<boolean> {

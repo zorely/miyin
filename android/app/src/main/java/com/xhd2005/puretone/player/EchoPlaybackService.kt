@@ -1,5 +1,7 @@
 package com.xhd2005.puretone.player
 
+import com.xhd2005.puretone.CrashLog
+
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -1975,6 +1977,7 @@ class EchoPlaybackService : MediaLibraryService() {
     }
 
     override fun onCreate() {
+        CrashLog.install(this) // 1.0.32 上次閃退紀錄（服務先啟動也涵蓋）
         super.onCreate()
         activeService = this
         val policyPrefs = getSharedPreferences(POLICY_PREFS_NAME, Context.MODE_PRIVATE)
@@ -2188,7 +2191,13 @@ class EchoPlaybackService : MediaLibraryService() {
                 // else. If the native library fails to load, the renderer
                 // reports FORMAT_UNSUPPORTED and the existing decode-error
                 // path stops on the track with an honest notice.
-                out.add(1, MpeghAudioRenderer(eventHandler, eventListener, audioSink))
+                // 1.0.32 閃退防護：原生庫不可用就不加入 renderer，
+                // 建立失敗降級為不支援 360RA，不讓播放建立流程閃退。
+                runCatching {
+                    if (DecoderAdaptation.mpeghAvailable()) {
+                        out.add(1, MpeghAudioRenderer(eventHandler, eventListener, audioSink))
+                    }
+                }
             }
 
             override fun buildAudioSink(

@@ -77,6 +77,7 @@ import SmoothCollapse from './SmoothCollapse.vue';
 import LibraryManagementPanel from './LibraryManagementPanel.vue';
 import ItunesSettingsSection from './ItunesSettingsSection.vue';
 import AnimatedArtworkSettingsSection from './AnimatedArtworkSettingsSection.vue';
+import CrashLogSettingsSection from './CrashLogSettingsSection.vue';
 import MotionCoverDiagnostics from './MotionCoverDiagnostics.vue';
 import { getSongEffectLabel } from '@/constants/songEffects';
 
@@ -2208,6 +2209,9 @@ async function handleCopyDiagnostics() {
 
   <!-- v2.8.1 第 19 條 Apple Music 動態封面（尾部新分組） -->
   <AnimatedArtworkSettingsSection />
+
+  <!-- 1.0.32 上次閃退紀錄 -->
+  <CrashLogSettingsSection />
 </template>
 
 <style scoped>
