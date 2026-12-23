@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.24 規格緊跟歌名右邊／人聲滑桿可拖動', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.30');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.31');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.30"');
-    expect(g).toContain('versionCode 31');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.30');
+    expect(g).toContain('versionName "1.0.31"');
+    expect(g).toContain('versionCode 32');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.31');
   });
   it('歌名欄貼合內容寬，規格欄緊跟其右', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');

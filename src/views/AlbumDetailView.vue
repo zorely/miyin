@@ -355,8 +355,8 @@ watch(albumId, () => void loadAlbum());
       :animated="settings.fluidDynamicEnabled"
       data-album-fluid-bg
     />
-    <header v-if="!isDesktop" class="sticky-bar relative z-[1]" :class="{ 'sticky-glass': headerGlassActive }">
-      <div class="h-11 px-3 flex items-center justify-between gap-2">
+    <header v-if="!isDesktop" class="sticky-bar album-top-bar relative z-[1]" :class="{ 'sticky-glass': headerGlassActive }">
+      <div class="h-10 px-3 flex items-center justify-between gap-2">
         <button
           type="button"
           class="flex items-center gap-0.5 text-[15.5px] font-medium am-accent-text bg-transparent border-0 p-1 am-tap shrink-0"
@@ -745,22 +745,28 @@ watch(albumId, () => void loadAlbum());
     height: 196px;
   }
 }
+/* 1.0.31 專輯頁：返回/加入上移貼頂（safe-top 只留小半），
+   隨機/播放藥丸縮小上移、半透明玻璃跟封面漸變融合 */
+.album-top-bar { padding-top: calc(var(--safe-top) * 0.35); }
+.album-hero-over-motion { margin-top: -168px; }
 .album-pill-row {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin: 16px auto;
+  gap: 12px;
+  margin: 8px auto 10px;
   width: 100%;
   max-width: 480px;
 }
 .album-pill-btn {
   flex: 1;
-  height: 44px;
+  height: 36px;
   border-radius: 30px;
   border: 0;
-  background: rgba(0, 0, 0, 0.9);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   color: #ffffff;
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -768,12 +774,14 @@ watch(albumId, () => void loadAlbum());
   gap: 6px;
 }
 .album-add-btn {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   border-radius: 50%;
   border: 0;
-  background: rgba(0, 0, 0, 0.9);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -803,9 +811,9 @@ watch(albumId, () => void loadAlbum());
   justify-content: center;
 }
 .album-pill-btn svg {
-  width: 36px;
-  height: 36px;
-  padding: 7px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   box-sizing: border-box;
 }
 /* 專輯頁折疊/展開（獨立實作）：

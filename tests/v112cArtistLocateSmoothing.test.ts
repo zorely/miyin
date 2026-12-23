@@ -170,6 +170,6 @@ describe('1.0.12-C 音質分析數值平滑', () => {
   });
 
   it('不改版號', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.30');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.31');
   });
 });

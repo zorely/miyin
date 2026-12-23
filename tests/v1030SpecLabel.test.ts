@@ -8,12 +8,12 @@ import {
 
 const read = (p: string) => readFileSync(p, 'utf8');
 
-describe('1.0.30 規格亂顯示修復', () => {
-  it('版號 1.0.30 / 31', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.30');
+describe('1.0.31 規格亂顯示修復', () => {
+  it('版號 1.0.31 / 31', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.31');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 31');
-    expect(g).toContain('versionName "1.0.30"');
+    expect(g).toContain('versionCode 32');
+    expect(g).toContain('versionName "1.0.31"');
   });
 
   it('360RA 不顯示 ALAC：mha1 證據覆蓋舊 ALAC 標籤', () => {
@@ -59,7 +59,7 @@ describe('1.0.30 規格亂顯示修復', () => {
     const artistIdx = s.indexOf('data-np-mini-artist');
     const specIdx = s.indexOf('data-np-mini-spec');
     expect(specIdx).toBeGreaterThan(artistIdx);
-    expect(s).toContain('規格膠囊歌手下面左對齊');
+    expect(s).toContain('歌詞頁規格不要膠囊');
     expect(s).toContain('flex justify-start mt-1');
   });
 

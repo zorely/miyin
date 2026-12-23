@@ -442,6 +442,7 @@ export interface EchoSystemPluginInterface {
   saveVideoBegin(options: { fileName?: string; mimeType?: string }): Promise<{ sessionId?: string; saved?: boolean; message?: string }>;
   saveVideoAppend(options: { sessionId: string; base64Chunk: string }): Promise<{ ok: boolean }>;
   saveVideoFinish(options: { sessionId: string; expectedBytes?: number }): Promise<{ saved: boolean; bytes?: number; message?: string }>;
+  saveVideoAbort(options: { sessionId: string }): Promise<{ ok: boolean }>;
   shareImage(options: { base64Image: string; title?: string }): Promise<{ launched: boolean; message?: string }>;
   shareQrToWeChat(options: { base64Image: string }): Promise<{ launched: boolean; message?: string }>;
   startAudioMatchCapture(options?: {
@@ -1317,11 +1318,20 @@ export const echoSystem = {
   // 一分鐘可達數十 MB，易失敗/被截斷。改 512KB 分塊寫入 MediaStore，
   // 原生核實寫入位元組後才回成功。Android 10+ 寫自己建立的
   // MediaStore 項目免權限；舊版由原生申請 WRITE_EXTERNAL_STORAGE。
-  async saveVideoToGallery(blob: Blob, fileName: string): Promise<boolean> {
+  // 1.0.31 保存失敗根因：MediaRecorder 的 blob.type 帶 codecs 參數
+  // （video/webm;codecs=vp8,opus），原樣當 MIME_TYPE 寫 MediaStore
+  // 會被拒 insert；append 失敗又不 abort，留下 IS_PENDING 孤兒檔
+  // 相簿永遠看不到；原生 message 也被吞掉只剩「保存失敗」。
+  // 改：mime 正規化、失敗 abort 清理、回傳 {saved,message} 給介面。
+  async saveVideoToGallery(blob: Blob, fileName: string): Promise<{ saved: boolean; message?: string }> {
+    const mimeType = (blob.type || 'video/mp4').split(';')[0].trim().toLowerCase();
+    if (!blob.size) return { saved: false, message: '錄影片段是空的，請重新錄製' };
     if (Capacitor.isNativePlatform()) {
+      let sessionId = '';
       try {
-        const begin = await EchoSystemNative.saveVideoBegin({ fileName, mimeType: blob.type || 'video/mp4' });
-        if (!begin?.sessionId) return false;
+        const begin = await EchoSystemNative.saveVideoBegin({ fileName, mimeType });
+        if (!begin?.sessionId) return { saved: false, message: begin?.message || '無法建立相簿檔案' };
+        sessionId = begin.sessionId;
         const CHUNK = 512 * 1024;
         for (let off = 0; off < blob.size; off += CHUNK) {
           const buf = new Uint8Array(await blob.slice(off, off + CHUNK).arrayBuffer());
@@ -1329,21 +1339,25 @@ export const echoSystem = {
           for (let i = 0; i < buf.length; i += 0x8000) {
             binary += String.fromCharCode(...buf.subarray(i, i + 0x8000));
           }
-          const res = await EchoSystemNative.saveVideoAppend({ sessionId: begin.sessionId, base64Chunk: btoa(binary) });
-          if (!res?.ok) return false;
+          const res = await EchoSystemNative.saveVideoAppend({ sessionId, base64Chunk: btoa(binary) });
+          if (!res?.ok) throw new Error('寫入相簿中斷，請再試一次');
         }
-        const fin = await EchoSystemNative.saveVideoFinish({ sessionId: begin.sessionId, expectedBytes: blob.size });
-        return Boolean(fin?.saved);
-      } catch { return false; }
+        const fin = await EchoSystemNative.saveVideoFinish({ sessionId, expectedBytes: blob.size });
+        sessionId = '';
+        return { saved: Boolean(fin?.saved), message: fin?.message };
+      } catch (e) {
+        if (sessionId) await EchoSystemNative.saveVideoAbort({ sessionId }).catch(() => undefined);
+        return { saved: false, message: e instanceof Error ? e.message : '保存失敗，請再試一次' };
+      }
     }
     if (typeof document !== 'undefined') {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = fileName; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
-      return true;
+      return { saved: true };
     }
-    return false;
+    return { saved: false, message: '此裝置不支援保存影片' };
   },
 
   async shareImage(base64Image: string, title = '分享歌詞海報'): Promise<{ launched: boolean; message?: string }> {

@@ -3051,9 +3051,9 @@ onUnmounted(() => {
                     {{ player.sleepTimerBadge }}
                   </span>
                 </div>
-                <!-- 1.0.30 規格膠囊歌手下面左對齊（1.0.29 與歌手同行被擠到右邊） -->
-                <div v-if="currentSpecLabel" class="flex justify-start mt-1">
-                  <span class="np-capsule np-capsule--gradient-glass shrink-0" data-np-mini-spec>{{ currentSpecLabel }}</span>
+                <!-- 1.0.31 歌詞頁規格不要膠囊：無背景文字，歌手下左對齊 -->
+                <div v-if="currentSpecLabel" class="flex justify-start mt-0.5">
+                  <span class="text-[11px] font-medium text-white/55 tabular-nums shrink-0" data-np-mini-spec>{{ currentSpecLabel }}</span>
                 </div>
               </div>
             </button>

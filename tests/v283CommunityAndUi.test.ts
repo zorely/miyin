@@ -450,10 +450,10 @@ describe('MELUNE v2.8.3-beta.2 — Issues #14/#19, Discussion #17, glisse Optica
     const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
     const cargo = read('src-tauri/Cargo.toml');
 
-    expect(pkg.version).toBe('1.0.30');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.30');
-    expect(gradle).toContain('versionCode 31');
-    expect(gradle).toContain('versionName "1.0.30"');
+    expect(pkg.version).toBe('1.0.31');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.31');
+    expect(gradle).toContain('versionCode 32');
+    expect(gradle).toContain('versionName "1.0.31"');
     expect(gradle).toContain('applicationId "com.meinmusic"');
     expect(tauri.version).toBe('1.0.0');
     expect(tauri.identifier).toBe('com.meinmusic');

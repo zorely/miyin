@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.27 伴奏合併/錄播逐字/保存相冊/1080P隱藏控制', () => {
-  it('版號 1.0.30 / 29', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.30');
+  it('版號 1.0.31 / 29', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.31');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 31');
-    expect(g).toContain('versionName "1.0.30"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.30');
+    expect(g).toContain('versionCode 32');
+    expect(g).toContain('versionName "1.0.31"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.31');
   });
   it('伴奏與話筒共用狀態，沿用既有 accompany 不另寫', () => {
     const player = read('src/stores/player.ts');
@@ -25,7 +25,7 @@ describe('1.0.27 伴奏合併/錄播逐字/保存相冊/1080P隱藏控制', () =
     expect(s).toContain('data-selfie-song-header');
     expect(s).toContain('currentDisplayTitle');
     expect(s).toContain('currentDisplayArtist');
-    expect(s).not.toContain('data-selfie-spec'); // 1.0.30 錄播不顯示規格
+    expect(s).not.toContain('data-selfie-spec'); // 1.0.31 錄播不顯示規格
     expect(s).toContain('歌詞在標題區塊下');
     expect(s).toContain('錄播不顯示規格');
   });

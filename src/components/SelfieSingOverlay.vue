@@ -279,10 +279,17 @@ async function processRecording(): Promise<Blob> {
   await new Promise<void>((res) => { video.onseeked = () => res(); setTimeout(res, 800); });
   rec.start(250);
   await video.play();
-  await new Promise<void>((res) => {
+  // 1.0.31：重編碼是即時播放錄製，影片卡住/不前進時舊版永遠
+  // 停在「處理音效中」像無法保存。加逾時與停滯偵測，逾時丟出
+  // 由 saveRecording 改存原片，不無限等。
+  await new Promise<void>((res, rej) => {
+    const deadline = Date.now() + (end - start) * 1000 + 15000;
+    let lastTime = -1; let lastAdvance = Date.now();
     const draw = () => {
       cctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       if (video.currentTime >= end || video.ended) { res(); return; }
+      if (video.currentTime > lastTime + 0.05) { lastTime = video.currentTime; lastAdvance = Date.now(); }
+      if (Date.now() > deadline || Date.now() - lastAdvance > 8000) { rej(new Error('process timeout')); return; }
       requestAnimationFrame(draw);
     };
     draw();
@@ -304,11 +311,11 @@ async function saveRecording() {
     try { blob = await processRecording(); }
     catch { errorText.value = '音效處理失敗，已保存原片'; blob = recordedBlob; }
     processing.value = false;
-    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    const ext = blob.type.split(';')[0].includes('mp4') ? 'mp4' : 'webm';
     const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
-    const ok = await echoSystem.saveVideoToGallery(blob, `mein-selfie-sing-${stamp}.${ext}`);
-    if (ok) savedOnce.value = true;
-    else errorText.value = '保存失敗，請再試一次';
+    const result = await echoSystem.saveVideoToGallery(blob, `mein-selfie-sing-${stamp}.${ext}`);
+    if (result.saved) { savedOnce.value = true; errorText.value = result.message || '已保存到相簿'; }
+    else errorText.value = result.message || '保存失敗，請再試一次';
   } catch {
     errorText.value = '保存失敗，請再試一次';
   } finally {
@@ -348,7 +355,11 @@ function startRecording() {
   recordedBlob = null;
   savedOnce.value = false;
   try {
+    // 1.0.31：預設 mime 常是 webm，部分相簿不顯示 webm 像沒保存；
+    // 支援就明指定 mp4，不支援才退回預設。
+    const recordMime = ['video/mp4', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
     recorder = new MediaRecorder(stream, {
+      ...(recordMime ? { mimeType: recordMime } : {}),
       videoBitsPerSecond: QUALITY_PRESET.bitrate,
     });
   } catch {

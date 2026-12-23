@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.24 歌詞不壓標題／相機自拍／話筒滑桿／歌名完整', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.30');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.31');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.30"');
-    expect(g).toContain('versionCode 31');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.30');
+    expect(g).toContain('versionName "1.0.31"');
+    expect(g).toContain('versionCode 32');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.31');
   });
 
   it('全屏歌詞 HUD 顯示時頂部預留標題列，歌詞不壓標題；隱藏才滿屏', () => {

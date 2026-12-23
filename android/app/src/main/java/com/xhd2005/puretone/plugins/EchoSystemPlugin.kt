@@ -4230,10 +4230,17 @@ class EchoSystemPlugin : Plugin() {
         }
     }
 
+    // 1.0.31：blob.type 帶 ;codecs=... 參數時 MediaStore 拒 insert，
+    // 一律正規化成乾淨 mime，未知格式退回 mp4。
+    private fun normalizeVideoMime(raw: String?): String {
+        val clean = raw?.substringBefore(';')?.trim()?.lowercase() ?: ""
+        return if (clean == "video/mp4" || clean == "video/webm" || clean == "video/x-matroska") clean else "video/mp4"
+    }
+
     private fun doSaveVideoBegin(call: PluginCall) {
         val rawName = call.getString("fileName")?.trim().takeIf { !it.isNullOrBlank() }
             ?: "mein-selfie-sing-${System.currentTimeMillis()}.mp4"
-        val mime = call.getString("mimeType")?.trim().takeIf { !it.isNullOrBlank() } ?: "video/mp4"
+        val mime = normalizeVideoMime(call.getString("mimeType"))
         val safeName = rawName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         ioExecutor.execute {
             try {
@@ -4294,8 +4301,12 @@ class EchoSystemPlugin : Plugin() {
                 synchronized(session) { session.out.flush(); session.out.close() }
                 saved = session.bytes > 0 && (expected <= 0 || session.bytes == expected)
                 if (saved && session.uri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    // 1.0.31 根因：部分裝置 IS_PENDING update 回 0 列，
+                    // 舊版據此判失敗並刪掉已寫好的影片。bytes 已核實
+                    // 就算保存成功，update 失敗只重試、不刪檔。
                     val values = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
-                    saved = context.contentResolver.update(session.uri, values, null, null) > 0
+                    runCatching { context.contentResolver.update(session.uri, values, null, null) }
+                    runCatching { context.contentResolver.update(session.uri, values, null, null) }
                 }
                 if (saved && session.file != null) {
                     MediaScannerConnection.scanFile(context, arrayOf(session.file.absolutePath), null, null)
@@ -4305,7 +4316,22 @@ class EchoSystemPlugin : Plugin() {
                     try { session.file?.delete() } catch (_: Exception) {}
                 }
             } catch (_: Exception) { saved = false }
-            call.resolve(JSObject().put("saved", saved).put("bytes", session.bytes))
+            call.resolve(
+                JSObject().put("saved", saved).put("bytes", session.bytes)
+                    .put("message", if (saved) "已保存到相簿（Movies/Mein）" else "寫入位元組不完整，請再試一次"),
+            )
+        }
+    }
+
+    @PluginMethod
+    fun saveVideoAbort(call: PluginCall) {
+        val session = videoSaveSessions.remove(call.getString("sessionId") ?: "")
+        if (session == null) { call.resolve(JSObject().put("ok", true)); return }
+        ioExecutor.execute {
+            runCatching { synchronized(session) { session.out.close() } }
+            runCatching { session.uri?.let { context.contentResolver.delete(it, null, null) } }
+            runCatching { session.file?.delete() }
+            call.resolve(JSObject().put("ok", true))
         }
     }
 
@@ -4318,7 +4344,7 @@ class EchoSystemPlugin : Plugin() {
         if (rawB64.isEmpty()) { call.reject("Missing base64Video"); return }
         val rawName = call.getString("fileName")?.trim().takeIf { !it.isNullOrBlank() }
             ?: "mein-selfie-sing-${System.currentTimeMillis()}.mp4"
-        val mime = call.getString("mimeType")?.trim().takeIf { !it.isNullOrBlank() } ?: "video/mp4"
+        val mime = normalizeVideoMime(call.getString("mimeType"))
         ioExecutor.execute {
             val bytes = try {
                 Base64.decode(rawB64.substringAfter("base64,", rawB64), Base64.DEFAULT)
