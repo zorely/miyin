@@ -354,10 +354,10 @@ describe('v2.7.0-beta.4 Release Deliverables & Regressions', () => {
     expect(extractedStable).not.toContain('## v1.0.7');
 
     const pkg = JSON.parse(read('package.json')) as { version: string };
-    expect(pkg.version).toBe('1.0.33');
+    expect(pkg.version).toBe('1.0.34');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 34');
-    expect(gradle).toContain('versionName "1.0.33"');
+    expect(gradle).toContain('versionCode 35');
+    expect(gradle).toContain('versionName "1.0.34"');
   });
 
   it('uses 2-layer GPU CoverFlow deck, centered Studio lyrics, and time-budgeted Folia Portrait Wall', () => {

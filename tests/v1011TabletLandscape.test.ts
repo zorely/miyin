@@ -6,11 +6,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.12 平板橫屏修復', () => {
   it('版號 1.0.12 / versionCode 13', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.33');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.34');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 34');
-    expect(gradle).toContain('versionName "1.0.33"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.33');
+    expect(gradle).toContain('versionCode 35');
+    expect(gradle).toContain('versionName "1.0.34"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.34');
     expect(read('CHANGELOG.md')).toContain('## v1.0.13');
   });
 

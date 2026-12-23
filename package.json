@@ -1,6 +1,6 @@
 {
   "name": "puretone",
-  "version": "1.0.33",
+  "version": "1.0.34",
   "private": true,
   "description": "Mein (迷音) — Minimalist, ad-free, pure on-device open-source Android music player built with Kotlin, Jetpack Media3 & Vue 3.",
   "license": "GPL-3.0-only",

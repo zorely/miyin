@@ -169,10 +169,10 @@ describe('MELUNE v2.7.4-beta.4 — 4-Tier Optical Liquid Glass, Ergonomic Playli
   it('aligns v2.7.4-beta.5 metadata & App Store structured CHANGELOG cleanly', () => {
     const pkg = JSON.parse(read('package.json'));
     const gradle = read('android/app/build.gradle');
-    expect(pkg.version).toBe('1.0.33');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.33');
-    expect(gradle).toContain('versionCode 34');
-    expect(gradle).toContain('versionName "1.0.33"');
+    expect(pkg.version).toBe('1.0.34');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.34');
+    expect(gradle).toContain('versionCode 35');
+    expect(gradle).toContain('versionName "1.0.34"');
 
     const changelog = read('CHANGELOG.md');
     for (const ver of ['1.0.8']) {

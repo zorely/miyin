@@ -32,9 +32,9 @@ describe('1.0.9 離線橫幅不擋頂部按鈕', () => {
 
 describe('1.0.9 版號', () => {
   it('versionName 1.0.10 / versionCode 13', () => {
-    expect(pkg.version).toBe('1.0.33');
-    expect(gradle).toContain('versionCode 34');
-    expect(gradle).toContain('versionName "1.0.33"');
+    expect(pkg.version).toBe('1.0.34');
+    expect(gradle).toContain('versionCode 35');
+    expect(gradle).toContain('versionName "1.0.34"');
   });
 });
 

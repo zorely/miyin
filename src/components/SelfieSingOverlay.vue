@@ -37,16 +37,22 @@ const recordedDurationSec = ref(0);
 const processing = ref(false);
 const vocalPct = computed(() => player.karaokeVocalPct);
 const vocalOpen = ref(false);
-// 1.0.27 焦距選好自動隱藏、右上叉叉一併隱藏；點畫面再顯示，錄製中隱藏。
+// 1.0.34 美顏/焦距啟動後常駐不消失，開始錄歌才自動隱藏；
+// 錄製中點畫面叫出控制，2.5 秒後再隱藏。右上叉叉同進同出。
 const controlsVisible = ref(true);
 let controlsTimer: ReturnType<typeof setTimeout> | null = null;
-function showControls(autoHide = true) {
+function showControls() {
   controlsVisible.value = true;
   if (controlsTimer) clearTimeout(controlsTimer);
-  if (autoHide) controlsTimer = setTimeout(() => { controlsVisible.value = false; }, 2500);
+  if (recording.value) controlsTimer = setTimeout(() => { controlsVisible.value = false; }, 2500);
+}
+function hideControlsForRecording() {
+  if (controlsTimer) clearTimeout(controlsTimer);
+  controlsVisible.value = false;
 }
 function onStageTap() {
-  if (controlsVisible.value) { controlsVisible.value = false; if (controlsTimer) clearTimeout(controlsTimer); }
+  if (!recording.value) { showControls(); return; } // 未錄製不因點畫面消失
+  if (controlsVisible.value) hideControlsForRecording();
   else showControls();
 }
 let recordedBlob: Blob | null = null;
@@ -73,11 +79,53 @@ const activeLyricIndex = computed(() => {
   while (lo <= hi) { const mid = (lo + hi) >> 1; if (lines[mid].startMs <= now) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
   return idx;
 });
+// 1.0.34 錄製中拖動歌詞跳句：拖動時顯示目標句前後共五行，
+// 放開 seek 到該句繼續錄（不停止錄製）；輕點某句直接跳。
+const dragTargetIndex = ref<number | null>(null);
+let lyricDrag: { pointerId: number; startY: number; startIndex: number; moved: boolean } | null = null;
+const LYRIC_DRAG_STEP_PX = 40;
+function seekToLyricLine(index: number) {
+  const line = player.lyrics.lines[index];
+  if (!line) return;
+  nowMs.value = line.startMs;
+  void player.seek(line.startMs, { autoResume: true });
+}
+function onLyricsPointerDown(event: PointerEvent) {
+  const lines = player.lyrics.lines;
+  if (!lines.length) return;
+  event.stopPropagation();
+  const startIndex = Math.max(0, activeLyricIndex.value);
+  lyricDrag = { pointerId: event.pointerId, startY: event.clientY, startIndex, moved: false };
+  (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+}
+function onLyricsPointerMove(event: PointerEvent) {
+  if (!lyricDrag || event.pointerId !== lyricDrag.pointerId) return;
+  const dy = lyricDrag.startY - event.clientY; // 上拖看後面的句子
+  if (Math.abs(dy) > 6) lyricDrag.moved = true;
+  if (!lyricDrag.moved) return;
+  const lines = player.lyrics.lines;
+  const target = lyricDrag.startIndex + Math.round(dy / LYRIC_DRAG_STEP_PX);
+  dragTargetIndex.value = Math.max(0, Math.min(lines.length - 1, target));
+}
+function onLyricsPointerUp(event: PointerEvent) {
+  if (!lyricDrag || event.pointerId !== lyricDrag.pointerId) return;
+  event.stopPropagation();
+  const wasDrag = lyricDrag.moved;
+  const target = dragTargetIndex.value;
+  lyricDrag = null;
+  dragTargetIndex.value = null;
+  if (wasDrag && target !== null) { seekToLyricLine(target); return; }
+  // 輕點某句：跳到那句
+  const el = (event.target as HTMLElement).closest?.('[data-lyric-index]') as HTMLElement | null;
+  const index = el ? Number(el.dataset.lyricIndex) : NaN;
+  if (Number.isFinite(index)) seekToLyricLine(index);
+}
 const visibleLyrics = computed(() => {
   const lines = player.lyrics.lines;
-  const idx = activeLyricIndex.value;
+  const dragging = dragTargetIndex.value !== null;
+  const idx = dragging ? dragTargetIndex.value! : activeLyricIndex.value;
   const now = nowMs.value;
-  return [idx - 1, idx, idx + 1]
+  return (dragging ? [idx - 2, idx - 1, idx, idx + 1, idx + 2] : [idx - 1, idx, idx + 1])
     .filter((i) => i >= 0 && i < lines.length)
     .map((i) => {
       const line = lines[i];
@@ -93,8 +141,8 @@ const visibleLyrics = computed(() => {
         i, text: line.text, translation: line.translation || '', active: i === idx,
         words: (words || []).map((w) => ({
           text: w.text,
-          sung: now >= w.startMs + (w.durationMs || 0),
-          current: now >= w.startMs && now < w.startMs + (w.durationMs || 0),
+          sung: !dragging && now >= w.startMs + (w.durationMs || 0),
+          current: !dragging && now >= w.startMs && now < w.startMs + (w.durationMs || 0),
         })),
       };
     });
@@ -218,7 +266,7 @@ async function applyZoom() {
 function onZoomInput(event: Event) {
   zoom.value = Number((event.target as HTMLInputElement).value);
   void applyZoom();
-  showControls(); // 選好焦距後自動隱藏
+  showControls(); // 1.0.34 調焦距不隱藏，開始錄歌才隱藏
 }
 const saving = ref(false);
 function makeImpulse(ctx: AudioContext, seconds: number, decay: number) {
@@ -231,6 +279,7 @@ function makeImpulse(ctx: AudioContext, seconds: number, decay: number) {
   return buf;
 }
 // 保存時真的套音效＋剪輯＋咪高風音量重編（canvas+WebAudio），不是只改介面。
+// 1.0.34 封面歌詞已合成進錄製幀，重編逐幀 drawImage 會原樣保留。
 async function processRecording(): Promise<Blob> {
   if (!recordedBlob) throw new Error('no blob');
   const needProcess = singEffect.value !== 'none' || micVolume.value !== 100
@@ -334,6 +383,9 @@ async function shootNext() {
   savedOnce.value = false;
   elapsedSec.value = 0; recordedDurationSec.value = 0; trimStartSec.value = 0; trimEndSec.value = 0; singEffect.value = 'none'; micVolume.value = 100;
   errorText.value = '';
+  // 拍下一個是新一段，歌曲續播；錄完那段的停播只管預覽編輯期間
+  if (!player.isPlaying) void player.togglePlay(true);
+  showControls(); // 回到待錄，美顏/焦距常駐
   // 串流軌道若已結束（錄製後被系統回收），重開鏡頭，否則接回黑畫面像沒反應
   if (!stream || stream.getVideoTracks().every((t) => t.readyState === 'ended')) {
     stream = null;
@@ -347,18 +399,164 @@ async function shootNext() {
     await videoRef.value.play().catch(() => undefined);
   }
 }
-function startRecording() {
+
+// 1.0.34 合成錄製根因：舊版 MediaRecorder 直接錄相機原始串流，
+// 封面/歌名/歌手/歌詞只是 DOM 疊加、黃色背景是預覽畫面，都沒進影片，
+// 錄完預覽只剩 DOM 的封面歌名歌手＋灰黑原始幀。改：canvas 每幀合成
+// 相機背景（鏡像/美顏/數位焦距同預覽）＋封面＋歌名歌手＋逐字歌詞，
+// 錄 canvas.captureStream＋麥克風音軌，看到什麼錄到什麼。
+let compositeRaf = 0;
+let coverImage: HTMLImageElement | null = null;
+async function loadCoverImage(url: string) {
+  coverImage = null;
+  if (!url) return;
+  await new Promise<void>((resolve) => {
+    const img = new Image();
+    // 跨域封面必須 CORS 載入，否則 canvas 被污染 captureStream 會黑/丟錯；
+    // 載不到就用佔位圖，不拖垮整段錄製。
+    if (!/^(data:|blob:)/.test(url)) img.crossOrigin = 'anonymous';
+    const timer = setTimeout(resolve, 1000);
+    img.onload = () => { coverImage = img; clearTimeout(timer); resolve(); };
+    img.onerror = () => { clearTimeout(timer); resolve(); };
+    img.src = url;
+  });
+}
+function drawWrappedText(
+  ctx: CanvasRenderingContext2D,
+  parts: { text: string; color: string }[],
+  x: number, y: number, maxWidth: number, lineHeight: number,
+): number {
+  let cx = x; let cy = y;
+  for (const part of parts) {
+    ctx.fillStyle = part.color;
+    for (const ch of Array.from(part.text)) {
+      const w = ctx.measureText(ch).width;
+      if (cx > x && cx + w > x + maxWidth) { cx = x; cy += lineHeight; }
+      ctx.fillText(ch, cx, cy);
+      cx += w;
+    }
+  }
+  return cy + lineHeight;
+}
+function ellipsize(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let out = text;
+  while (out && ctx.measureText(`${out}…`).width > maxWidth) out = out.slice(0, -1);
+  return `${out}…`;
+}
+function drawCompositeFrame(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.width; const h = canvas.height;
+  const u = w / 440; // 以預覽 CSS 寬約 440 為基準等比縮放
+  // 背景：相機幀未就緒時先鋪深色漸層，不出灰黑空幀
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#23262b'); bg.addColorStop(1, '#101114');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  const video = videoRef.value;
+  if (video && video.readyState >= 2 && video.videoWidth > 0) {
+    // object-fit: cover 裁切＋鏡像＋美顏＋數位焦距，與預覽一致
+    const aspect = w / h;
+    let sw = video.videoWidth; let sh = video.videoHeight;
+    if (sw / sh > aspect) sw = sh * aspect; else sh = sw / aspect;
+    if (!nativeZoomSupported.value && zoom.value > 1) { sw /= zoom.value; sh /= zoom.value; }
+    const sx = (video.videoWidth - sw) / 2; const sy = (video.videoHeight - sh) / 2;
+    ctx.save();
+    ctx.translate(w, 0); ctx.scale(-1, 1);
+    try { ctx.filter = beautyFilter.value; } catch { /* 舊 WebView 無 filter 就原圖 */ }
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+    ctx.restore();
+  }
+  // 底部漸層壓暗，歌詞在亮背景上也可讀（同預覽）
+  const shade = ctx.createLinearGradient(0, h * 0.55, 0, h);
+  shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = shade; ctx.fillRect(0, h * 0.55, w, h * 0.45);
+  ctx.textBaseline = 'top';
+  ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8 * u; ctx.shadowOffsetY = u;
+  // 封面＋歌名＋歌手（位置同預覽：左 20、top 38%）
+  const left = 20 * u; const headerTop = h * 0.38; const coverSize = 64 * u;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(left, headerTop, coverSize, coverSize, 8 * u);
+  ctx.clip();
+  if (coverImage) ctx.drawImage(coverImage, left, headerTop, coverSize, coverSize);
+  else {
+    const g = ctx.createLinearGradient(left, headerTop, left + coverSize, headerTop + coverSize);
+    g.addColorStop(0, '#5b4a8a'); g.addColorStop(1, '#2a2438');
+    ctx.fillStyle = g; ctx.fillRect(left, headerTop, coverSize, coverSize);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = `${28 * u}px system-ui, sans-serif`;
+    ctx.fillText('♪', left + coverSize * 0.36, headerTop + coverSize * 0.3);
+  }
+  ctx.restore();
+  const textX = left + coverSize + 10 * u;
+  const textMax = w - textX - 20 * u;
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 ${17 * u}px system-ui, sans-serif`;
+  ctx.fillText(ellipsize(ctx, player.currentDisplayTitle || '', textMax), textX, headerTop + 8 * u);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = `400 ${14 * u}px system-ui, sans-serif`;
+  ctx.fillText(ellipsize(ctx, player.currentDisplayArtist || '', textMax), textX, headerTop + 34 * u);
+  // 歌詞：上一句/當前逐字變色/下一句＋翻譯（拖動跳句時五行同預覽）
+  let y = headerTop + 92 * u;
+  const lyricMax = w - left - 96 * u;
+  const lines = visibleLyrics.value;
+  if (!lines.length && player.currentDisplayTitle) {
+    ctx.font = `800 ${24 * u}px system-ui, sans-serif`;
+    y = drawWrappedText(ctx, [{ text: player.currentDisplayTitle, color: '#fff' }], left, y, lyricMax, 32 * u);
+  }
+  for (const line of lines) {
+    const size = (line.active ? 24 : 19) * u;
+    ctx.font = `${line.active ? 800 : 600} ${size}px system-ui, sans-serif`;
+    const parts = line.active && line.words.length
+      ? line.words.map((word) => ({
+        text: word.text,
+        color: word.sung ? '#ffd60a' : word.current ? '#ffffff' : 'rgba(255,255,255,0.45)',
+      }))
+      : [{ text: line.text, color: line.active ? '#fff' : 'rgba(255,255,255,0.55)' }];
+    y = drawWrappedText(ctx, parts, left, y, lyricMax, size * 1.35) + 12 * u;
+    if (line.translation) {
+      ctx.font = `500 ${14 * u}px system-ui, sans-serif`;
+      y = drawWrappedText(ctx, [{ text: line.translation, color: 'rgba(255,255,255,0.75)' }], left, y - 8 * u, lyricMax, 19 * u) + 8 * u;
+    }
+  }
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+}
+function startCompositeLoop(canvas: HTMLCanvasElement) {
+  const loop = () => { drawCompositeFrame(canvas); compositeRaf = requestAnimationFrame(loop); };
+  loop();
+}
+async function startRecording() {
   if (!stream || recording.value) return;
   chunks = [];
   if (recordedUrl.value) URL.revokeObjectURL(recordedUrl.value);
   recordedUrl.value = '';
   recordedBlob = null;
   savedOnce.value = false;
+  // 1.0.34 合成錄製：先載封面、畫第一幀，再錄 canvas＋麥克風
+  await loadCoverImage(player.currentSong?.coverUrl || '');
+  if (!stream || recording.value) return;
+  const portrait = window.innerHeight >= window.innerWidth;
+  const canvas = document.createElement('canvas');
+  canvas.width = portrait ? 1080 : 1920;
+  canvas.height = portrait ? 1920 : 1080;
+  drawCompositeFrame(canvas);
+  let recordStream: MediaStream = stream;
+  try {
+    recordStream = new MediaStream([
+      ...canvas.captureStream(30).getVideoTracks(),
+      ...stream.getAudioTracks(),
+    ]);
+    startCompositeLoop(canvas);
+  } catch {
+    errorText.value = '此裝置不支援合成錄製，只錄鏡頭畫面';
+    recordStream = stream;
+  }
   try {
     // 1.0.31：預設 mime 常是 webm，部分相簿不顯示 webm 像沒保存；
     // 支援就明指定 mp4，不支援才退回預設。
     const recordMime = ['video/mp4', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
-    recorder = new MediaRecorder(stream, {
+    recorder = new MediaRecorder(recordStream, {
       ...(recordMime ? { mimeType: recordMime } : {}),
       videoBitsPerSecond: QUALITY_PRESET.bitrate,
     });
@@ -370,6 +568,7 @@ function startRecording() {
     if (event.data.size > 0) chunks.push(event.data);
   };
   recorder.onstop = () => {
+    cancelAnimationFrame(compositeRaf);
     const blob = new Blob(chunks, { type: recorder?.mimeType || 'video/webm' });
     recordedBlob = blob;
     recordedUrl.value = URL.createObjectURL(blob);
@@ -379,19 +578,22 @@ function startRecording() {
   };
   recorder.start(250);
   recording.value = true;
-  controlsVisible.value = false;
+  hideControlsForRecording(); // 開始錄歌才自動隱藏美顏/焦距
   elapsedSec.value = 0;
   timer = setInterval(() => { elapsedSec.value += 1; if (elapsedSec.value >= MAX_RECORD_SEC) stopRecording(); }, 1000);
 }
 function stopRecording() {
   if (timer) { clearInterval(timer); timer = null; }
+  const wasRecording = recording.value;
   recording.value = false;
+  // 1.0.34 錄完歌曲停止，不要繼續播（預覽/編輯/保存期間保持暫停）
+  if (wasRecording && player.isPlaying) void player.togglePlay(false);
   try { recorder?.stop(); } catch { /* already stopped */ }
   recorder = null;
 }
 function toggleRecording() {
   if (recording.value) stopRecording();
-  else startRecording();
+  else void startRecording();
 }
 function close() {
   stopCamera();
@@ -435,11 +637,12 @@ onUnmounted(() => { cancelAnimationFrame(lyricRaf); stopCamera(); });
     <!-- 1.0.21 根因：舊版 v-else 綁在 placeholder 上，hasStream=true 時
          placeholder 不顯示，空 recordedUrl 的 video 反而渲染（灰黑＋巨大
          播放三角＋圖片圖示）蓋住前鏡頭。改 v-else-if 有錄影才顯示。 -->
-    <video v-else-if="recordedUrl" :src="recordedUrl" class="selfie-sing-video" controls playsinline data-selfie-recorded-video />
+    <video v-else-if="recordedUrl" :src="recordedUrl" class="selfie-sing-video selfie-sing-recorded-video" controls playsinline data-selfie-recorded-video />
     <button v-show="controlsVisible" type="button" class="selfie-sing-close am-tap" data-selfie-close-btn aria-label="關閉自拍即唱" @click="close">✕</button>
     <div v-if="recording" class="selfie-sing-timer tabular-nums">● {{ elapsedLabel }} / 1:00</div>
     <!-- 1.0.26 Apple Sing 式小封面＋歌名歌手（左側，融在畫面上無背景框） -->
-    <div class="selfie-sing-song" data-selfie-song-header>
+    <!-- 1.0.34 錄完封面歌名歌手已在影片幀內，DOM 不再疊一份 -->
+    <div v-if="!recordedUrl" class="selfie-sing-song" data-selfie-song-header>
       <img v-if="player.currentSong?.coverUrl" :src="player.currentSong.coverUrl" alt="" class="selfie-sing-song-cover" data-selfie-cover-exit role="button" aria-label="點封面退出錄製" @click.stop="close" />
       <div class="selfie-sing-song-text">
         <strong>{{ player.currentDisplayTitle }}</strong>
@@ -459,14 +662,18 @@ onUnmounted(() => { cancelAnimationFrame(lyricRaf); stopCamera(); });
       </label>
     </div>
       <!-- 1.0.27 歌詞在標題區塊下 -->
-    <div v-if="!recordedUrl" class="selfie-sing-lyrics" data-selfie-lyrics>
+    <div v-if="!recordedUrl" class="selfie-sing-lyrics" :class="{ 'is-dragging': dragTargetIndex !== null }" data-selfie-lyrics
+        @pointerdown="onLyricsPointerDown" @pointermove="onLyricsPointerMove"
+        @pointerup="onLyricsPointerUp" @pointercancel="onLyricsPointerUp" @click.stop>
         <p v-if="errorText" class="selfie-sing-error">{{ errorText }}</p>
         <p
           v-for="line in visibleLyrics"
           :key="line.i"
-          :class="{ 'is-active': line.active }"
+          :data-lyric-index="line.i"
+          :class="{ 'is-active': line.active, 'is-target': dragTargetIndex === line.i }"
         ><template v-if="line.active && line.words.length"><span v-for="(w, wi) in line.words" :key="wi" class="selfie-sing-word" :class="{ 'is-sung': w.sung, 'is-current': w.current }">{{ w.text }}</span></template><template v-else>{{ line.text }}</template><small v-if="line.translation" class="selfie-sing-translation">{{ line.translation }}</small></p>
         <p v-if="!errorText && !visibleLyrics.length" class="is-active">{{ player.currentDisplayTitle }}</p>
+        <p v-if="dragTargetIndex !== null" class="selfie-sing-drag-hint">放開跳到這句，繼續錄</p>
       </div>
     <div class="selfie-sing-bottom">
       <button
@@ -557,7 +764,8 @@ onUnmounted(() => { cancelAnimationFrame(lyricRaf); stopCamera(); });
 .selfie-sing-song-cover { width:64px; height:64px; border-radius:8px; object-fit:cover; }
 .selfie-sing-song-text { display:flex; flex-direction:column; color:#fff; }
 .selfie-sing-song-text strong { font-size:17px; } .selfie-sing-song-text span { font-size:14px; opacity:.85; }
-.selfie-sing-lyrics { contain: layout paint; transform: translateZ(0); position:absolute; left:20px; right:96px; top:calc(38% + 92px); z-index:3; text-align:left; min-height:96px; }
+.selfie-sing-recorded-video { transform: none; } /* 1.0.34 合成幀已鏡像，預覽不再翻，歌詞文字才正 */
+.selfie-sing-lyrics { touch-action: none; cursor: grab; contain: layout paint; transform: translateZ(0); position:absolute; left:20px; right:96px; top:calc(38% + 92px); z-index:3; text-align:left; min-height:96px; }
 .selfie-sing-spec { font-size:12.5px; opacity:.8; margin-top:2px; }
 .selfie-sing-translation { display:block; font-size:14px; font-weight:500; opacity:.75; margin-top:2px; }
 .selfie-sing-vocal { position:absolute; right:18px; bottom:calc(max(var(--safe-bottom,0px),20px) + 8px); z-index:6; display:flex; flex-direction:column; align-items:center; gap:10px; }
@@ -576,6 +784,9 @@ onUnmounted(() => { cancelAnimationFrame(lyricRaf); stopCamera(); });
 }
 .selfie-sing-lyrics p.is-active { font-size: 24px; font-weight: 800; color: #fff; }
 .selfie-sing-error { color: #ffb3ab !important; }
+.selfie-sing-lyrics.is-dragging { cursor: grabbing; }
+.selfie-sing-lyrics p.is-target { color: #ffd60a; }
+.selfie-sing-drag-hint { font-size: 13px !important; color: #ffd60a !important; }
 .selfie-sing-word { color: rgba(255,255,255,.45); transition: color 120ms linear; }
 .selfie-sing-word.is-sung { color: #ffd60a; }
 .selfie-sing-word.is-current { color: #fff; text-shadow: 0 0 14px rgba(255,214,10,.95), 0 1px 8px rgba(0,0,0,.7); }
