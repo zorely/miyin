@@ -1,4 +1,4 @@
-import { isHiFiSpec, isHiResSpec, type AudioSpecLike } from '@/services/playback/hiResBadge';
+import { hasAtmosEvidence, isHiFiSpec, isHiResSpec, type AudioSpecLike } from '@/services/playback/hiResBadge';
 
 /**
  * Album-level HR / Dolby Atmos badge policy (v2.4 user request).
@@ -35,7 +35,8 @@ export function albumIsHr(tracks?: AlbumBadgeTrackLike[] | null): boolean {
 export function albumIsDolbyAtmos(tracks?: AlbumBadgeTrackLike[] | null): boolean {
   const list = tracks || [];
   if (!list.length) return false;
-  const atmos = list.filter((track) => Boolean(track?.isDolbyAtmos)).length;
+  // 360RA tracks never count as Atmos (1.0.33), even with a stale flag.
+  const atmos = list.filter((track) => hasAtmosEvidence(track)).length;
   return atmos * 2 > list.length;
 }
 

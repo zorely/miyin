@@ -181,6 +181,7 @@ function buildLocalPlayableSong(track, enrichment, cleanFilenameEnabled, sharedC
     resolvedUrl: String(track.contentUri || ''),
     resolvedQuality: isLossless ? 'flac' : '320',
     sourceTag: isLossless ? `本地无损 ${fmt}` : `本地 ${fmt}`,
+    isrc: track.isrc || undefined,
   };
 }
 

@@ -10,26 +10,26 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.32 規格亂顯示修復', () => {
   it('版號 1.0.32 / 31', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.32');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.33');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 33');
-    expect(g).toContain('versionName "1.0.32"');
+    expect(g).toContain('versionCode 34');
+    expect(g).toContain('versionName "1.0.33"');
   });
 
   it('360RA 不顯示 ALAC：mha1 證據覆蓋舊 ALAC 標籤', () => {
     // 截圖同款：燃點 (360 Reality Audio) 顯示 ALAC 1616 kbps 48 kHz
     expect(
       formatSpecLabel({ codec: 'ALAC', is360Ra: true, bitrateKbps: 1616, sampleRate: 48000 }),
-    ).toBe('360RA 1616 kbps 48 kHz');
+    ).toBe('MPEG-H 1616 kbps 48 kHz');
     expect(formatSpecLabel({ codec: 'mha1', bitrateKbps: 1616, sampleRate: 48000 })).toBe(
-      '360RA 1616 kbps 48 kHz',
+      'MPEG-H 1616 kbps 48 kHz',
     );
     const resolved = resolveDisplayAudioSpec(
       { codec: 'ALAC', bitrateKbps: 1616, sampleRate: 48000 },
       { codec: '360RA', is360Ra: true, bitrateKbps: 1616, sampleRate: 48000 },
       { isLocal: true },
     );
-    expect(formatSpecLabel(resolved)).toBe('360RA 1616 kbps 48 kHz');
+    expect(formatSpecLabel(resolved)).toBe('MPEG-H 1616 kbps 48 kHz');
   });
 
   it('不只 kbps：無編碼不顯示裸 kbps，完整規格編碼+位深+取樣率', () => {

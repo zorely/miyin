@@ -37,6 +37,11 @@ import { useConnectStore } from '@/services/sync/meluneConnectService';
 import { useI18n, type I18nKey } from '@/i18n';
 import { getLocalFileUri, isLocalSong, visibleCoverUrlFor } from '@/services/playback/localOfflineGuard';
 import ItunesMetaSheet from './ItunesMetaSheet.vue';
+import {
+  isrcSourceLabel,
+  resolveIsrc,
+  type IsrcResult,
+} from '@/services/isrc/isrcLookup';
 import CastMenuSection from './CastMenuSection.vue';
 import { getItunesMetaOverride } from '@/services/itunes/itunesMeta';
 import { folderOfPath, isHiddenTrack, normalizeLibraryPath, songKeyOf } from '@/utils/libraryManagement';
@@ -133,6 +138,33 @@ const dragSheet = useDraggableSheet({
 watch(song, (next) => {
   if (next) dragSheet.reset();
 });
+
+// ---- 1.0.33 ISRC：本地 tag 直接顯示；沒有才在資訊頁開啟時查
+// Deezer → MusicBrainz（嚴格配對），查不到不顯示。掃描/播放不觸發。
+const isrcResult = ref<IsrcResult | null>(null);
+const isrcLoading = ref(false);
+let isrcSeq = 0;
+watch(
+  song,
+  (next) => {
+    const seq = ++isrcSeq;
+    isrcResult.value = null;
+    isrcLoading.value = false;
+    if (!next) return;
+    isrcLoading.value = true;
+    void resolveIsrc(next)
+      .then((result) => {
+        if (seq === isrcSeq) isrcResult.value = result;
+      })
+      .catch(() => {
+        if (seq === isrcSeq) isrcResult.value = null;
+      })
+      .finally(() => {
+        if (seq === isrcSeq) isrcLoading.value = false;
+      });
+  },
+  { immediate: true },
+);
 
 const speedOptions = [0.75, 1, 1.25, 1.5];
 
@@ -480,6 +512,27 @@ async function openExternalTagEditor() {
               >
                 <Icon :icon="iconX" class="w-4 h-4" />
               </button>
+            </div>
+
+            <!-- 1.0.33 ISRC 資訊列：有值才顯示（來源標示），查不到留空 -->
+            <div
+              v-if="isrcResult || isrcLoading"
+              class="rounded-[20px] bg-[var(--bg-card)] border border-[var(--hairline)] px-4 py-3 shadow-xs"
+              data-song-isrc
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-[13px] font-semibold text-[var(--text-secondary)]">ISRC</span>
+                <span
+                  v-if="isrcResult"
+                  class="text-[13px] font-semibold text-[var(--text-primary)] tabular-nums truncate"
+                >
+                  {{ isrcResult.isrc }}
+                  <span class="text-[11px] font-medium text-[var(--text-tertiary)]">
+                    · {{ isrcSourceLabel(isrcResult.source) }}
+                  </span>
+                </span>
+                <span v-else class="text-[12px] text-[var(--text-tertiary)]">查詢中…</span>
+              </div>
             </div>
 
             <!-- 4-Tile Quick Action Grid (zero-overflow single-line labels!) -->

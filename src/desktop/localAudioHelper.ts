@@ -92,6 +92,7 @@ export function localTrackToSong(track: LocalAudioTrackInfo): Song {
     replayGainTrackPeak: typeof track.replayGainTrackPeak === 'number' ? track.replayGainTrackPeak : undefined,
     replayGainAlbumPeak: typeof track.replayGainAlbumPeak === 'number' ? track.replayGainAlbumPeak : undefined,
     encoder: track.encoder || undefined,
+    isrc: track.isrc || undefined,
     cueStartMs:
       typeof track.cueStartMs === 'number' && Number.isFinite(track.cueStartMs) && track.cueStartMs >= 0
         ? Math.round(track.cueStartMs)

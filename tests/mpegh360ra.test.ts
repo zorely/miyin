@@ -42,9 +42,9 @@ describe('360RA (MPEG-H) badge policy', () => {
 
   it('spec label and generic-tag replacement cover 360RA', () => {
     expect(formatSpecLabel({ codec: '360RA', bitrateKbps: 512, sampleRate: 48000 })).toBe(
-      '360RA 512 kbps 48 kHz',
+      'MPEG-H 512 kbps 48 kHz',
     );
-    expect(isGenericQualityTag('360RA 512 kbps 48 kHz')).toBe(true);
+    expect(isGenericQualityTag('MPEG-H 512 kbps 48 kHz')).toBe(true);
   });
 
   it('display spec and backfill carry 360RA evidence', () => {

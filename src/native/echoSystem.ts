@@ -134,6 +134,8 @@ export interface LocalAudioTrackInfo {
   replayGainTrackPeak?: number;
   replayGainAlbumPeak?: number;
   encoder?: string;
+  /** 1.0.33 本地 tag ISRC（Vorbis/TSRC/©isrc 掃描解析）。 */
+  isrc?: string;
 }
 
 // ---- v2.6 DLNA casting / external tag editor ----

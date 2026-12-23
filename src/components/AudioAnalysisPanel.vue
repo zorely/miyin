@@ -18,7 +18,7 @@ import {
   spectrumAxisTicks,
   spectrumMaxHz,
 } from '@/services/playback/audioAnalysis';
-import { formatSpecLabel } from '@/services/playback/hiResBadge';
+import { formatSpecLabel, specCodecDisplayName } from '@/services/playback/hiResBadge';
 
 // 音質分析面板：頻譜／響度（LUFS）／峰值／動態範圍／規格。
 // 全部真資料（原生頻譜 tap＋響度遙測＋解碼規格），估計值有標示。
@@ -141,7 +141,7 @@ const rows = computed(() => [
   {
     label: '編碼 / 位元率',
     value:
-      [spec.value?.codec, spec.value?.bitrateKbps ? `${Math.round(spec.value.bitrateKbps)} kbps` : '']
+      [specCodecDisplayName(spec.value?.codec), spec.value?.bitrateKbps ? `${Math.round(spec.value.bitrateKbps)} kbps` : '']
         .filter(Boolean)
         .join(' · ') || '待解碼檢測',
   },

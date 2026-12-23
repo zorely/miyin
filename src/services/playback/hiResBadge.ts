@@ -165,8 +165,10 @@ export function formatSpecLabel(spec?: AudioSpecLike | null): string {
   if (rawCodec.startsWith('DSD')) return rawCodec;
   // 1.0.30: mha1/mhm1 evidence wins over a stale/container codec label
   // (360RA .m4a scanned/cached as ALAC showed "ALAC 1616 kbps").
+  // 1.0.33: spec capsule shows the actual format name (MPEG-H, the
+  // mha1/mhm1 codec); "360RA" is only the title badge label.
   const codec = has360RaEvidence(null, spec)
-    ? '360RA'
+    ? 'MPEG-H'
     : rawCodec === 'EAC3-JOC' || rawCodec === 'E-AC-3-JOC' || rawCodec === 'EC-3-JOC'
       ? 'E-AC-3'
       : rawCodec === 'MP4A'
@@ -250,6 +252,12 @@ export function has360RaEvidence(
   return is360RaCodec(song?.codec) || is360RaCodec(spec?.codec);
 }
 
+/** Actual format name for spec text: MPEG-H codecs never read "360RA" there. */
+export function specCodecDisplayName(codec?: string | null): string {
+  const clean = String(codec || '').trim().toUpperCase();
+  return is360RaCodec(clean) ? 'MPEG-H' : clean;
+}
+
 /** "360RA" only with mha1/mhm1 evidence; otherwise null. */
 export function ra360BadgeLabel(
   song?: AtmosEvidenceLike | null,
@@ -272,6 +280,13 @@ export function hasAtmosEvidence(
   song?: AtmosEvidenceLike | null,
   spec?: AudioSpecLike | null,
 ): boolean {
+  // 1.0.33: 360RA (MPEG-H mha1/mhm1) is a different spatial format and
+  // wins outright — a 360RA track never shows Dolby Atmos, even when a
+  // stale/dual-track-merged isDolbyAtmos flag rides along (周興哲
+  // 「怎麼了」360RA showed Atmos beside the title). Atmos requires its
+  // own E-AC-3 JOC evidence on a non-360RA track; multichannel/spatial
+  // alone never counts.
+  if (has360RaEvidence(song, spec)) return false;
   if (song?.isDolbyAtmos || spec?.isDolbyAtmos) return true;
   const codec = String(spec?.codec || '').trim().toUpperCase();
   if (codec === 'EAC3-JOC' || codec === 'E-AC-3-JOC' || codec === 'EC-3-JOC') return true;
@@ -318,6 +333,7 @@ export function formatSpecLineLabel(spec?: AudioSpecLike | null): string {
 export interface AlbumFormatSongLike {
   codec?: string | null;
   isDolbyAtmos?: boolean | null;
+  is360Ra?: boolean | null;
 }
 
 /**
@@ -331,7 +347,7 @@ export function albumFormatFlags(songs?: AlbumFormatSongLike[] | null): {
 } {
   const list = songs || [];
   return {
-    atmos: list.some((s) => Boolean(s?.isDolbyAtmos)),
+    atmos: list.some((s) => hasAtmosEvidence(s)),
     lossless: list.some((s) => isLosslessCodec(s?.codec)),
   };
 }
@@ -462,7 +478,7 @@ export function isGenericQualityTag(tag?: string | null): boolean {
   // can produce — E-AC-3 was missing, so an Atmos track's spec label
   // ("E-AC-3 768 kbps 48 kHz") was misread as a special source tag and
   // the landscape spec pill survived the v2.6.1 de-duplication.
-  return /^(?:Hi-Res|HIFI|本地(?:無損|无损|音訊|音频|音樂|音乐)?\s*[A-Za-z0-9-]*|(?:無損|无损)\s*(?:FLAC|WAV|ALAC|PCM|AIFF|AIF|APE|WV|WAVPACK|TTA|DSD\d*)|高品\s*320k|標準\s*128k|标准\s*128k|(?:OGG|OPUS|AAC|MP3)\s*(?:128|320)k|(?:FLAC|ALAC|WAV|PCM|AIFF|AIF|APE|WV|WAVPACK|TTA|MPC|AAC|MP3|OGG|OPUS|360RA|E-?AC-?3(?:-JOC)?|EC-?3(?:-JOC)?|AC-?3|DSD\d*)(?:\s+\d+\s+Bit(?:\s+[\d.]+\s+kHz)?|\s+\d+\s+kbps(?:\s+[\d.]+\s+kHz)?|\s+[\d.]+\s+kHz|\s+\d+(?:位元|位|-bit)(?:\/[\d.]+kHz)?|\s+[\d.]+kHz(?:\s*·\s*\d+kbps)?)?(?:\s*·\s*(?:輸出|输出|out)\s*(?:float32|\d+(?:位元|位|-bit)))?|\d+-bit\s*\/\s*[\d.]+\s*kHz\s*·\s*[A-Za-z0-9-]+|(?:E-?AC-?3|EC-?3|AC-?3|AAC|MP3|OGG|OPUS)\s*·\s*[\d.]+\s*kHz(?:\s*·\s*\d+\s*kbps)?)$/i.test(
+  return /^(?:Hi-Res|HIFI|本地(?:無損|无损|音訊|音频|音樂|音乐)?\s*[A-Za-z0-9-]*|(?:無損|无损)\s*(?:FLAC|WAV|ALAC|PCM|AIFF|AIF|APE|WV|WAVPACK|TTA|DSD\d*)|高品\s*320k|標準\s*128k|标准\s*128k|(?:OGG|OPUS|AAC|MP3)\s*(?:128|320)k|(?:FLAC|ALAC|WAV|PCM|AIFF|AIF|APE|WV|WAVPACK|TTA|MPC|AAC|MP3|OGG|OPUS|360RA|MPEG-H|E-?AC-?3(?:-JOC)?|EC-?3(?:-JOC)?|AC-?3|DSD\d*)(?:\s+\d+\s+Bit(?:\s+[\d.]+\s+kHz)?|\s+\d+\s+kbps(?:\s+[\d.]+\s+kHz)?|\s+[\d.]+\s+kHz|\s+\d+(?:位元|位|-bit)(?:\/[\d.]+kHz)?|\s+[\d.]+kHz(?:\s*·\s*\d+kbps)?)?(?:\s*·\s*(?:輸出|输出|out)\s*(?:float32|\d+(?:位元|位|-bit)))?|\d+-bit\s*\/\s*[\d.]+\s*kHz\s*·\s*[A-Za-z0-9-]+|(?:E-?AC-?3|EC-?3|AC-?3|AAC|MP3|OGG|OPUS)\s*·\s*[\d.]+\s*kHz(?:\s*·\s*\d+\s*kbps)?)$/i.test(
     clean,
   );
 }
@@ -512,7 +528,13 @@ export function backfillSongSpecFromDecoded(
     song.bitrateKbps = kbps;
     changed = true;
   }
-  if (hasAtmosEvidence(null, spec) && !song.isDolbyAtmos) {
+  if (has360RaEvidence(song, spec) && song.isDolbyAtmos) {
+    // Stale/merged Atmos flag on a 360RA track: drop it (1.0.33).
+    song.isDolbyAtmos = undefined;
+    song.dolbyAtmosSpec = undefined;
+    changed = true;
+  }
+  if (hasAtmosEvidence(song, spec) && !song.isDolbyAtmos) {
     song.isDolbyAtmos = true;
     if (!song.dolbyAtmosSpec) song.dolbyAtmosSpec = 'E-AC-3 JOC';
     changed = true;

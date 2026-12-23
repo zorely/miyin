@@ -25,6 +25,7 @@ object ApeTagParser {
         val year: String = "",
         val genre: String = "",
         val composer: String = "",
+        val isrc: String = "",
         val coverBytes: ByteArray? = null,
         val coverMimeType: String = "",
     ) {
@@ -79,6 +80,7 @@ object ApeTagParser {
         var year = ""
         var genre = ""
         var composer = ""
+        var isrc = ""
         var coverBytes: ByteArray? = null
         var coverMime = ""
         var parsed = 0
@@ -124,6 +126,7 @@ object ApeTagParser {
                     "year", "date" -> if (year.isEmpty()) year = value
                     "genre" -> genre = value
                     "composer" -> composer = value
+                    "isrc" -> isrc = value
                 }
             }
             pos = valueEnd
@@ -139,6 +142,7 @@ object ApeTagParser {
             year = year,
             genre = genre,
             composer = composer,
+            isrc = isrc,
             coverBytes = coverBytes,
             coverMimeType = coverMime,
         )

@@ -829,7 +829,8 @@ class EchoPlaybackService : MediaLibraryService() {
                 outputBitDepth = HiResDspAudioSink
                     .outputBitDepthForEncoding(sinkOutputEncoding),
                 outputIsFloat = sinkOutputEncoding == C.ENCODING_PCM_FLOAT,
-                isDolbyAtmos = codec == "EAC3-JOC",
+                // 1.0.33: 360RA never reports Atmos.
+                isDolbyAtmos = codec == "EAC3-JOC" && !is360Ra,
                 is360Ra = is360Ra,
             )
             if (snap == latestAudioSpec) return

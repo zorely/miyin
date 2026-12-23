@@ -1809,6 +1809,7 @@ class EchoSystemPlugin : Plugin() {
         if (probe.isDolbyAtmos) trackObj.put("isDolbyAtmos", true)
         probe.dolbyAtmosSpec?.let { trackObj.put("dolbyAtmosSpec", it) }
         if (probe.is360Ra) trackObj.put("is360Ra", true)
+        if (probe.isrc.isNotEmpty()) trackObj.put("isrc", probe.isrc)
     }
 
     /**
@@ -3192,6 +3193,7 @@ class EchoSystemPlugin : Plugin() {
         if (tags.lyricist.isNotEmpty()) trackObj.put("lyricist", tags.lyricist)
         if (tags.producer.isNotEmpty()) trackObj.put("producer", tags.producer)
         if (tags.arranger.isNotEmpty()) trackObj.put("arranger", tags.arranger)
+        if (tags.isrc.isNotEmpty()) trackObj.put("isrc", tags.isrc)
     }
 
     private fun readCachedAudioTags(tagsFile: File): ExtractedAudioTags? {
@@ -3214,6 +3216,7 @@ class EchoSystemPlugin : Plugin() {
                 lyricist = obj.optString("lyricist", ""),
                 producer = obj.optString("producer", ""),
                 arranger = obj.optString("arranger", ""),
+                isrc = obj.optString("isrc", ""),
             )
         }.getOrNull()
     }
@@ -3232,6 +3235,7 @@ class EchoSystemPlugin : Plugin() {
                 .put("lyricist", tags.lyricist)
                 .put("producer", tags.producer)
                 .put("arranger", tags.arranger)
+                .put("isrc", tags.isrc)
             tags.replayGainTrackDb?.let { obj.put("replayGainTrackDb", it) }
             tags.replayGainAlbumDb?.let { obj.put("replayGainAlbumDb", it) }
             tags.replayGainTrackPeak?.let { obj.put("replayGainTrackPeak", it) }
@@ -3269,7 +3273,7 @@ class EchoSystemPlugin : Plugin() {
         val imgFile = File(coverDir, "$key.jpg")
         val thumbFile = File(coverDir, "$key.thumb.jpg")
         val missFile = File(coverDir, "$key.none")
-        val tagsKey = LocalAudioTagParser.coverCacheKey(contentUri, sizeBytes, version = "v4") // v2.7 fields
+        val tagsKey = LocalAudioTagParser.coverCacheKey(contentUri, sizeBytes, version = "v5") // v5: 1.0.33 ISRC
         val tagsFile = File(coverDir, "$tagsKey.tags.json")
 
         val hasCachedCover = imgFile.isFile && imgFile.length() > 128L
@@ -3384,7 +3388,7 @@ class EchoSystemPlugin : Plugin() {
                     replayGainTrackPeak = direct.replayGainTrackPeak,
                     replayGainAlbumPeak = direct.replayGainAlbumPeak,
                     encoder = direct.encoder,
-                    composer = direct.composer, lyricist = direct.lyricist, producer = direct.producer, arranger = direct.arranger,
+                    composer = direct.composer, lyricist = direct.lyricist, producer = direct.producer, arranger = direct.arranger, isrc = direct.isrc,
                 )
             }
         }
@@ -3404,7 +3408,7 @@ class EchoSystemPlugin : Plugin() {
                 replayGainTrackPeak = finalTags.replayGainTrackPeak ?: cachedTags.replayGainTrackPeak,
                 replayGainAlbumPeak = finalTags.replayGainAlbumPeak ?: cachedTags.replayGainAlbumPeak,
                 encoder = finalTags.encoder.ifEmpty { cachedTags.encoder },
-                composer = finalTags.composer.ifEmpty { cachedTags.composer }, lyricist = finalTags.lyricist.ifEmpty { cachedTags.lyricist }, producer = finalTags.producer.ifEmpty { cachedTags.producer }, arranger = finalTags.arranger.ifEmpty { cachedTags.arranger },
+                composer = finalTags.composer.ifEmpty { cachedTags.composer }, lyricist = finalTags.lyricist.ifEmpty { cachedTags.lyricist }, producer = finalTags.producer.ifEmpty { cachedTags.producer }, arranger = finalTags.arranger.ifEmpty { cachedTags.arranger }, isrc = finalTags.isrc.ifEmpty { cachedTags.isrc },
             )
         }
         writeCachedAudioTags(tagsFile, finalTags)

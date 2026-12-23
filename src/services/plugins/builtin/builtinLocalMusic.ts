@@ -30,7 +30,7 @@ export const BUILTIN_LOCAL_MUSIC_MANIFEST: MelunePluginManifest = {
   entrySurface: 'library',
   platforms: ['android', 'desktop'],
   entry: 'index.js',
-  sha256: '80f80575e08eab0f39b84b5bb2add8f5ee8affb3352654ec7142fa0ac3473948',
+  sha256: '0cde3491ad51ac0c21e6e2e3439d5332477603e7f7a109febb5d1eadedd9ab4e',
   // hostPermissions 一併列入 permissions：registry 驗證會把兩者合併，
   // 先前內建註冊繞過驗證、granted 少了 media.local 與
   // player.control，套件 render 一呼叫 getCurrentTrack 就拋錯，

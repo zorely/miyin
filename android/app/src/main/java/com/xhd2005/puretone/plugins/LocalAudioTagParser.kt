@@ -26,6 +26,8 @@ data class ExtractedAudioTags(
     val lyricist: String = "",
     val producer: String = "",
     val arranger: String = "",
+    // 1.0.33 ISRC（本地 tag 原文，正規化在顯示層）
+    val isrc: String = "",
 ) {
     fun hasAnyText(): Boolean = title.isNotBlank() || artist.isNotBlank() || album.isNotBlank()
 }
@@ -46,6 +48,8 @@ data class Mp4AudioProbe(
     val dolbyAtmosSpec: String? = null,
     // MPEG-H 3D Audio (360RA): mha1/mhm1 sample entry in the moov.
     val is360Ra: Boolean = false,
+    // 1.0.33 ISRC from ilst ©isrc / freeform ISRC atom.
+    val isrc: String = "",
 )
 
 /**
@@ -257,6 +261,7 @@ object LocalAudioTagParser {
         var rgAlbumPeak: Double? = null
         var encoder = ""
         var composer = ""; var lyricist = ""; var producer = ""; var arranger = ""
+        var isrc = ""
 
         for ((key, rawValue) in parseVorbisCommentEntries(payload)) {
             val value = repairMojibake(rawValue)
@@ -282,6 +287,7 @@ object LocalAudioTagParser {
                         "LYRICIST", "WRITER" -> if (lyricist.isEmpty()) lyricist = value
                         "PRODUCER" -> if (producer.isEmpty()) producer = value
                         "ARRANGER" -> if (arranger.isEmpty()) arranger = value
+                        "ISRC" -> if (isrc.isEmpty()) isrc = value
                     }
                 }
             }
@@ -295,9 +301,10 @@ object LocalAudioTagParser {
             replayGainTrackPeak = rgTrackPeak, replayGainAlbumPeak = rgAlbumPeak,
             encoder = encoder,
             composer = composer, lyricist = lyricist, producer = producer, arranger = arranger,
+            isrc = isrc,
         )
         return if (result.hasAnyText() || discNumber > 0 || rgTrack != null ||
-            rgAlbum != null || encoder.isNotEmpty()
+            rgAlbum != null || encoder.isNotEmpty() || isrc.isNotEmpty()
         ) result else null
     }
 
@@ -347,6 +354,7 @@ object LocalAudioTagParser {
         var rgAlbumPeak: Double? = null
         var encoder = ""
         var composer = ""; var lyricist = ""; var producer = ""; var arranger = ""
+        var isrc = ""
 
         val frameHeaderLen = if (majorVersion == 2) 6 else 10
         while (pos + frameHeaderLen <= actualLen) {
@@ -381,6 +389,7 @@ object LocalAudioTagParser {
                 "TEXT", "TXT" -> "LYRICIST"
                 "TPRO" -> "PRODUCER"
                 "TPE4" -> "ARRANGER"
+                "TSRC", "TRC" -> "ISRC"
                 "TXXX", "TXX" -> "TXXX"
                 else -> ""
             }
@@ -399,6 +408,7 @@ object LocalAudioTagParser {
                         "LYRICIST" -> if (lyricist.isEmpty()) lyricist = decoded
                         "PRODUCER" -> if (producer.isEmpty()) producer = decoded
                         "ARRANGER" -> if (arranger.isEmpty()) arranger = decoded
+                        "ISRC" -> if (isrc.isEmpty()) isrc = decoded
                         "TXXX" -> {
                             // "DESCRIPTION / value" (NUL became " / " in decode).
                             val parts = decoded.split(" / ", limit = 2)
@@ -409,6 +419,7 @@ object LocalAudioTagParser {
                                     "REPLAYGAIN_TRACK_PEAK" -> rgTrackPeak = parseReplayGainPeak(parts[1])
                                     "REPLAYGAIN_ALBUM_PEAK" -> rgAlbumPeak = parseReplayGainPeak(parts[1])
                                     "ENCODER" -> if (encoder.isEmpty()) encoder = parts[1].trim()
+                                    "ISRC" -> if (isrc.isEmpty()) isrc = parts[1].trim()
                                 }
                             }
                         }
@@ -426,9 +437,10 @@ object LocalAudioTagParser {
             replayGainTrackPeak = rgTrackPeak, replayGainAlbumPeak = rgAlbumPeak,
             encoder = encoder,
             composer = composer, lyricist = lyricist, producer = producer, arranger = arranger,
+            isrc = isrc,
         )
         return if (result.hasAnyText() || discNumber > 0 || rgTrack != null ||
-            rgAlbum != null || encoder.isNotEmpty()
+            rgAlbum != null || encoder.isNotEmpty() || isrc.isNotEmpty()
         ) result else null
     }
 
@@ -956,9 +968,12 @@ object LocalAudioTagParser {
         sampleRate = if (a.sampleRate > 0) a.sampleRate else b.sampleRate,
         isItunesPurchase = a.isItunesPurchase || b.isItunesPurchase,
         isAppleDigitalMaster = a.isAppleDigitalMaster || b.isAppleDigitalMaster,
-        isDolbyAtmos = a.isDolbyAtmos || b.isDolbyAtmos,
-        dolbyAtmosSpec = a.dolbyAtmosSpec ?: b.dolbyAtmosSpec,
+        // 1.0.33: 360RA (mha1/mhm1) never carries Atmos — a dual-track
+        // file's ec-3 JOC track must not badge the 360RA track as Atmos.
+        isDolbyAtmos = (a.isDolbyAtmos || b.isDolbyAtmos) && !(a.is360Ra || b.is360Ra),
+        dolbyAtmosSpec = if (a.is360Ra || b.is360Ra) null else a.dolbyAtmosSpec ?: b.dolbyAtmosSpec,
         is360Ra = a.is360Ra || b.is360Ra,
+        isrc = a.isrc.ifEmpty { b.isrc },
     )
 
     /** ALAC bit depths that actually occur in files; anything else is a misparse. */
@@ -1027,14 +1042,14 @@ object LocalAudioTagParser {
                     if (nested.first in VALID_ALAC_BIT_DEPTHS) bitDepth = nested.first
                     if (nested.second in 1_000..768_000) sampleRate = nested.second
                 }
-                "dec3" -> {
+                "dec3" -> if (type == "ec-3") {
                     val dec3 = parseDec3(bytes, payloadStart, childEnd)
                     if (dec3 != null) {
                         isAtmos = dec3.second != null
                         dolbySpec = if (isAtmos) "E-AC-3 JOC · ${dec3.first}" else "E-AC-3 · ${dec3.first}"
                     }
                 }
-                "dac3" -> {
+                "dac3" -> if (type == "ac-3") {
                     val layout = parseDac3Layout(bytes, payloadStart, childEnd)
                     if (layout != null) dolbySpec = "AC-3 · $layout"
                 }
@@ -1174,6 +1189,8 @@ object LocalAudioTagParser {
     private fun scanIlstForItunesMarkers(bytes: ByteArray, start: Int, end: Int): Mp4AudioProbe {
         var purchase = false
         var adm = false
+        var isrc = ""
+
         var pos = start
         while (pos + 8 <= end) {
             val size32 = readBigEndianInt(bytes, pos).toLong() and 0xFFFFFFFFL
@@ -1183,6 +1200,10 @@ object LocalAudioTagParser {
             when {
                 // Type-only match: apID/ownr values are never read out.
                 type in ITUNES_PURCHASE_ATOMS -> purchase = true
+                // 1.0.33 ISRC: ©isrc atom (some taggers) …
+                type == "\u00A9isrc" -> {
+                    if (isrc.isEmpty()) isrc = readIlstDataText(bytes, pos + 8, atomEnd).trim()
+                }
                 type == "----" -> {
                     // Freeform name/value only; iTunSMPB etc. prove nothing.
                     // ADM requires an explicit marker phrase in the name or
@@ -1191,19 +1212,28 @@ object LocalAudioTagParser {
                     // iTunes purchase from an Apple Digital Master purchase.
                     var sub = pos + 8
                     var markerText = ""
+                    var freeformName = ""
+                    var freeformData = ""
                     while (sub + 8 <= atomEnd) {
                         val subSize = readBigEndianInt(bytes, sub).toLong() and 0xFFFFFFFFL
                         val subType = String(bytes, sub + 4, 4, StandardCharsets.ISO_8859_1)
                         if (subSize < 8L) break
                         val subEnd = minOf(atomEnd.toLong(), sub + subSize).toInt()
                         if ((subType == "name" || subType == "data") && sub + 16 <= subEnd) {
-                            markerText += " " + String(
+                            val text = String(
                                 bytes, sub + 16, subEnd - (sub + 16), StandardCharsets.UTF_8,
-                            ).lowercase()
+                            )
+                            markerText += " " + text.lowercase()
+                            if (subType == "name") freeformName = text.trim()
+                            else freeformData = text.trim()
                         }
                         sub = (sub + subSize).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                     }
                     if (containsAdmMarker(markerText)) adm = true
+                    // … or freeform ----:com.apple.iTunes:ISRC (iTunes style).
+                    if (isrc.isEmpty() && freeformName.equals("ISRC", ignoreCase = true)) {
+                        isrc = freeformData
+                    }
                 }
                 // \u00A9too encoder text carrying an explicit ADM phrase.
                 type == "\u00A9too" -> {
@@ -1214,7 +1244,7 @@ object LocalAudioTagParser {
             pos = (pos + size32).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             if (size32 >= (end - start).toLong()) break
         }
-        return Mp4AudioProbe(isItunesPurchase = purchase, isAppleDigitalMaster = adm)
+        return Mp4AudioProbe(isItunesPurchase = purchase, isAppleDigitalMaster = adm, isrc = isrc)
     }
 
     /** Explicit Apple Digital Master marker phrases only (squashed compare). */
@@ -2175,6 +2205,11 @@ object LocalAudioTagParser {
             replayGainTrackPeak = embedded?.replayGainTrackPeak,
             replayGainAlbumPeak = embedded?.replayGainAlbumPeak,
             encoder = embedded?.encoder.orEmpty(),
+            composer = embedded?.composer.orEmpty(),
+            lyricist = embedded?.lyricist.orEmpty(),
+            producer = embedded?.producer.orEmpty(),
+            arranger = embedded?.arranger.orEmpty(),
+            isrc = embedded?.isrc.orEmpty(),
         )
     }
 
