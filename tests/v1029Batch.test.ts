@@ -75,3 +75,11 @@ describe('1.0.29 發音配對當前句', () => {
     expect(parsed.lines[2].romanization).toContain('cin cong');
   });
 });
+describe('1.0.29 錄播歌詞同步不卡', () => {
+  it('rAF 插值時鐘＋二分＋只算當前行逐字', () => {
+    const s = read('src/components/SelfieSingOverlay.vue');
+    expect(s).toContain('getInterpolatedTimeMs()');
+    expect(s).toContain('requestAnimationFrame(lyricClockLoop)');
+    expect(s).toContain('i === idx && line.words');
+  });
+});

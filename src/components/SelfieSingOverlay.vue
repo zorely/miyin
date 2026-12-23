@@ -55,26 +55,34 @@ let recorder: MediaRecorder | null = null;
 let chunks: Blob[] = [];
 let timer: ReturnType<typeof setInterval> | null = null;
 
+// 1.0.29 錄播歌詞卡頓根因：舊版吃原生 250ms 採樣的 currentTimeMs
+// 且無插值，逐字變色整段落後；每次 tick 還重建三行逐字陣列全量重渲染，
+// 與 1080P 相機預覽搶 GPU。改：rAF 插值時間（getInterpolatedTimeMs）
+// 只在歌詞時鐘變化時更新、二分找當前行、逐字只算當前行。
+const nowMs = ref(0);
+let lyricRaf = 0;
+function lyricClockLoop() {
+  const next = player.getInterpolatedTimeMs();
+  if (Math.abs(next - nowMs.value) >= 40) nowMs.value = next;
+  lyricRaf = requestAnimationFrame(lyricClockLoop);
+}
 const activeLyricIndex = computed(() => {
   const lines = player.lyrics.lines;
-  const now = player.currentTimeMs;
-  let idx = -1;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (lines[i].startMs <= now) idx = i;
-    else break;
-  }
+  const now = nowMs.value;
+  let lo = 0; let hi = lines.length - 1; let idx = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (lines[mid].startMs <= now) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
   return idx;
 });
 const visibleLyrics = computed(() => {
   const lines = player.lyrics.lines;
   const idx = activeLyricIndex.value;
-  const now = player.currentTimeMs;
+  const now = nowMs.value;
   return [idx - 1, idx, idx + 1]
     .filter((i) => i >= 0 && i < lines.length)
     .map((i) => {
       const line = lines[i];
       // 1.0.27 錄播逐字歌詞變色：有逐字時間用逐字，否則依行時長均分到字
-      let words = line.words?.length ? line.words : null;
+      let words = i === idx && line.words?.length ? line.words : null;
       if (!words && i === idx && line.text) {
         const end = line.endMs > line.startMs ? line.endMs : (lines[i + 1]?.startMs || line.startMs + 3000);
         const chars = Array.from(line.text);
@@ -382,11 +390,11 @@ function close() {
 watch(
   () => props.open,
   (open) => {
-    if (open) { showControls(); void startCamera(); }
-    else stopCamera();
+    if (open) { showControls(); nowMs.value = player.getInterpolatedTimeMs(); cancelAnimationFrame(lyricRaf); lyricRaf = requestAnimationFrame(lyricClockLoop); void startCamera(); }
+    else { cancelAnimationFrame(lyricRaf); stopCamera(); }
   },
 );
-onUnmounted(stopCamera);
+onUnmounted(() => { cancelAnimationFrame(lyricRaf); stopCamera(); });
 </script>
 
 <template>
@@ -538,7 +546,7 @@ onUnmounted(stopCamera);
 .selfie-sing-song-cover { width:64px; height:64px; border-radius:8px; object-fit:cover; }
 .selfie-sing-song-text { display:flex; flex-direction:column; color:#fff; }
 .selfie-sing-song-text strong { font-size:17px; } .selfie-sing-song-text span { font-size:14px; opacity:.85; }
-.selfie-sing-lyrics { position:absolute; left:20px; right:96px; top:calc(38% + 92px); z-index:3; text-align:left; min-height:96px; }
+.selfie-sing-lyrics { contain: layout paint; transform: translateZ(0); position:absolute; left:20px; right:96px; top:calc(38% + 92px); z-index:3; text-align:left; min-height:96px; }
 .selfie-sing-spec { font-size:12.5px; opacity:.8; margin-top:2px; }
 .selfie-sing-translation { display:block; font-size:14px; font-weight:500; opacity:.75; margin-top:2px; }
 .selfie-sing-vocal { position:absolute; right:18px; bottom:calc(max(var(--safe-bottom,0px),20px) + 8px); z-index:6; display:flex; flex-direction:column; align-items:center; gap:10px; }
