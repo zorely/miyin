@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
-describe('1.0.28 翻譯發音跟當前主歌詞下面', () => {
-  it('版號 1.0.28 / 29', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.28');
+describe('1.0.29 翻譯發音跟當前主歌詞下面', () => {
+  it('版號 1.0.29 / 29', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.29');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 29');
-    expect(g).toContain('versionName "1.0.28"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.28');
+    expect(g).toContain('versionCode 30');
+    expect(g).toContain('versionName "1.0.29"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.29');
   });
   it('即時歌詞順序：上一句→當前→發音→翻譯→下一句', () => {
     const s = read('src/components/NowPlayingSheet.vue');

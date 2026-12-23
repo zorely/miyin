@@ -7,6 +7,7 @@ import {
   hasAppleDigitalMasterEvidence,
   isHiResSpec,
   purchaseBadgeLabel,
+  ra360BadgeLabel,
   surroundSpecLabel,
   titleBadgeKind,
   type AtmosEvidenceLike,
@@ -72,6 +73,9 @@ const purchaseLabel = computed(() =>
     : purchaseBadgeLabel(props.song, props.spec),
 );
 const atmosLabel = computed(() => (props.hideAtmos ? null : atmosBadgeLabel(props.song, props.spec)));
+// MPEG-H (360RA): self-drawn text like the purchase label, only with
+// mha1/mhm1 evidence on the song or the decoded spec.
+const ra360Label = computed(() => ra360BadgeLabel(props.song, props.spec));
 // v2.6.1: no "E-AC-3 JOC" text beside the Atmos badge (the badge says
 // it). Surround codec text only when there is no Atmos badge to carry it.
 const surroundLabel = computed(() =>
@@ -94,6 +98,7 @@ const hasAny = computed(
     Boolean(specLabel.value) ||
     Boolean(purchaseLabel.value) ||
     Boolean(atmosLabel.value) ||
+    Boolean(ra360Label.value) ||
     Boolean(surroundLabel.value),
 );
 </script>
@@ -102,6 +107,7 @@ const hasAny = computed(
   <span v-if="hasAny" class="audio-badges" :class="`is-${size}`" data-audio-badges>
     <span v-if="purchaseLabel" class="audio-badge-purchase" data-purchase-badge>{{ purchaseLabel }}</span>
     <DolbyAtmosBadge v-if="atmosLabel" :size="size" data-atmos-badge />
+    <span v-if="ra360Label" class="audio-badge-purchase" data-360ra-badge>{{ ra360Label }}</span>
     <span v-if="surroundLabel" class="audio-badge-spec">{{ surroundLabel }}</span>
     <span v-if="specLabel" class="audio-badge-spec">{{ specLabel }}</span>
     <HrBadge

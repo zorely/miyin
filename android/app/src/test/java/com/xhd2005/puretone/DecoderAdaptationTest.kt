@@ -34,6 +34,20 @@ class DecoderAdaptationTest {
     }
 
     @Test
+    fun mpeghMimesIdentifiedForSoftwareRenderer() {
+        // 360RA: FFmpeg cannot decode MPEG-H, so mha1/mhm1 are not in the
+        // FFmpeg-gated always-software set; the selector hides platform
+        // codecs for them when the vendored mpeghdec is loadable instead.
+        assertTrue(DecoderAdaptation.isMpeghMime("audio/mha1"))
+        assertTrue(DecoderAdaptation.isMpeghMime("audio/mhm1"))
+        assertTrue(DecoderAdaptation.isMpeghMime("AUDIO/MHA1"))
+        assertFalse(DecoderAdaptation.isMpeghMime("audio/mp4a-latm"))
+        assertFalse(DecoderAdaptation.isMpeghMime(null))
+        assertFalse(DecoderAdaptation.shouldForceSoftwareDecode("audio/mha1"))
+        assertFalse(DecoderAdaptation.shouldForceSoftwareDecode("audio/mhm1"))
+    }
+
+    @Test
     fun runtimeHardwareFailureFlipsToSoftwareOnce() {
         val mime = "audio/x-test-runtime-failure"
         assertFalse(DecoderAdaptation.shouldForceSoftwareDecode(mime))

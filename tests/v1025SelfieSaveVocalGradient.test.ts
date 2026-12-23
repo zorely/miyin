@@ -5,9 +5,9 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.26 錄歌保存/下一個/人聲伴奏漸變', () => {
   it('版本 1.0.26', () => {
-    expect(read('package.json')).toContain('"version": "1.0.28"');
-    expect(read('android/app/build.gradle')).toContain('versionCode 29');
-    expect(read('android/app/build.gradle')).toContain('versionName "1.0.28"');
+    expect(read('package.json')).toContain('"version": "1.0.29"');
+    expect(read('android/app/build.gradle')).toContain('versionCode 30');
+    expect(read('android/app/build.gradle')).toContain('versionName "1.0.29"');
   });
   it('保存走原生 MediaStore，不用 WebView download 連結', () => {
     const overlay = read('src/components/SelfieSingOverlay.vue');
@@ -31,7 +31,7 @@ describe('1.0.26 錄歌保存/下一個/人聲伴奏漸變', () => {
   it('規格膠囊漸變玻璃、歌詞下移標題下', () => {
     expect(read('src/components/NowPlayingSheet.vue')).toContain('規格＋跳轉副歌同款漸變玻璃色');
     expect(read('src/components/LandscapeStudioStage.vue')).toContain('np-capsule--gradient-glass');
-    expect(read('src/components/NowPlayingSheet.vue')).toContain('padding-top: 118px');
+    expect(read('src/components/NowPlayingSheet.vue')).toContain('padding-top: calc(var(--safe-top, 0px) + 132px)');
   });
   it('浮條不被動態封面擋', () => {
     expect(read('src/components/LandscapeStudioStage.vue')).toContain('浮條最上不被動態封面擋');

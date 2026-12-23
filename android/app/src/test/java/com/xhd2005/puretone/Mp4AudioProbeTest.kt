@@ -248,4 +248,25 @@ class Mp4AudioProbeTest {
         )
         assertFalse(bad.isDolbyAtmos)
     }
+
+    @Test
+    fun mha1AndMhm1SampleEntriesAre360Ra() {
+        // MPEG-H 3D Audio (360RA): mha1 (config in mhaC) / mhm1 (config in
+        // stream). The probe only needs the sample-entry type.
+        for (type in listOf("mha1", "mhm1")) {
+            val probe = LocalAudioTagParser.probeMp4Audio(
+                mp4(sampleEntry(type, 2, 16, 48_000, ByteArray(0))),
+            )
+            assertEquals("360RA", probe.codec)
+            assertTrue(probe.is360Ra)
+            assertEquals(48_000, probe.sampleRate)
+            assertFalse(probe.isDolbyAtmos)
+        }
+        // Plain AAC in the same container is never upgraded to 360RA.
+        val aac = LocalAudioTagParser.probeMp4Audio(
+            mp4(sampleEntry("mp4a", 2, 16, 48_000, ByteArray(0))),
+        )
+        assertEquals("AAC", aac.codec)
+        assertFalse(aac.is360Ra)
+    }
 }

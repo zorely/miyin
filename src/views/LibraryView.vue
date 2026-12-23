@@ -53,6 +53,17 @@ const favoritePlaylist = computed(() => playlistsStore.favoritePlaylist);
 const createdPlaylists = computed(() => playlistsStore.createdPlaylists);
 const collectedPlaylists = computed(() => playlistsStore.collectedPlaylists);
 const recentHeroCover = computed(() => player.recentPlays[0]?.coverUrl || '');
+// 1.0.29 雙音源分頁＋本地藝人（圓頭像，取本地喜歡/最近播放彙總）
+const libraryTab = ref<'online' | 'local'>(settings.libraryDefaultTab);
+const localArtists = computed(() => {
+  const seen = new Map<string, string>();
+  for (const s of [...player.localFavorites, ...player.recentPlays]) {
+    if (s.artist && !seen.has(s.artist)) seen.set(s.artist, s.coverThumbUrl || s.coverUrl || '');
+  }
+  return [...seen.entries()].slice(0, 12).map(([name, cover]) => ({ name, cover }));
+});
+const showOnline = computed(() => settings.libraryDisplayMode !== 'local' && libraryTab.value === 'online');
+const showLocal = computed(() => settings.libraryDisplayMode !== 'online' && libraryTab.value === 'local');
 
 function pluginBadgeClass(tone?: 'muted' | 'accent' | 'success' | 'warning'): string {
   if (tone === 'success') return 'pt-tone-success';
@@ -307,6 +318,28 @@ watch(() => accounts.activeAccount?.userid, () => void playlistsStore.fetchPlayl
         </h1>
       </div>
 
+      <!-- 1.0.29 線上/本地雙音源＋每日推薦＋本地藝人 -->
+      <section class="px-5 md:px-7 max-w-[1380px] mx-auto w-full" data-library-dual-source>
+        <div class="flex rounded-full bg-[var(--bg-card)] p-1 mb-3" role="tablist">
+          <button type="button" class="flex-1 rounded-full py-2 text-[14px] font-semibold border-0" :class="libraryTab === 'online' ? 'bg-[var(--bg-subtle)]' : 'bg-transparent'" data-library-tab-online @click="libraryTab = 'online'">線上音樂</button>
+          <button type="button" class="flex-1 rounded-full py-2 text-[14px] font-semibold border-0" :class="libraryTab === 'local' ? 'bg-[var(--bg-subtle)]' : 'bg-transparent'" data-library-tab-local @click="libraryTab = 'local'">本地音樂</button>
+        </div>
+        <button v-if="showOnline" type="button" class="w-full text-left rounded-[18px] bg-[var(--bg-card)] border border-[var(--hairline)] px-4 py-3 mb-3" data-library-daily @click="router.push('/daily')">
+          <div class="text-[13px] text-[var(--text-secondary)]">{{ new Date().getMonth() + 1 }}月 · 每日推薦</div>
+          <div class="text-[22px] font-bold">{{ new Date().getDate() }}</div>
+        </button>
+        <div v-if="showLocal && localArtists.length" data-library-local-artists>
+          <h2 class="text-[17px] font-bold m-0 mb-2">本地藝人</h2>
+          <div class="flex gap-4 overflow-x-auto pb-2">
+            <button v-for="a in localArtists" :key="a.name" type="button" class="shrink-0 w-[84px] bg-transparent border-0 p-0" @click="router.push('/local-music')">
+              <img v-if="a.cover" :src="a.cover" alt="" class="w-[84px] h-[84px] rounded-full object-cover" />
+              <div v-else class="w-[84px] h-[84px] rounded-full bg-[var(--bg-card)]" />
+              <div class="text-[12.5px] mt-1 truncate">{{ a.name }}</div>
+            </button>
+          </div>
+        </div>
+        <button v-if="showLocal" type="button" class="w-full text-left rounded-[18px] bg-[var(--bg-card)] border border-[var(--hairline)] px-4 py-3 mb-3" data-library-local-entry @click="router.push('/local-music')">本地音樂 · 掃描與曲庫</button>
+      </section>
       <!-- 2-Column Liquid Glass Quick Access Cards (Expands cleanly across full Tablet canvas!) -->
       <section class="px-5 md:px-7 mt-1 max-w-[1380px] mx-auto w-full" data-library-quick-cards>
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4">

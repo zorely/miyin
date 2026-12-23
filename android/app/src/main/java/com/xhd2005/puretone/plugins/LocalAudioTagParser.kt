@@ -21,6 +21,11 @@ data class ExtractedAudioTags(
     val replayGainTrackPeak: Double? = null,
     val replayGainAlbumPeak: Double? = null,
     val encoder: String = "",
+    // 1.0.29 製作資訊
+    val composer: String = "",
+    val lyricist: String = "",
+    val producer: String = "",
+    val arranger: String = "",
 ) {
     fun hasAnyText(): Boolean = title.isNotBlank() || artist.isNotBlank() || album.isNotBlank()
 }
@@ -39,6 +44,8 @@ data class Mp4AudioProbe(
     val isAppleDigitalMaster: Boolean = false,
     val isDolbyAtmos: Boolean = false,
     val dolbyAtmosSpec: String? = null,
+    // MPEG-H 3D Audio (360RA): mha1/mhm1 sample entry in the moov.
+    val is360Ra: Boolean = false,
 )
 
 /**
@@ -249,6 +256,7 @@ object LocalAudioTagParser {
         var rgTrackPeak: Double? = null
         var rgAlbumPeak: Double? = null
         var encoder = ""
+        var composer = ""; var lyricist = ""; var producer = ""; var arranger = ""
 
         for ((key, rawValue) in parseVorbisCommentEntries(payload)) {
             val value = repairMojibake(rawValue)
@@ -270,6 +278,10 @@ object LocalAudioTagParser {
                         "ARTIST" -> artist = if (artist.isEmpty()) value else if (!artist.contains(value)) "$artist / $value" else artist
                         "ALBUMARTIST", "ALBUM ARTIST" -> if (albumArtist.isEmpty()) albumArtist = value
                         "ALBUM" -> if (album.isEmpty()) album = value
+                        "COMPOSER" -> if (composer.isEmpty()) composer = value
+                        "LYRICIST", "WRITER" -> if (lyricist.isEmpty()) lyricist = value
+                        "PRODUCER" -> if (producer.isEmpty()) producer = value
+                        "ARRANGER" -> if (arranger.isEmpty()) arranger = value
                     }
                 }
             }
@@ -282,6 +294,7 @@ object LocalAudioTagParser {
             replayGainTrackDb = rgTrack, replayGainAlbumDb = rgAlbum,
             replayGainTrackPeak = rgTrackPeak, replayGainAlbumPeak = rgAlbumPeak,
             encoder = encoder,
+            composer = composer, lyricist = lyricist, producer = producer, arranger = arranger,
         )
         return if (result.hasAnyText() || discNumber > 0 || rgTrack != null ||
             rgAlbum != null || encoder.isNotEmpty()
@@ -333,6 +346,7 @@ object LocalAudioTagParser {
         var rgTrackPeak: Double? = null
         var rgAlbumPeak: Double? = null
         var encoder = ""
+        var composer = ""; var lyricist = ""; var producer = ""; var arranger = ""
 
         val frameHeaderLen = if (majorVersion == 2) 6 else 10
         while (pos + frameHeaderLen <= actualLen) {
@@ -363,6 +377,10 @@ object LocalAudioTagParser {
                 "TPOS", "TPA" -> "DISC"
                 "TRCK", "TRK" -> "TRACK"
                 "TENC", "TEN" -> "ENCODER"
+                "TCOM", "TCM" -> "COMPOSER"
+                "TEXT", "TXT" -> "LYRICIST"
+                "TPRO" -> "PRODUCER"
+                "TPE4" -> "ARRANGER"
                 "TXXX", "TXX" -> "TXXX"
                 else -> ""
             }
@@ -377,6 +395,10 @@ object LocalAudioTagParser {
                         "DISC" -> if (discNumber == 0) discNumber = parseDiscOrTrackNumber(decoded)
                         "TRACK" -> if (trackNumber == 0) trackNumber = parseDiscOrTrackNumber(decoded)
                         "ENCODER" -> if (encoder.isEmpty()) encoder = decoded
+                        "COMPOSER" -> if (composer.isEmpty()) composer = decoded
+                        "LYRICIST" -> if (lyricist.isEmpty()) lyricist = decoded
+                        "PRODUCER" -> if (producer.isEmpty()) producer = decoded
+                        "ARRANGER" -> if (arranger.isEmpty()) arranger = decoded
                         "TXXX" -> {
                             // "DESCRIPTION / value" (NUL became " / " in decode).
                             val parts = decoded.split(" / ", limit = 2)
@@ -403,6 +425,7 @@ object LocalAudioTagParser {
             replayGainTrackDb = rgTrack, replayGainAlbumDb = rgAlbum,
             replayGainTrackPeak = rgTrackPeak, replayGainAlbumPeak = rgAlbumPeak,
             encoder = encoder,
+            composer = composer, lyricist = lyricist, producer = producer, arranger = arranger,
         )
         return if (result.hasAnyText() || discNumber > 0 || rgTrack != null ||
             rgAlbum != null || encoder.isNotEmpty()
@@ -912,7 +935,8 @@ object LocalAudioTagParser {
                     } else {
                         Mp4AudioProbe()
                     }
-                "alac", "mp4a", "ec-3", "ac-3" -> parseMp4SampleEntry(bytes, type, bodyStart, atomEnd)
+                "alac", "mp4a", "ec-3", "ac-3", "mha1", "mhm1" ->
+                    parseMp4SampleEntry(bytes, type, bodyStart, atomEnd)
                 "ilst" -> scanIlstForItunesMarkers(bytes, bodyStart, atomEnd)
                 else -> Mp4AudioProbe()
             }
@@ -932,6 +956,7 @@ object LocalAudioTagParser {
         isAppleDigitalMaster = a.isAppleDigitalMaster || b.isAppleDigitalMaster,
         isDolbyAtmos = a.isDolbyAtmos || b.isDolbyAtmos,
         dolbyAtmosSpec = a.dolbyAtmosSpec ?: b.dolbyAtmosSpec,
+        is360Ra = a.is360Ra || b.is360Ra,
     )
 
     /** ALAC bit depths that actually occur in files; anything else is a misparse. */
@@ -954,6 +979,9 @@ object LocalAudioTagParser {
             "alac" -> "ALAC"
             "mp4a" -> "AAC"
             "ec-3" -> "E-AC-3"
+            // MPEG-H 3D Audio; the badge/spec label is 360RA, and the
+            // stream decodes via the vendored Fraunhofer mpeghdec.
+            "mha1", "mhm1" -> "360RA"
             else -> "AC-3"
         }
         // The stsd sampleSize is only a fallback: encoders routinely write
@@ -1017,6 +1045,7 @@ object LocalAudioTagParser {
             sampleRate = sampleRate,
             isDolbyAtmos = isAtmos,
             dolbyAtmosSpec = dolbySpec,
+            is360Ra = type == "mha1" || type == "mhm1",
         )
     }
 

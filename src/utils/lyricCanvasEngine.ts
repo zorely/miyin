@@ -68,6 +68,8 @@ export function resolveCanvasLyricMetrics(options: {
   centered?: boolean;
   viewportHeight: number;
   renderMode?: LyricRenderMode;
+  fontWeight?: number;
+  fontFamily?: 'system' | 'serif' | 'rounded';
 }): CanvasLyricMetrics {
   const vh = Math.max(240, options.viewportHeight || 640);
   // 設定字級 px 為基準：直屏歌詞頁直接用設定值，compact 縮小、
@@ -100,7 +102,7 @@ export function resolveCanvasLyricMetrics(options: {
   return {
     mainFontSize,
     mainLineHeight,
-    mainFont: `700 ${mainFontSize}px ${SYSTEM_FONT_FAMILY}`,
+    mainFont: `${[400,600,800].includes(options.fontWeight as number) ? options.fontWeight : 700} ${mainFontSize}px ${options.fontFamily === 'serif' ? '"Noto Serif CJK TC", "Songti TC", serif' : options.fontFamily === 'rounded' ? '"PingFang TC", "Noto Sans CJK TC", sans-serif' : SYSTEM_FONT_FAMILY}`,
     romaFontSize,
     romaLineHeight,
     romaFont: `500 ${romaFontSize}px ${SYSTEM_FONT_FAMILY}`,
@@ -235,6 +237,8 @@ export function layoutLyricLines(
     compact?: boolean;
     centered?: boolean;
     renderMode?: LyricRenderMode;
+    fontWeight?: number;
+    fontFamily?: 'system' | 'serif' | 'rounded';
   },
   measure: TextWidthMeasurer,
 ): CanvasLyricDocumentLayout {

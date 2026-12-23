@@ -23,8 +23,8 @@ android {
         applicationId "com.meinmusic"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 29
-        versionName "1.0.28"
+        versionCode 30
+        versionName "1.0.29"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
@@ -124,6 +124,11 @@ dependencies {
     // (ALAC, AC-3/E-AC-3, ...). Enabled via EXTENSION_RENDERER_MODE_ON in
     // EchoPlaybackService so platform decoders stay preferred.
     implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1'
+    // MPEG-H / 360RA software decoder (vendored Media3 decoder_mpegh +
+    // Fraunhofer mpeghdec; see android/decoder-mpegh/NOTICE.md). Media3
+    // 1.5.1's DefaultRenderersFactory does not reflectively load this
+    // renderer, so EchoPlaybackService adds it explicitly.
+    implementation project(':decoder-mpegh')
     implementation 'androidx.concurrent:concurrent-futures:1.2.0'
     implementation 'com.google.guava:guava:33.3.1-android'
 

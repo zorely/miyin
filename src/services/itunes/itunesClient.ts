@@ -139,8 +139,11 @@ export function formatArtistDisplayName(
 localName: string,
 englishName?: string | null,
 ): string {
-const local = String(localName || '').trim();
-const english = String(englishName || '').trim();
+const rawLocal = String(localName || '').trim();
+// 1.0.29 語言碼（en/zh-TW）不是歌手名，永遠不顯示
+const isLangCode = (s: string) => /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(s);
+const local = isLangCode(rawLocal) ? '' : rawLocal;
+const english = isLangCode(String(englishName || '').trim()) ? '' : String(englishName || '').trim();
 if (!local) return english;
 if (!english) return local;
 if (!containsCjk(local)) return local;

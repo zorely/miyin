@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('規格漸變玻璃色（1.0.26 無黃/金）／右上切換按鈕取消', () => {
   it('version 1.0.19 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.28');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.29');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.28"');
-    expect(g).toContain('versionCode 29');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.28');
+    expect(g).toContain('versionName "1.0.29"');
+    expect(g).toContain('versionCode 30');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.29');
   });
   it('橫屏規格漸變玻璃，24Bit 48kHz 上 ALAC 下', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');

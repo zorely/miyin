@@ -25,7 +25,7 @@ import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import HrBadge from './HrBadge.vue';
 import TitleMarkerBadges from './TitleMarkerBadges.vue';
-import { titleBadgeKind } from '@/services/playback/hiResBadge';
+import { ra360BadgeLabel, titleBadgeKind } from '@/services/playback/hiResBadge';
 
 const ACTION_WIDTH = 136;
 
@@ -77,6 +77,8 @@ const isFavorited = computed(() => player.isSongFavorite(props.song));
 // Title-slot badge (v2.8.1): ADM > HR > HiFi > AAC, same slot logic
 // as the playback page.
 const rowTitleBadge = computed(() => titleBadgeKind(props.song, props.song));
+// MPEG-H (360RA) marker beside the title slot, mha1/mhm1 evidence only.
+const row360RaLabel = computed(() => ra360BadgeLabel(props.song, props.song));
 
 const durationText = computed(() => {
   const total = Math.max(0, Math.round(props.song.duration || 0));
@@ -331,6 +333,7 @@ onUnmounted(() => {
               :data-songrow-hifi-badge="rowTitleBadge === 'hifi' ? '' : undefined"
               data-songrow-quality-badge
             />
+            <span v-if="row360RaLabel" class="song-row-360ra" data-songrow-360ra-badge>{{ row360RaLabel }}</span>
             <TitleMarkerBadges :song="song" />
           </div>
           <div class="flex items-center gap-1.5 mt-0.5 min-w-0">
@@ -486,6 +489,15 @@ onUnmounted(() => {
 }
 .am-badge-gray {
   color: var(--accent);
+}
+/* 360RA text marker: same monochrome treatment as AudioBadges labels. */
+.song-row-360ra {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  opacity: 0.92;
 }
 
 .song-checkbox {

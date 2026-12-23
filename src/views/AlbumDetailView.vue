@@ -95,6 +95,7 @@ const displayReleaseDate = computed(
     '',
 );
 const displayGenre = computed(() => album.value?.genre || album.value?.language || '');
+const displayLanguage = computed(() => album.value?.language || ''); // 1.0.29 粵語等語言與類型分開顯示
 const displayArtist = computed(() => {
   void zhConvertVersion.value;
   const local = convertToTraditionalChars(album.value?.artist || fallbackArtist.value || '');
@@ -105,6 +106,20 @@ const displayArtist = computed(() => {
 const displayIntro = computed(() => {
   void zhConvertVersion.value;
   return album.value?.intro ? convertToTraditional(album.value.intro) : '';
+});
+// 1.0.29 製作資訊：本地 tag 優先彙總，缺的留空不編造
+const creditRows = computed(() => {
+  const pick = (key: 'composer' | 'lyricist' | 'producer' | 'arranger') =>
+    [...new Set(songs.value.map((s) => s[key]).filter(Boolean))].join('、');
+  return [
+    { label: '演出藝人', value: displayArtist.value },
+    { label: '作曲', value: pick('composer') },
+    { label: '作詞', value: pick('lyricist') },
+    { label: '製作', value: pick('producer') },
+    { label: '編曲', value: pick('arranger') },
+    { label: '類型', value: displayGenre.value },
+    { label: '發行', value: displayReleaseDate.value },
+  ].filter((r) => r.value);
 });
 const { themeStyle, palette: coverPalette } = useCoverTheme(displayCover);
 const displayArtistId = computed(() => album.value?.artistId || fallbackArtistId.value || '');
@@ -475,6 +490,7 @@ watch(albumId, () => void loadAlbum());
               </button>
               <div class="album-hero-meta text-[11px] flex items-center justify-center md:justify-start gap-1.5 flex-wrap">
                 <AlbumMetaLine :genre="displayGenre" :year="displayReleaseDate" :songs="songs" hide-badges />
+                <template v-if="displayLanguage && displayLanguage !== displayGenre"><span class="opacity-55">·</span><span data-album-language>{{ displayLanguage }}</span></template>
                 <template v-if="songs.length"><span class="opacity-55">·</span><span class="tabular-nums">{{ t('common.songsCount', { count: songs.length }) }}</span></template>
               </div>
             </div>
@@ -560,7 +576,7 @@ watch(albumId, () => void loadAlbum());
         <!-- Expandable Album Intro -->
         <div
           v-if="displayIntro"
-          class="w-full text-left rounded-[18px] bg-[var(--bg-card)] px-4 py-3 shadow-xs space-y-1 cursor-pointer"
+          class="w-full text-left rounded-[18px] bg-[var(--bg-card)] px-4 py-3 shadow-xs space-y-1 cursor-pointer" data-album-intro-collapsible
           @click="introExpanded = !introExpanded"
         >
           <div class="text-[12px] font-bold text-[var(--text-primary)]">{{ t('album.introTitle') }}</div>
@@ -621,6 +637,14 @@ watch(albumId, () => void loadAlbum());
         </div>
       </section>
 
+      <!-- 1.0.29 演出藝人/詞曲/製作團隊/資訊/更多作品 -->
+      <section v-if="!isDesktop && creditRows.length" class="px-5 py-4" data-album-credits>
+        <h2 class="text-[17px] font-bold m-0 mb-2">製作團隊</h2>
+        <div v-for="row in creditRows" :key="row.label" class="flex gap-3 py-1 text-[13.5px]">
+          <span class="w-20 shrink-0 text-[var(--text-secondary)]">{{ row.label }}</span><span>{{ row.value }}</span>
+        </div>
+        <button v-if="displayArtistId" type="button" class="mt-3 text-[14px] font-semibold bg-transparent border-0 p-0" data-album-more-works @click="openArtist">更多作品 ›</button>
+      </section>
       <!-- 底部發行資訊（照 Apple 結構，獨立實作）：日期/公司/曲數總時長 -->
       <footer
         v-if="!isDesktop && songs.length"

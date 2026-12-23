@@ -36,6 +36,9 @@ This project incorporates and builds upon the following open-source libraries, f
 | --- | --- | :---: | --- |
 | AndroidX Media3 (`media3-exoplayer`, `media3-session`, `media3-datasource-okhttp`, `media3-database`) | `1.5.1` | Apache-2.0 | https://github.com/androidx/media |
 | Jellyfin Media3 FFmpeg Decoder (`org.jellyfin.media3:media3-ffmpeg-decoder`) | `1.5.0+1` | GPL-3.0 | https://github.com/jellyfin/jellyfin-androidx-media |
+| Media3 MPEG-H Decoder module (vendored `android/decoder-mpegh`, from tag `1.6.1`; see its `NOTICE.md`) | `1.6.1` sources | Apache-2.0 | https://github.com/androidx/media |
+| Fraunhofer MPEG-H Decoder (`mpeghdec`, vendored in `android/decoder-mpegh`) | `r2.0.0` | Fraunhofer FDK MPEG-H Software License (see vendored `LICENSE.txt`) | https://github.com/Fraunhofer-IIS/mpeghdec |
+| Fraunhofer `ilo` / `mmtisobmff` (vendored mpeghdec dependencies) | `r1.0.0` | Fraunhofer FDK MPEG-H Software License (see vendored `LICENSE.txt`) | https://github.com/Fraunhofer-IIS/ilo · https://github.com/Fraunhofer-IIS/mmtisobmff |
 | OkHttp (`com.squareup.okhttp3:okhttp`) | `4.12.0` | Apache-2.0 | https://github.com/square/okhttp |
 | Kotlin & `kotlinx-coroutines-android` | `1.9.0` | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
 | Google Guava (`guava:33.3.1-android`) | `33.3.1` | Apache-2.0 | https://github.com/google/guava |

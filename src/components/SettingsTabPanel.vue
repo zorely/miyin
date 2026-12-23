@@ -1551,6 +1551,23 @@ async function handleCopyDiagnostics() {
         />
       </label>
 
+      <!-- 1.0.29 資料庫顯示/預設分頁/歌詞背景/材質 -->
+      <div class="px-4 py-3 flex items-center justify-between gap-3" data-library-display-setting>
+        <div class="text-[14px] font-medium">資料庫顯示內容</div>
+        <select v-model="settings.libraryDisplayMode" data-library-display-mode class="bg-[var(--bg-subtle)] rounded-lg px-2 py-1 border-0"><option value="all">全部</option><option value="online">僅線上</option><option value="local">僅本地</option></select>
+      </div>
+      <div class="px-4 py-3 flex items-center justify-between gap-3" data-library-default-tab-setting>
+        <div class="text-[14px] font-medium">資料庫預設分頁</div>
+        <select v-model="settings.libraryDefaultTab" data-library-default-tab class="bg-[var(--bg-subtle)] rounded-lg px-2 py-1 border-0"><option value="online">線上音樂</option><option value="local">本地音樂</option></select>
+      </div>
+      <div class="px-4 py-3 flex items-center justify-between gap-3" data-lyric-bg-setting>
+        <div class="text-[14px] font-medium">歌詞動態背景</div>
+        <select v-model="settings.lyricBackgroundMode" data-lyric-bg-mode class="bg-[var(--bg-subtle)] rounded-lg px-2 py-1 border-0"><option value="flow">流動</option><option value="blur">模糊</option><option value="off">關閉</option></select>
+      </div>
+      <div class="px-4 py-3 flex items-center justify-between gap-3" data-material-setting>
+        <div class="text-[14px] font-medium">材質</div>
+        <select v-model="settings.materialMode" data-material-mode class="bg-[var(--bg-subtle)] rounded-lg px-2 py-1 border-0"><option value="glass">液態玻璃</option><option value="blur">混色模糊</option></select>
+      </div>
       <!-- 播放時隱藏狀態欄 -->
       <label class="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer" data-hide-status-bar-setting>
         <div class="min-w-0">

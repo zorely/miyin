@@ -221,6 +221,8 @@ function rebuildLayout(snapToActive = false) {
       compact: props.compact,
       centered: effectiveCentered.value,
       renderMode: effectiveRenderMode.value,
+      fontWeight: settings.lyricFontWeight,
+      fontFamily: settings.lyricFontFamily,
     },
     measureTextWidth,
   );
@@ -776,6 +778,8 @@ watch(
     settings.showTranslation,
     settings.showRomanization,
     effectiveRenderMode.value,
+    settings.lyricFontWeight,
+    settings.lyricFontFamily,
     props.compact,
     props.theme,
   ],

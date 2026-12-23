@@ -1,0 +1,51 @@
+// Vendored Media3 decoder_mpegh module (360RA / MPEG-H software decoding).
+// Provenance and licenses: see NOTICE.md in this directory. The Java/JNI
+// sources are unmodified upstream (tag 1.6.1; the module does not exist in
+// the 1.5.1 tag this app builds against, but only uses stable 1.5.1 APIs).
+// This build file replaces upstream's common_library_config.gradle wiring
+// with this project's SDK/NDK pins and Maven-published Media3 1.5.1 deps.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'androidx.media3.decoder.mpegh'
+    compileSdk rootProject.ext.compileSdkVersion
+    // Same NDK pin as :app (CI runner's preinstalled NDK).
+    ndkVersion "27.3.13750724"
+
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        consumerProguardFiles 'proguard-rules.txt'
+        ndk {
+            // Release ships arm64-v8a only; x86_64 keeps debug/emulator
+            // builds able to load libmpeghJNI too.
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+        externalNativeBuild {
+            cmake {
+                targets "mpeghJNI"
+                // Fraunhofer mpeghdec is C++11; keep its STL choice local to
+                // this module (static, like :app) so no libc++_shared.so
+                // packaging conflict can arise.
+                arguments "-DANDROID_STL=c++_static"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("src/main/jni/CMakeLists.txt")
+            version "3.22.1"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    api 'androidx.media3:media3-decoder:1.5.1'
+    implementation 'androidx.media3:media3-exoplayer:1.5.1'
+    implementation 'androidx.annotation:annotation:1.9.1'
+}

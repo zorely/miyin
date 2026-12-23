@@ -69,10 +69,14 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import java.util.TreeSet
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
+import androidx.media3.decoder.mpegh.MpeghAudioRenderer
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -627,6 +631,9 @@ class EchoPlaybackService : MediaLibraryService() {
         return when {
             mime == MimeTypes.AUDIO_FLAC || codecs.contains("flac") -> "FLAC"
             mime == MimeTypes.AUDIO_ALAC || codecs.contains("alac") -> "ALAC"
+            // MPEG-H 3D Audio (360RA): extractor mimes audio/mha1|mhm1.
+            mime == MimeTypes.AUDIO_MPEGH_MHA1 || mime == MimeTypes.AUDIO_MPEGH_MHM1 ||
+                codecs.startsWith("mha1") || codecs.startsWith("mhm1") -> "360RA"
             mime == MimeTypes.AUDIO_MPEG || mime == MimeTypes.AUDIO_MPEG_L2 || codecs.contains("mp3") -> "MP3"
             mime == MimeTypes.AUDIO_AAC || codecs.contains("mp4a") -> "AAC"
             mime == MimeTypes.AUDIO_OPUS || codecs.contains("opus") -> "OPUS"
@@ -2139,6 +2146,39 @@ class EchoPlaybackService : MediaLibraryService() {
         var deckSink: HiResDspAudioSink? = null
         var deckSwitchingSink: SwitchingAudioSink? = null
         val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioRenderers(
+                context: Context,
+                extensionRendererMode: Int,
+                mediaCodecSelector: MediaCodecSelector,
+                enableDecoderFallback: Boolean,
+                audioSink: AudioSink,
+                eventHandler: Handler,
+                eventListener: AudioRendererEventListener,
+                out: ArrayList<Renderer>,
+            ) {
+                super.buildAudioRenderers(
+                    context,
+                    extensionRendererMode,
+                    mediaCodecSelector,
+                    enableDecoderFallback,
+                    audioSink,
+                    eventHandler,
+                    eventListener,
+                    out,
+                )
+                // MPEG-H / 360RA software decoding (vendored decoder_mpegh +
+                // Fraunhofer mpeghdec). Media3 1.5.1's factory does not
+                // reflectively load MpeghAudioRenderer (the module first
+                // shipped in 1.6.x), so add it explicitly right after the
+                // MediaCodec renderer: DecoderAdaptation hides platform
+                // mha1/mhm1 codecs, so this renderer wins for 360RA and its
+                // PCM goes through the same DSP/DAC AudioSink as everything
+                // else. If the native library fails to load, the renderer
+                // reports FORMAT_UNSUPPORTED and the existing decode-error
+                // path stops on the track with an honest notice.
+                out.add(1, MpeghAudioRenderer(eventHandler, eventListener, audioSink))
+            }
+
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,

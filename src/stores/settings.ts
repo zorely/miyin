@@ -260,6 +260,13 @@ export interface PersistedSettings {
   lyricFontSizePx?: number;
   /** 歌詞置中對齊。 */
   lyricCentered?: boolean;
+  // 1.0.29 歌詞菜單/資料庫/材質
+  lyricFontWeight?: number;
+  lyricFontFamily?: 'system' | 'serif' | 'rounded';
+  lyricBackgroundMode?: 'flow' | 'blur' | 'off';
+  libraryDisplayMode?: 'all' | 'online' | 'local';
+  libraryDefaultTab?: 'online' | 'local';
+  materialMode?: 'glass' | 'blur';
   /** 流光主題：淺色 / 深色 / 跟隨介面。 */
   fluidThemeMode?: FluidThemeMode;
   /** 動態流光開關（關閉時靜態流光漸層）。 */
@@ -386,6 +393,12 @@ const DEFAULTS: PersistedSettings = {
   animatedArtworkEnabled: true,
   lyricFontSizePx: 24,
   lyricCentered: false,
+  lyricFontWeight: 600,
+  lyricFontFamily: 'system',
+  lyricBackgroundMode: 'flow',
+  libraryDisplayMode: 'all',
+  libraryDefaultTab: 'local',
+  materialMode: 'glass',
   fluidThemeMode: 'dark',
   fluidDynamicEnabled: true,
   hideStatusBarInPlayer: false,
@@ -849,6 +862,12 @@ export const useSettingsStore = defineStore('settings', () => {
   // v2.8.1 播放介面
   const lyricFontSizePx = ref<number>(DEFAULTS.lyricFontSizePx ?? 24);
   const lyricCentered = ref<boolean>(false);
+  const lyricFontWeight = ref<number>(600);
+  const lyricFontFamily = ref<'system' | 'serif' | 'rounded'>('system');
+  const lyricBackgroundMode = ref<'flow' | 'blur' | 'off'>('flow');
+  const libraryDisplayMode = ref<'all' | 'online' | 'local'>('all');
+  const libraryDefaultTab = ref<'online' | 'local'>('local');
+  const materialMode = ref<'glass' | 'blur'>('glass');
   const fluidThemeMode = ref<FluidThemeMode>('dark');
   const fluidDynamicEnabled = ref<boolean>(true);
   const hideStatusBarInPlayer = ref<boolean>(false);
@@ -2074,6 +2093,12 @@ export const useSettingsStore = defineStore('settings', () => {
     // v2.8.1：數值字級優先，舊設定只有分級時換算（standard 24 / large 28 / xlarge 32）。
     lyricFontSizePx.value = sanitizeLyricFontPx(saved.lyricFontSizePx, lyricFontSize.value);
     lyricCentered.value = saved.lyricCentered === true;
+    if ([400,600,800].includes(saved.lyricFontWeight as number)) lyricFontWeight.value = saved.lyricFontWeight as number;
+    if (['system','serif','rounded'].includes(saved.lyricFontFamily as string)) lyricFontFamily.value = saved.lyricFontFamily as typeof lyricFontFamily.value;
+    if (['flow','blur','off'].includes(saved.lyricBackgroundMode as string)) lyricBackgroundMode.value = saved.lyricBackgroundMode as typeof lyricBackgroundMode.value;
+    if (['all','online','local'].includes(saved.libraryDisplayMode as string)) libraryDisplayMode.value = saved.libraryDisplayMode as typeof libraryDisplayMode.value;
+    if (['online','local'].includes(saved.libraryDefaultTab as string)) libraryDefaultTab.value = saved.libraryDefaultTab as typeof libraryDefaultTab.value;
+    if (['glass','blur'].includes(saved.materialMode as string)) materialMode.value = saved.materialMode as typeof materialMode.value;
     fluidThemeMode.value = sanitizeFluidThemeMode(saved.fluidThemeMode);
     fluidDynamicEnabled.value =
       typeof saved.fluidDynamicEnabled === 'boolean' ? saved.fluidDynamicEnabled : true;
@@ -2276,6 +2301,18 @@ export const useSettingsStore = defineStore('settings', () => {
       animatedArtworkEnabled,
       lyricFontSizePx,
       lyricCentered,
+    lyricFontWeight,
+    lyricFontFamily,
+    lyricBackgroundMode,
+    libraryDisplayMode,
+    libraryDefaultTab,
+    materialMode,
+      lyricFontWeight,
+      lyricFontFamily,
+      lyricBackgroundMode,
+      libraryDisplayMode,
+      libraryDefaultTab,
+      materialMode,
       fluidThemeMode,
       fluidDynamicEnabled,
       hideStatusBarInPlayer,
@@ -2437,6 +2474,12 @@ export const useSettingsStore = defineStore('settings', () => {
       animatedArtworkEnabled: animatedArtworkEnabled.value,
       lyricFontSizePx: sanitizeLyricFontPx(lyricFontSizePx.value, lyricFontSize.value),
       lyricCentered: lyricCentered.value,
+      lyricFontWeight: lyricFontWeight.value,
+      lyricFontFamily: lyricFontFamily.value,
+      lyricBackgroundMode: lyricBackgroundMode.value,
+      libraryDisplayMode: libraryDisplayMode.value,
+      libraryDefaultTab: libraryDefaultTab.value,
+      materialMode: materialMode.value,
       fluidThemeMode: sanitizeFluidThemeMode(fluidThemeMode.value),
       fluidDynamicEnabled: fluidDynamicEnabled.value,
       hideStatusBarInPlayer: hideStatusBarInPlayer.value,
@@ -2677,6 +2720,12 @@ export const useSettingsStore = defineStore('settings', () => {
       lyricFontSizePx.value = sanitizeLyricFontPx(saved.lyricFontSizePx, lyricFontSize.value);
     }
     if (typeof saved.lyricCentered === 'boolean') lyricCentered.value = saved.lyricCentered;
+    if ([400,600,800].includes(saved.lyricFontWeight as number)) lyricFontWeight.value = saved.lyricFontWeight as number;
+    if (['system','serif','rounded'].includes(saved.lyricFontFamily as string)) lyricFontFamily.value = saved.lyricFontFamily as typeof lyricFontFamily.value;
+    if (['flow','blur','off'].includes(saved.lyricBackgroundMode as string)) lyricBackgroundMode.value = saved.lyricBackgroundMode as typeof lyricBackgroundMode.value;
+    if (['all','online','local'].includes(saved.libraryDisplayMode as string)) libraryDisplayMode.value = saved.libraryDisplayMode as typeof libraryDisplayMode.value;
+    if (['online','local'].includes(saved.libraryDefaultTab as string)) libraryDefaultTab.value = saved.libraryDefaultTab as typeof libraryDefaultTab.value;
+    if (['glass','blur'].includes(saved.materialMode as string)) materialMode.value = saved.materialMode as typeof materialMode.value;
     if (saved.fluidThemeMode !== undefined) {
       fluidThemeMode.value = sanitizeFluidThemeMode(saved.fluidThemeMode);
     }
@@ -3019,6 +3068,12 @@ export const useSettingsStore = defineStore('settings', () => {
     animatedArtworkEnabled,
     lyricFontSizePx,
     lyricCentered,
+    lyricFontWeight,
+    lyricFontFamily,
+    lyricBackgroundMode,
+    libraryDisplayMode,
+    libraryDefaultTab,
+    materialMode,
     fluidThemeMode,
     fluidDynamicEnabled,
     hideStatusBarInPlayer,

@@ -3,6 +3,7 @@ package com.xhd2005.puretone.player
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
+import androidx.media3.decoder.mpegh.MpeghLibrary
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
@@ -68,6 +69,21 @@ object DecoderAdaptation {
     fun ffmpegAvailable(): Boolean = runCatching { FfmpegLibrary.isAvailable() }.getOrDefault(false)
 
     /**
+     * MPEG-H (360RA) mimes. FFmpeg has no MPEG-H decoder, so these are not
+     * in [ALWAYS_SOFTWARE_MIMES] (that set is gated on FFmpeg support);
+     * instead the selector hides platform mha1/mhm1 codecs whenever the
+     * vendored Fraunhofer decoder is loadable, so 360RA always software-
+     * decodes to PCM for the DSP/DAC sink rather than depending on a
+     * device MediaCodec that most devices lack.
+     */
+    val MPEGH_MIMES = setOf("audio/mha1", "audio/mhm1")
+
+    fun isMpeghMime(mimeType: String?): Boolean =
+        mimeType?.lowercase()?.trim() in MPEGH_MIMES
+
+    fun mpeghAvailable(): Boolean = runCatching { MpeghLibrary.isAvailable() }.getOrDefault(false)
+
+    /**
      * Whether the bundled FFmpeg actually has a decoder for [mimeType].
      * Hiding the platform decoder for a mime FFmpeg cannot decode would
      * make the format unplayable, so the selector checks this per mime.
@@ -89,7 +105,9 @@ object DecoderAdaptation {
      * otherwise hardware is still better than nothing).
      */
     val mediaCodecSelector: MediaCodecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
-        if (shouldForceSoftwareDecode(mimeType) && ffmpegSupports(mimeType)) {
+        if (isMpeghMime(mimeType) && mpeghAvailable()) {
+            emptyList<MediaCodecInfo>()
+        } else if (shouldForceSoftwareDecode(mimeType) && ffmpegSupports(mimeType)) {
             emptyList<MediaCodecInfo>()
         } else {
             MediaCodecUtil.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)

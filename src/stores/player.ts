@@ -251,13 +251,8 @@ export const usePlayerStore = defineStore('player', () => {
   // 滑到底 0% = 伴奏（切既有 accompany 雙音軌；不支援時 DSP 全消人聲
   // 兜底），滑到頂 100% = 恢復原唱，中間值以 DSP 漸變人聲音量。
   // 播放頁／自拍／音效面板共用此狀態，膠囊與面板同步。
-  const karaokeVocalPct = ref<number>((() => {
-    try {
-      const raw = localStorage.getItem('mein-karaoke-vocal') ?? localStorage.getItem('mein-karaoke-vocal-pct');
-      const n = raw === null ? 100 : Number(raw);
-      return Math.max(0, Math.min(100, Number.isFinite(n) ? n : 100));
-    } catch { return 100; }
-  })());
+  // 1.0.29 默認放在頂部人聲（不沿用上次位置，下滑才漸變伴奏）
+  const karaokeVocalPct = ref<number>(100);
   let karaokeEffectTimer: ReturnType<typeof setTimeout> | null = null;
   function persistKaraokeVocalPct() {
     try {
@@ -3855,6 +3850,16 @@ export const usePlayerStore = defineStore('player', () => {
       return true;
     }
 
+    // 1.0.29 本地伴奏直接走內置 DSP 消人聲，不跳雲端提示、不切流
+    if (effectId === 'accompany' && (!song.hash || isDirectAudioUri(song.resolvedUrl))) {
+      songEffectOpSeq += 1; clearSongEffectTimers();
+      songEffectSwitching.value = false; songEffectSlow.value = false;
+      activeSongEffectId.value = 'accompany';
+      activeSongEffectLabel.value = getSongEffectLabel('accompany');
+      songEffectFallbackForCurrent.value = false;
+      await echoPlayer.setVocalRemovalConfig({ enabled: true, strength: 1 }).catch(() => undefined);
+      return true;
+    }
     if (effectId !== 'off' && (!song.hash || isDirectAudioUri(song.resolvedUrl))) {
       songEffectOpSeq += 1;
       clearSongEffectTimers();

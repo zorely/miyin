@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.26 漸變玻璃雙膠囊／橫屏融合無硬邊／浮條最上', () => {
-  it('version 1.0.26 / versionCode 29', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.28');
+  it('version 1.0.26 / versionCode 30', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.29');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.28"');
-    expect(g).toContain('versionCode 29');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.28');
+    expect(g).toContain('versionName "1.0.29"');
+    expect(g).toContain('versionCode 30');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.29');
   });
   it('上面規格不顯示，下面規格＋跳轉副歌同款漸變玻璃、無黃/金', () => {
     const np = read('src/components/NowPlayingSheet.vue');
@@ -54,6 +54,6 @@ describe('1.0.26 漸變玻璃雙膠囊／橫屏融合無硬邊／浮條最上', 
   it('歌詞在標題下不重疊', () => {
     const np = read('src/components/NowPlayingSheet.vue');
     expect(np).toContain('歌詞下移至標題列下方');
-    expect(np).toContain('padding-top: 118px');
+    expect(np).toContain('padding-top: calc(var(--safe-top, 0px) + 132px)');
   });
 });

@@ -82,6 +82,7 @@ export function localTrackToSong(track: LocalAudioTrackInfo): Song {
     isAppleDigitalMaster: track.isAppleDigitalMaster || undefined,
     isDolbyAtmos: track.isDolbyAtmos || undefined,
     dolbyAtmosSpec: track.dolbyAtmosSpec || undefined,
+    is360Ra: track.is360Ra || undefined,
     // CUE virtual-track window (v2.6): keep only sane values so ordinary
     // tracks stay cue-free; cueEndMs <= 0 means "to end of file".
     discNumber: track.discNumber && track.discNumber > 0 ? Math.round(track.discNumber) : undefined,

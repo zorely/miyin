@@ -15,6 +15,8 @@ export interface AudioSpecLike {
   codec?: string | null;
   /** E-AC-3 JOC evidence carried on the decoded-stream spec (v2.5). */
   isDolbyAtmos?: boolean | null;
+  /** MPEG-H (360RA) evidence carried on the decoded-stream spec. */
+  is360Ra?: boolean | null;
   /** File bit depth. Hi-Res is judged on this only, never on output. */
   bitDepth?: number | null;
   sampleRate?: number | null;
@@ -216,6 +218,38 @@ export interface AtmosEvidenceLike {
   isDolbyAtmos?: boolean | null;
   /** Actual spec label from detection, e.g. "E-AC-3 · 5.1". */
   dolbyAtmosSpec?: string | null;
+  /** MPEG-H (360RA) mha1/mhm1 evidence from the scanner codec layer. */
+  is360Ra?: boolean | null;
+  /** Scanner codec label; "360RA" is itself mha1/mhm1 evidence. */
+  codec?: string | null;
+}
+
+/** True for MPEG-H codec labels from the scanner / decoded stream. */
+export function is360RaCodec(codec?: string | null): boolean {
+  const clean = String(codec || '').trim().toUpperCase();
+  return clean === '360RA' || clean === 'MHA1' || clean === 'MHM1' || clean === 'MPEG-H';
+}
+
+/**
+ * 360RA evidence can arrive on the scanner flag, the scanner codec label,
+ * or the decoded-stream spec (native maps audio/mha1|mhm1 to codec
+ * "360RA"). Plain AAC/ALAC in the same .m4a container carries none of
+ * these and is never upgraded.
+ */
+export function has360RaEvidence(
+  song?: AtmosEvidenceLike | null,
+  spec?: AudioSpecLike | null,
+): boolean {
+  if (song?.is360Ra || spec?.is360Ra) return true;
+  return is360RaCodec(song?.codec) || is360RaCodec(spec?.codec);
+}
+
+/** "360RA" only with mha1/mhm1 evidence; otherwise null. */
+export function ra360BadgeLabel(
+  song?: AtmosEvidenceLike | null,
+  spec?: AudioSpecLike | null,
+): string | null {
+  return has360RaEvidence(song, spec) ? '360RA' : null;
 }
 
 /**
@@ -349,6 +383,7 @@ export function resolveDisplayAudioSpec(
     outputBitDepth: outputBitDepth || undefined,
     outputIsFloat: outputIsFloat || undefined,
     isDolbyAtmos: hasAtmosEvidence(null, decodedSpec) || undefined,
+    is360Ra: has360RaEvidence(fileSpec, decodedSpec) || undefined,
   };
 }
 
@@ -407,7 +442,7 @@ export function isGenericQualityTag(tag?: string | null): boolean {
   // can produce — E-AC-3 was missing, so an Atmos track's spec label
   // ("E-AC-3 768 kbps 48 kHz") was misread as a special source tag and
   // the landscape spec pill survived the v2.6.1 de-duplication.
-  return /^(?:Hi-Res|HIFI|本地(?:無損|无损|音訊|音频|音樂|音乐)?\s*[A-Za-z0-9-]*|(?:無損|无损)\s*(?:FLAC|WAV|ALAC|PCM|AIFF|AIF|APE|WV|WAVPACK|TTA|DSD\d*)|高品\s*320k|標準\s*128k|标准\s*128k|(?:OGG|OPUS|AAC|MP3)\s*(?:128|320)k|(?:FLAC|ALAC|WAV|PCM|AIFF|AIF|APE|WV|WAVPACK|TTA|MPC|AAC|MP3|OGG|OPUS|E-?AC-?3(?:-JOC)?|EC-?3(?:-JOC)?|AC-?3|DSD\d*)(?:\s+\d+\s+Bit(?:\s+[\d.]+\s+kHz)?|\s+\d+\s+kbps(?:\s+[\d.]+\s+kHz)?|\s+[\d.]+\s+kHz|\s+\d+(?:位元|位|-bit)(?:\/[\d.]+kHz)?|\s+[\d.]+kHz(?:\s*·\s*\d+kbps)?)?(?:\s*·\s*(?:輸出|输出|out)\s*(?:float32|\d+(?:位元|位|-bit)))?|\d+-bit\s*\/\s*[\d.]+\s*kHz\s*·\s*[A-Za-z0-9-]+|(?:E-?AC-?3|EC-?3|AC-?3|AAC|MP3|OGG|OPUS)\s*·\s*[\d.]+\s*kHz(?:\s*·\s*\d+\s*kbps)?)$/i.test(
+  return /^(?:Hi-Res|HIFI|本地(?:無損|无损|音訊|音频|音樂|音乐)?\s*[A-Za-z0-9-]*|(?:無損|无损)\s*(?:FLAC|WAV|ALAC|PCM|AIFF|AIF|APE|WV|WAVPACK|TTA|DSD\d*)|高品\s*320k|標準\s*128k|标准\s*128k|(?:OGG|OPUS|AAC|MP3)\s*(?:128|320)k|(?:FLAC|ALAC|WAV|PCM|AIFF|AIF|APE|WV|WAVPACK|TTA|MPC|AAC|MP3|OGG|OPUS|360RA|E-?AC-?3(?:-JOC)?|EC-?3(?:-JOC)?|AC-?3|DSD\d*)(?:\s+\d+\s+Bit(?:\s+[\d.]+\s+kHz)?|\s+\d+\s+kbps(?:\s+[\d.]+\s+kHz)?|\s+[\d.]+\s+kHz|\s+\d+(?:位元|位|-bit)(?:\/[\d.]+kHz)?|\s+[\d.]+kHz(?:\s*·\s*\d+kbps)?)?(?:\s*·\s*(?:輸出|输出|out)\s*(?:float32|\d+(?:位元|位|-bit)))?|\d+-bit\s*\/\s*[\d.]+\s*kHz\s*·\s*[A-Za-z0-9-]+|(?:E-?AC-?3|EC-?3|AC-?3|AAC|MP3|OGG|OPUS)\s*·\s*[\d.]+\s*kHz(?:\s*·\s*\d+\s*kbps)?)$/i.test(
     clean,
   );
 }
@@ -419,6 +454,7 @@ export interface SongSpecBackfillTarget {
   bitrateKbps?: number;
   isDolbyAtmos?: boolean;
   dolbyAtmosSpec?: string;
+  is360Ra?: boolean;
 }
 
 /**
@@ -459,6 +495,10 @@ export function backfillSongSpecFromDecoded(
   if (hasAtmosEvidence(null, spec) && !song.isDolbyAtmos) {
     song.isDolbyAtmos = true;
     if (!song.dolbyAtmosSpec) song.dolbyAtmosSpec = 'E-AC-3 JOC';
+    changed = true;
+  }
+  if (has360RaEvidence(null, spec) && !song.is360Ra) {
+    song.is360Ra = true;
     changed = true;
   }
   return changed;

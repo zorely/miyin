@@ -2,7 +2,6 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { echoSystem } from '@/native/echoSystem';
 import { usePlayerStore } from '@/stores/player';
-import { formatQualityPillLabel } from '@/services/playback/hiResBadge';
 
 // 1.0.17 自拍即唱：全屏前鏡頭、歌詞疊在下方、歌詞下方紅色錄製鈕。
 // 錄製用 MediaRecorder（鏡頭＋麥克風），停止後可預覽／儲存影片。
@@ -92,7 +91,9 @@ const visibleLyrics = computed(() => {
       };
     });
 });
-const specLabel = computed(() => formatQualityPillLabel(player.displayAudioSpec));
+// 1.0.29 美顏自由調整 0-100，預覽即時套用（亮度/柔膚近似）
+const beauty = ref(30);
+const beautyFilter = computed(() => `brightness(${1 + beauty.value / 500}) saturate(${1 + beauty.value / 400}) contrast(${1 - beauty.value / 800})`);
 const elapsedLabel = computed(() => {
   const m = Math.floor(elapsedSec.value / 60);
   const s = elapsedSec.value % 60;
@@ -398,7 +399,7 @@ onUnmounted(stopCamera);
       autoplay
       muted
       playsinline
-      :style="nativeZoomSupported ? undefined : { transform: `scaleX(${-zoom}) scaleY(${zoom})` }"
+      :style="{ filter: beautyFilter, ...(nativeZoomSupported ? {} : { transform: `scaleX(${-zoom}) scaleY(${zoom})` }) }"
       data-selfie-preview-video
       @canplay="($event.target as HTMLVideoElement).play().catch(() => undefined)"
     />
@@ -420,16 +421,19 @@ onUnmounted(stopCamera);
     <div v-if="recording" class="selfie-sing-timer tabular-nums">● {{ elapsedLabel }} / 1:00</div>
     <!-- 1.0.26 Apple Sing 式小封面＋歌名歌手（左側，融在畫面上無背景框） -->
     <div class="selfie-sing-song" data-selfie-song-header>
-      <img v-if="player.currentSong?.coverUrl" :src="player.currentSong.coverUrl" alt="" class="selfie-sing-song-cover" />
+      <img v-if="player.currentSong?.coverUrl" :src="player.currentSong.coverUrl" alt="" class="selfie-sing-song-cover" data-selfie-cover-exit role="button" aria-label="點封面退出錄製" @click.stop="close" />
       <div class="selfie-sing-song-text">
         <strong>{{ player.currentDisplayTitle }}</strong>
         <span>{{ player.currentDisplayArtist }}</span>
-        <!-- 1.0.27 規格在歌手下 -->
-        <small v-if="specLabel" class="selfie-sing-spec" data-selfie-spec>{{ specLabel }}</small>
+        <!-- 1.0.29 錄播不顯示規格 -->
       </div>
     </div>
     <!-- 1.0.27 只留焦距（選好自動隱藏），畫質默認 1080P 不顯示 -->
     <div v-if="!recordedUrl && controlsVisible" class="selfie-sing-camera-controls" data-selfie-camera-controls>
+      <label class="selfie-sing-zoom">
+        <span>美顏 {{ beauty }}</span>
+        <input type="range" min="0" max="100" step="1" :value="beauty" data-selfie-beauty-slider aria-label="美顏調整" @input="beauty = Number(($event.target as HTMLInputElement).value)" @click.stop />
+      </label>
       <label class="selfie-sing-zoom">
         <span>焦距 {{ zoom.toFixed(1) }}x</span>
         <input type="range" min="1" max="3" step="0.1" :value="zoom" data-selfie-zoom-slider aria-label="焦距調整" @input="onZoomInput" @click.stop />

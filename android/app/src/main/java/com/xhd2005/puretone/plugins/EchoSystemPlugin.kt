@@ -1784,6 +1784,7 @@ class EchoSystemPlugin : Plugin() {
         if (probe.isAppleDigitalMaster) trackObj.put("isAppleDigitalMaster", true)
         if (probe.isDolbyAtmos) trackObj.put("isDolbyAtmos", true)
         probe.dolbyAtmosSpec?.let { trackObj.put("dolbyAtmosSpec", it) }
+        if (probe.is360Ra) trackObj.put("is360Ra", true)
     }
 
     /**
@@ -3163,6 +3164,10 @@ class EchoSystemPlugin : Plugin() {
         tags.replayGainTrackPeak?.let { trackObj.put("replayGainTrackPeak", it) }
         tags.replayGainAlbumPeak?.let { trackObj.put("replayGainAlbumPeak", it) }
         if (tags.encoder.isNotEmpty()) trackObj.put("encoder", tags.encoder)
+        if (tags.composer.isNotEmpty()) trackObj.put("composer", tags.composer)
+        if (tags.lyricist.isNotEmpty()) trackObj.put("lyricist", tags.lyricist)
+        if (tags.producer.isNotEmpty()) trackObj.put("producer", tags.producer)
+        if (tags.arranger.isNotEmpty()) trackObj.put("arranger", tags.arranger)
     }
 
     private fun readCachedAudioTags(tagsFile: File): ExtractedAudioTags? {
@@ -3181,6 +3186,10 @@ class EchoSystemPlugin : Plugin() {
                 replayGainTrackPeak = if (obj.has("replayGainTrackPeak")) obj.optDouble("replayGainTrackPeak") else null,
                 replayGainAlbumPeak = if (obj.has("replayGainAlbumPeak")) obj.optDouble("replayGainAlbumPeak") else null,
                 encoder = obj.optString("encoder", ""),
+                composer = obj.optString("composer", ""),
+                lyricist = obj.optString("lyricist", ""),
+                producer = obj.optString("producer", ""),
+                arranger = obj.optString("arranger", ""),
             )
         }.getOrNull()
     }
@@ -3195,6 +3204,10 @@ class EchoSystemPlugin : Plugin() {
                 .put("discNumber", tags.discNumber)
                 .put("trackNumber", tags.trackNumber)
                 .put("encoder", tags.encoder)
+                .put("composer", tags.composer)
+                .put("lyricist", tags.lyricist)
+                .put("producer", tags.producer)
+                .put("arranger", tags.arranger)
             tags.replayGainTrackDb?.let { obj.put("replayGainTrackDb", it) }
             tags.replayGainAlbumDb?.let { obj.put("replayGainAlbumDb", it) }
             tags.replayGainTrackPeak?.let { obj.put("replayGainTrackPeak", it) }
@@ -3347,6 +3360,7 @@ class EchoSystemPlugin : Plugin() {
                     replayGainTrackPeak = direct.replayGainTrackPeak,
                     replayGainAlbumPeak = direct.replayGainAlbumPeak,
                     encoder = direct.encoder,
+                    composer = direct.composer, lyricist = direct.lyricist, producer = direct.producer, arranger = direct.arranger,
                 )
             }
         }
@@ -3366,6 +3380,7 @@ class EchoSystemPlugin : Plugin() {
                 replayGainTrackPeak = finalTags.replayGainTrackPeak ?: cachedTags.replayGainTrackPeak,
                 replayGainAlbumPeak = finalTags.replayGainAlbumPeak ?: cachedTags.replayGainAlbumPeak,
                 encoder = finalTags.encoder.ifEmpty { cachedTags.encoder },
+                composer = finalTags.composer.ifEmpty { cachedTags.composer }, lyricist = finalTags.lyricist.ifEmpty { cachedTags.lyricist }, producer = finalTags.producer.ifEmpty { cachedTags.producer }, arranger = finalTags.arranger.ifEmpty { cachedTags.arranger },
             )
         }
         writeCachedAudioTags(tagsFile, finalTags)
@@ -6086,6 +6101,10 @@ class EchoSystemPlugin : Plugin() {
                     else -> "MP4"
                 }
                 "alac" -> "ALAC"
+                // MPEG-H (360RA) usually ships as .m4a; bare .mha/.mhm are
+                // MP4 containers too — label M4A so the moov probe runs and
+                // upgrades the codec to 360RA from the sample entry.
+                "mha", "mhm", "mha1", "mhm1" -> "M4A"
                 "ogg" -> "OGG"
                 "wav" -> "WAV"
                 "aac" -> "AAC"
@@ -6099,6 +6118,10 @@ class EchoSystemPlugin : Plugin() {
                 "dsf", "dff", "dsd" -> "DSD"
                 else -> when {
                     mime.contains("flac") -> "FLAC"
+                    // audio/mha1, audio/mhm1, audio/mpegh: MP4 container,
+                    // moov probe identifies 360RA (see above).
+                    mime.contains("mha1") || mime.contains("mhm1") ||
+                        mime.contains("mpegh") -> "M4A"
                     mime.contains("mpeg") || mime.contains("mp3") -> "MP3"
                     mime.contains("alac") -> "ALAC"
                     mime.contains("eac3") || mime.contains("ec-3") -> "EAC3"

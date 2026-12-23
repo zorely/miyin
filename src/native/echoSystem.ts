@@ -120,6 +120,8 @@ export interface LocalAudioTrackInfo {
   isAppleDigitalMaster?: boolean;
   isDolbyAtmos?: boolean;
   dolbyAtmosSpec?: string;
+  /** MPEG-H (360RA) mha1/mhm1 evidence from the scanner moov probe. */
+  is360Ra?: boolean;
   /** CUE sheet virtual track window (v2.6); absent on ordinary files. */
   cueStartMs?: number;
   cueEndMs?: number;

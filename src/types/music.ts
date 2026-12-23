@@ -71,6 +71,8 @@ export interface Song {
   isDolbyAtmos?: boolean;
   /** Detected surround spec label, e.g. "E-AC-3 · 5.1". */
   dolbyAtmosSpec?: string;
+  /** MPEG-H 3D Audio (360RA) evidence: mha1/mhm1 sample entry from the scanner. */
+  is360Ra?: boolean;
   localFileName?: string;
   /**
    * CUE sheet virtual track window inside one local audio file (v2.6).
@@ -88,6 +90,11 @@ export interface Song {
   replayGainAlbumPeak?: number;
   /** Encoder metadata 原文（MQA 偵測依據，v2.7）。 */
   encoder?: string;
+  /** 1.0.29 製作資訊（本地 tag 優先，缺留空不編造） */
+  composer?: string;
+  lyricist?: string;
+  producer?: string;
+  arranger?: string;
   isMqa?: boolean;
   /** True when track originates from KuGou Personal Cloud Disk (prioritizes /user/cloud/url) */
   isCloudTrack?: boolean;

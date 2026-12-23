@@ -1997,6 +1997,7 @@ const climaxBarStyle = computed(() => {
 // 1.0.17 K歌話筒圓鈕；1.0.27 與伴奏合併：共用 player.karaokeVocalPct，
 // 滑到底=伴奏、滑到頂=原唱、中間漸變人聲音量（沿用既有伴奏程式）。
 const karaokeSliderOpen = ref(false);
+const lyricMenuOpen = ref(false); // 1.0.29 歌詞菜單
 const selfieSingOpen = ref(false);
 const karaokeVocalPct = computed(() => player.karaokeVocalPct);
 function setKaraokeVocal(vocal: number, immediate = false) {
@@ -2738,12 +2739,12 @@ onUnmounted(() => {
         </div>
       </div>
       <FluidCoverBackground
-        v-if="!motionBackdropReady && !(immersiveCover && ui.nowPlayingMode === 'cover' && posterCoverUrl)"
+        v-if="settings.lyricBackgroundMode !== 'off' && !motionBackdropReady && !(immersiveCover && ui.nowPlayingMode === 'cover' && posterCoverUrl)"
         :active="fluidBgActive && !(effectiveLandscape && activeLandscapeOpaque)"
         :colors="player.palette.fluidColors"
         :static-mode="effectiveLandscape && activeLandscapeMode !== 'studio'"
         :theme="fluidTheme"
-        :animated="settings.fluidDynamicEnabled"
+        :animated="settings.fluidDynamicEnabled && settings.lyricBackgroundMode === 'flow'"
         data-np-fluid-bg
       />
       <!-- 音質檔位選單（點規格標籤開啟，線上來源切換續播同位置） -->
@@ -3042,6 +3043,8 @@ onUnmounted(() => {
                 </div>
                 <div class="text-[13px] text-white/65 truncate flex items-center gap-1.5">
                   <MarqueeTitle :text="player.currentDisplayArtist" class="flex-1 min-w-0" data-np-mini-artist />
+                  <!-- 1.0.29 規格在歌手下面（小膠囊），上面不重複 -->
+                  <span v-if="currentSpecLabel" class="np-capsule np-capsule--gradient-glass shrink-0" data-np-mini-spec>{{ currentSpecLabel }}</span>
                   <span
                     v-if="player.sleepTimerBadge"
                     class="px-1.5 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold text-white/90 tabular-nums shrink-0 inline-flex items-center gap-0.5"
@@ -3193,7 +3196,7 @@ onUnmounted(() => {
                     <input
                       type="range"
                       min="0"
-                      max="90"
+                      max="100"
                       step="1"
                       :value="karaokeVocalPct"
                       class="np-karaoke-vslider"
@@ -3370,6 +3373,7 @@ onUnmounted(() => {
             class="flex items-center justify-center gap-2 mb-2.5"
             data-np-lyrics-bottom-capsules
           >
+            <button type="button" class="np-capsule am-tap" data-np-lyric-menu-btn aria-label="歌詞菜單" @click.stop="lyricMenuOpen = !lyricMenuOpen; clearLyricsHideTimer()">菜單</button>
             <button
               v-if="player.lyrics.hasRomanization"
               type="button"
@@ -3456,7 +3460,7 @@ onUnmounted(() => {
                 <input
                   type="range"
                   min="0"
-                  max="90"
+                  max="100"
                   step="1"
                   :value="karaokeVocalPct"
                   class="np-karaoke-vslider"
@@ -3466,6 +3470,16 @@ onUnmounted(() => {
                 <span class="np-karaoke-slider-val tabular-nums">{{ karaokeVocalPct }}%</span>
               </span>
             </span>
+          </div>
+          <!-- 1.0.29 歌詞菜單：翻譯/發音/字號/字重/字體/來源/背景，不含 TTML 下載入口 -->
+          <div v-if="lyricMenuOpen && ui.nowPlayingMode === 'lyrics'" class="np-lyric-menu" data-np-lyric-menu @click.stop @touchstart.stop @touchmove.stop>
+            <label>翻譯 <input type="checkbox" :checked="settings.showTranslation" data-np-menu-translation @change="settings.showTranslation = ($event.target as HTMLInputElement).checked" /></label>
+            <label>發音 <input type="checkbox" :checked="settings.showRomanization" data-np-menu-romanization @change="settings.showRomanization = ($event.target as HTMLInputElement).checked" /></label>
+            <label>字號 {{ settings.lyricFontSizePx }} <input type="range" min="16" max="36" step="1" :value="settings.lyricFontSizePx" data-np-menu-fontsize @input="settings.setLyricFontSizePx(Number(($event.target as HTMLInputElement).value))" /></label>
+            <label>字重 <select :value="settings.lyricFontWeight" data-np-menu-weight @change="settings.lyricFontWeight = Number(($event.target as HTMLSelectElement).value)"><option :value="400">細</option><option :value="600">中</option><option :value="800">粗</option></select></label>
+            <label>字體 <select :value="settings.lyricFontFamily" data-np-menu-family @change="settings.lyricFontFamily = ($event.target as HTMLSelectElement).value as typeof settings.lyricFontFamily"><option value="system">系統</option><option value="serif">宋體</option><option value="rounded">圓體</option></select></label>
+            <div>歌詞來源：{{ player.currentSong && isLocalSong(player.currentSong) ? '本地檔案' : '線上' }}</div>
+            <label>背景 <select :value="settings.lyricBackgroundMode" data-np-menu-bg @change="settings.lyricBackgroundMode = ($event.target as HTMLSelectElement).value as typeof settings.lyricBackgroundMode"><option value="flow">流動</option><option value="blur">模糊</option><option value="off">關閉</option></select></label>
           </div>
           <SpectrumBars
             v-if="settings.spectrumBarsEnabled"
@@ -3483,7 +3497,7 @@ onUnmounted(() => {
             >
               <div class="scrub-track" :class="{ 'is-scrubbing': scrubbing }">
                 <div v-if="climaxBarStyle" class="scrub-climax" :style="climaxBarStyle" />
-                <div class="scrub-fill" :style="{ width: `${progressRatio * 100}%` }" />
+                <div class="scrub-fill" :style="{ width: `${progressRatio * 100}%`, background: `linear-gradient(90deg, ${player.palette.fluidColors[0]}, ${player.palette.fluidColors[1]}, ${player.palette.fluidColors[2]})` }" data-np-waveform-cover-color />
               </div>
             </div>
             <div
@@ -3524,7 +3538,7 @@ onUnmounted(() => {
                   </span>
                 </span>
                 <button
-                  v-if="currentSpecLabel && !player.specialSourceTag"
+                  v-if="currentSpecLabel && !player.specialSourceTag && ui.nowPlayingMode !== 'lyrics'"
                   type="button"
                   class="np-capsule np-capsule--gradient-glass am-tap shrink-0"
                   data-np-spec-pill
@@ -3867,7 +3881,7 @@ onUnmounted(() => {
                       <input
                         type="range"
                         min="0"
-                        max="90"
+                        max="100"
                         step="1"
                         :value="karaokeVocalPct"
                         class="np-karaoke-vslider"
@@ -3910,7 +3924,7 @@ onUnmounted(() => {
                 >
                   <div class="scrub-track" :class="{ 'is-scrubbing': scrubbing }">
                     <div v-if="climaxBarStyle" class="scrub-climax" :style="climaxBarStyle" />
-                    <div class="scrub-fill" :style="{ width: `${progressRatio * 100}%` }" />
+                    <div class="scrub-fill" :style="{ width: `${progressRatio * 100}%`, background: `linear-gradient(90deg, ${player.palette.fluidColors[0]}, ${player.palette.fluidColors[1]}, ${player.palette.fluidColors[2]})` }" data-np-waveform-cover-color />
                   </div>
                 </div>
                 <div
@@ -5280,10 +5294,18 @@ onUnmounted(() => {
   right: 12px;
   /* 1.0.22 診斷面板上移不壓話筒：下緣抬到歌名列（相機／話筒／三點）
      與控制區之上，話筒與人聲滑桿永遠露在面板下方可操作。 */
-  bottom: calc(var(--safe-bottom, 0px) + 448px);
+  /* 1.0.29 診斷完整顯示在封面裡：固定高度區間＋上下滑動，
+     不再用 bottom:448px 推算（矮舞台 max-height 變負值壓成黑線） */
+  top: calc(var(--safe-top, 0px) + 64px);
+  bottom: auto;
   z-index: 60;
-  max-height: min(52%, calc(100% - var(--safe-top, 0px) - 448px - 76px));
+  height: min(56dvh, 520px);
+  min-height: 240px;
+  max-height: calc(100% - var(--safe-top, 0px) - 180px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   border-radius: 20px;
   background: var(--bg-card, rgba(24, 24, 28, 0.96));
   border: 1px solid var(--hairline, rgba(255, 255, 255, 0.12));
@@ -5487,12 +5509,12 @@ onUnmounted(() => {
 
 <style>
 .np-capsule {
-  height: 24px;
-  padding: 0 10px;
+  height: 20px;
+  padding: 0 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
   color: rgba(255, 255, 255, 0.95);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1;
   border: 0;
@@ -5545,6 +5567,9 @@ onUnmounted(() => {
   touch-action: none; cursor: pointer;
 }
 .np-karaoke-slider-pop { touch-action: none; width: 60px; }
+.np-lyric-menu { display:flex; flex-direction:column; gap:10px; margin:0 16px 12px; padding:14px 16px; border-radius:18px; background:rgba(20,20,26,.72); backdrop-filter:blur(18px); color:#fff; font-size:13px; }
+.np-lyric-menu label { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.np-lyric-menu select { background:rgba(255,255,255,.14); color:#fff; border:0; border-radius:8px; padding:4px 8px; }
 .np-live-lyric-neighbor {
   max-width: 100%;
   overflow: hidden;
@@ -6031,8 +6056,11 @@ onUnmounted(() => {
    （is-lyrics-hud-visible 移除）才滿屏沉浸。標題列加頂部漸層
    承托，歌手改跑馬燈完整顯示、不被規格擠成「陳…」。 */
 /* 1.0.26 歌詞下移至標題列下方（標題列高 76px+top 6px，歌詞 118px 起），不與標題重疊 */
-.np-content.is-lyrics-mode.is-lyrics-hud-visible .np-pane-lyrics {
-  padding-top: 118px;
+.np-content.is-lyrics-mode .np-pane-lyrics {
+  /* 1.0.29 歌詞永遠下移到標題下面（HUD 隱藏也不跳回壓標題），
+     底部留控制區高，歌詞填滿中段不留大空白 */
+  padding-top: calc(var(--safe-top, 0px) + 132px);
+  padding-bottom: calc(var(--safe-bottom, 0px) + 196px);
 }
 .np-content.is-lyrics-mode .np-mini-header {
   /* 1.0.24 標題無背景、與背景融為一體：不加深色漸層帶/圓角，

@@ -76,6 +76,16 @@ export function parseKrcText(krcText: string): ParsedLyrics {
 
   const lines: LyricLine[] = [];
   let lyricIdx = 0;
+  // 1.0.29 發音/翻譯錯位根因：language 陣列有時不含空行、主歌詞
+  // 卻逐行計數，索引整首偏移一行，發音落到下一句下。先數非空行：
+  // 陣列長度與非空行數相等時只對非空行計數，否則逐行計數。
+  const timedTexts = rawLines.map((raw) => lineRe.exec(raw.trim())).filter(Boolean)
+    .map((m) => (m![3] || '').replace(/<[^>]+>/g, '').trim());
+  const nonEmptyCount = timedTexts.filter(Boolean).length;
+  const alignNonEmpty = (arr: string[]) => arr.length > 0 && arr.length === nonEmptyCount && nonEmptyCount !== timedTexts.length;
+  const transNonEmpty = alignNonEmpty(translations);
+  const romaNonEmpty = alignNonEmpty(romanizations);
+  let transIdx = 0; let romaIdx = 0;
 
   for (const raw of rawLines) {
     const m = lineRe.exec(raw.trim());
@@ -103,9 +113,10 @@ export function parseKrcText(krcText: string): ParsedLyrics {
     }
 
     const trimmedText = (fullText || body.replace(/<[^>]+>/g, '')).trim();
-    const translation = translations[lyricIdx] || undefined;
-    const romanization = romanizations[lyricIdx] || undefined;
+    const translation = translations[transNonEmpty ? transIdx : lyricIdx] || undefined;
+    const romanization = romanizations[romaNonEmpty ? romaIdx : lyricIdx] || undefined;
     lyricIdx += 1;
+    if (trimmedText) { transIdx += 1; romaIdx += 1; }
 
     if (!trimmedText) continue;
     lines.push({
@@ -166,29 +177,35 @@ export function parseLrcText(
   // 數百毫秒（或只到秒），舊版只認完全相同時間戳，翻譯被拆成
   // 獨立行、整首錯位。改配到最近的原文行（容差 1.5 秒）。
   const mainTimes = Array.from(entries.keys()).sort((a, b) => a - b);
-  const nearestMainTime = (startMs: number): number | null => {
-    let best: number | null = null;
-    let bestDiff = Infinity;
-    for (const t of mainTimes) {
-      const diff = Math.abs(t - startMs);
-      if (diff < bestDiff) { bestDiff = diff; best = t; }
-      if (t > startMs && diff > bestDiff) break;
+  // 1.0.29 根因：舊版用「最近時間戳」配對，發音軌時間戳常比主行
+  // 晚半句以上，離下一句更近就被配到下一句、顯示在下一句下面。
+  // 改法：條數與主行相等時按順序一一配對（免疫系統性偏移）；
+  // 否則用區間配對——屬於 start<=t<nextStart 的那一行，容許提前 1.5 秒。
+  const pairSubTrack = (subLrc: string, put: (target: number, content: string) => void) => {
+    const subs: { startMs: number; content: string }[] = [];
+    parseTimestampedMap(subLrc, (startMs, content) => subs.push({ startMs, content }));
+    subs.sort((a, b) => a.startMs - b.startMs);
+    if (subs.length === mainTimes.length && subs.length > 0) {
+      subs.forEach((s, i) => put(mainTimes[i], s.content));
+      return;
     }
-    return best !== null && bestDiff <= 1500 ? best : null;
+    for (const s of subs) {
+      let target: number | null = null;
+      for (const mt of mainTimes) { if (mt <= s.startMs + 400) target = mt; else break; }
+      if (target === null && mainTimes.length && mainTimes[0] - s.startMs <= 1500) target = mainTimes[0];
+      if (target !== null) put(target, s.content);
+    }
   };
   if (translationLrc) {
-    parseTimestampedMap(translationLrc, (startMs, content) => {
-      const target = nearestMainTime(startMs);
-      if (target === null) return;
+    pairSubTrack(translationLrc, (target, content) => {
       const bucket = entries.get(target) ?? [];
       if (!bucket.includes(content)) bucket.push(content);
       entries.set(target, bucket);
     });
   }
   if (romanizationLrc) {
-    parseTimestampedMap(romanizationLrc, (startMs, content) => {
-      const target = nearestMainTime(startMs);
-      if (target !== null && !romaMap.has(target)) romaMap.set(target, content);
+    pairSubTrack(romanizationLrc, (target, content) => {
+      if (!romaMap.has(target)) romaMap.set(target, content);
     });
   }
 
