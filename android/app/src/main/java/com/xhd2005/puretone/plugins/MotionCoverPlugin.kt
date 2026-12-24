@@ -1072,7 +1072,7 @@ class MotionCoverPlugin : Plugin() {
                     // 繼續畫同一支影片（展開/收起/backdrop 切換無縫）。
                     val retained = retainedSurfaceTexture
                     if (retained != null && retained !== surface) {
-                        runCatching { this@apply.surfaceTexture = retained }
+                        runCatching { this@apply.setSurfaceTexture(retained) }
                     }
                     player?.setVideoTextureView(this@apply)
                     applyTextureLayout()
