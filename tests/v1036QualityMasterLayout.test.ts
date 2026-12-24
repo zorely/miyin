@@ -119,7 +119,8 @@ describe('1.0.36 quality switching root-cause fixes', () => {
 
   it('settings + playback menus grey only catalog-missing tiers, with reason', () => {
     expect(read('src/components/AudioEffectSheet.vue')).toContain('目前曲目沒有此音質檔位');
-    expect(read('src/components/NowPlayingSheet.vue')).toContain('目前曲目沒有此音質檔位');
+    // 1.0.38：播放頁檔位不再禁用，選了跨源重試並標已選/實播。
+    expect(read('src/components/NowPlayingSheet.vue')).toContain('仍可選取並跨源重試');
   });
 });
 
@@ -159,8 +160,8 @@ describe('1.0.36 master / purchase / layout', () => {
     expect(np).toContain('padding-bottom: calc(var(--safe-bottom, 0px) + 164px)');
     expect(getTargetLineAlpha(2, 0, false)).toBeGreaterThanOrEqual(0.4);
     expect(getTargetLineAlpha(5, 0, false)).toBeGreaterThanOrEqual(0.2);
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.37');
-    expect(read('android/app/build.gradle')).toContain('versionCode 38');
-    expect(read('android/app/build.gradle')).toContain('versionName "1.0.37"');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.38');
+    expect(read('android/app/build.gradle')).toContain('versionCode 39');
+    expect(read('android/app/build.gradle')).toContain('versionName "1.0.38"');
   });
 });

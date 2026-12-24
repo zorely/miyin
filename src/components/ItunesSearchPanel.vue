@@ -4,13 +4,14 @@
  * 點專輯看曲目、點歌手看專輯與熱門曲。不做 30 秒試聽。
  * 只在使用者送出搜尋後才連線（本地零聯網）。
  */
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import iconChevronLeft from '@iconify/icons-tabler/chevron-left';
 import iconChevronRight from '@iconify/icons-tabler/chevron-right';
 import iconDisc from '@iconify/icons-tabler/disc';
 import iconMusic from '@iconify/icons-tabler/music';
 import iconUser from '@iconify/icons-tabler/user';
+import iconPlus from '@iconify/icons-tabler/plus';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import {
@@ -20,13 +21,22 @@ import {
   lookupItunesAlbumTracks,
   lookupItunesArtistAlbums,
   lookupItunesArtistTopSongs,
+  mergeArtistWorks,
   searchItunes,
+  searchItunesArtistWorks,
+  splitArtistWorks,
   type ItunesAlbum,
   type ItunesArtist,
   type ItunesCountry,
   type ItunesSearchResult,
   type ItunesTrack,
 } from '@/services/itunes/itunesClient';
+import { useSettingsStore } from '@/stores/settings';
+import { usePlayerStore } from '@/stores/player';
+import { useUiStore } from '@/stores/ui';
+import { kugouApi } from '@/services/kugou/kugouEngine';
+import { latestTrackTitle, pickLatestPlayable } from '@/utils/latestSingle';
+import type { Song } from '@/types/music';
 
 const props = defineProps<{
   query: string;
@@ -35,6 +45,10 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const settings = useSettingsStore();
+const player = usePlayerStore();
+const ui = useUiStore();
+const show = computed(() => settings.itunesDisplay);
 
 type PanelView =
   | { kind: 'results' }
@@ -49,7 +63,10 @@ const result = ref<ItunesSearchResult | null>(null);
 const albumTracks = ref<ItunesTrack[]>([]);
 const albumDetail = ref<ItunesAlbum | null>(null);
 const artistAlbums = ref<ItunesAlbum[]>([]);
+const artistLatest = ref<ItunesAlbum | null>(null);
+const artistMoreWorks = ref<ItunesAlbum[]>([]);
 const artistTopSongs = ref<ItunesTrack[]>([]);
+const latestResolving = ref(false);
 const artistEnglishName = ref('');
 const detailLoading = ref(false);
 const detailError = ref('');
@@ -114,17 +131,32 @@ async function openArtist(artist: ItunesArtist) {
   echoSystem.haptic('light');
   view.value = { kind: 'artist', artist };
   artistAlbums.value = [];
+  artistLatest.value = null;
+  artistMoreWorks.value = [];
   artistTopSongs.value = [];
   artistEnglishName.value = '';
   detailError.value = '';
   detailLoading.value = true;
   try {
-    const [albumsRes, topSongs, english] = await Promise.all([
+    // 1.0.38 根因：舊版此頁只有熱門歌曲（lookup entity=song 熱門序，
+    // 全是舊歌）+ 專輯格，根本沒有最新單曲區塊；且 lookup limit=50
+    // 子集可能截斷最新單曲。修：limit=200 + 歌手名搜尋作品合併，
+    // 依 releaseDate 取最新置頂（罪過 2026-12-21）。
+    const [albumsRes, topSongs, english, searched] = await Promise.all([
       lookupItunesArtistAlbums(artist.artistId, { country: props.country }),
       lookupItunesArtistTopSongs(artist.artistId, { country: props.country }),
       fetchArtistEnglishName(artist.artistId, artist.artistName, { country: props.country }),
+      searchItunesArtistWorks(artist.artistId, artist.artistName, { country: props.country }),
     ]);
-    artistAlbums.value = albumsRes.albums;
+    const works = mergeArtistWorks(
+      [...albumsRes.albums, ...searched.albums],
+      [...searched.songs, ...topSongs],
+      artist.artistId,
+    );
+    const split = splitArtistWorks(works);
+    artistLatest.value = split.latest;
+    artistAlbums.value = split.albums;
+    artistMoreWorks.value = split.moreWorks;
     artistTopSongs.value = topSongs;
     artistEnglishName.value = english;
   } catch (e) {
@@ -132,6 +164,46 @@ async function openArtist(artist: ItunesArtist) {
   } finally {
     detailLoading.value = false;
   }
+}
+
+/** 最新單曲點擊播放（沿用 1.0.37）：搜尋可播放曲目嚴格配對，配不到明說。 */
+async function resolveLatestSong(): Promise<Song | null> {
+  if (view.value.kind !== 'artist' || !artistLatest.value) return null;
+  const name = latestTrackTitle(artistLatest.value.collectionName);
+  if (!name) return null;
+  const artists = [view.value.artist.artistName, artistEnglishName.value, artistLatest.value.artistName];
+  const queries = [
+    `${name} ${view.value.artist.artistName}`.trim(),
+    artistEnglishName.value ? `${name} ${artistEnglishName.value}`.trim() : '',
+    name,
+  ].filter((x, i, arr) => x && arr.indexOf(x) === i);
+  for (const q of queries) {
+    const res = await kugouApi.searchSongs(q, 1, 20).catch(() => null);
+    const hit = res ? pickLatestPlayable(res.songs, name, artists) : null;
+    if (hit) return hit;
+  }
+  return null;
+}
+async function playLatest() {
+  if (!artistLatest.value || latestResolving.value) return;
+  echoSystem.haptic('medium');
+  latestResolving.value = true;
+  try {
+    const hit = await resolveLatestSong();
+    if (!hit) {
+      ui.showToast(t('artist.notPlayable'));
+      return;
+    }
+    await player.playSong(hit);
+    ui.openNowPlaying('cover');
+  } finally {
+    latestResolving.value = false;
+  }
+}
+async function addLatest() {
+  const hit = await resolveLatestSong();
+  if (hit) ui.openAddToPlaylist(hit);
+  else ui.showToast(t('artist.notPlayable'));
 }
 
 function goBack() {
@@ -208,8 +280,8 @@ onMounted(() => void runSearch());
       <div class="flex items-center gap-3.5 pb-4">
         <div class="w-16 h-16 rounded-full bg-[var(--bg-subtle)] flex items-center justify-center shrink-0 overflow-hidden">
           <img
-            v-if="artistAlbums[0]?.artworkUrlHiRes"
-            :src="artistAlbums[0].artworkUrlHiRes"
+            v-if="artistLatest?.artworkUrlHiRes || artistAlbums[0]?.artworkUrlHiRes"
+            :src="artistLatest?.artworkUrlHiRes || artistAlbums[0].artworkUrlHiRes"
             :alt="view.artist.artistName"
             class="w-full h-full object-cover"
           />
@@ -225,7 +297,41 @@ onMounted(() => void runSearch());
       <div v-if="detailLoading" class="py-10 text-center text-[14px] text-[var(--text-secondary)]">{{ t('itunes.loadingDetail') }}</div>
       <div v-else-if="detailError" class="py-10 text-center text-[14px] text-[var(--text-secondary)]">{{ detailError }}</div>
       <template v-else>
-        <section v-if="artistTopSongs.length" class="pb-5">
+        <!-- 最新單曲 / 最新發行置頂（依 releaseDate，勾選關閉才隱藏） -->
+        <section v-if="show.latestSingle && artistLatest" class="pb-5" data-itunes-latest>
+          <div
+            class="flex items-center gap-3.5 p-3.5 rounded-[20px] bg-[var(--bg-card)] border border-[var(--hairline)] cursor-pointer"
+            role="button"
+            :aria-label="artistLatest.collectionName"
+            data-itunes-latest-play
+            @click="playLatest"
+          >
+            <div class="w-[72px] h-[72px] rounded-[12px] overflow-hidden bg-[var(--bg-subtle)] shrink-0 flex items-center justify-center">
+              <img v-if="artistLatest.artworkUrlHiRes || artistLatest.artworkUrl" :src="artistLatest.artworkUrlHiRes || artistLatest.artworkUrl" :alt="artistLatest.collectionName" class="w-full h-full object-cover" />
+              <Icon v-else :icon="iconMusic" class="w-7 h-7 text-[var(--text-tertiary)]" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-[12px] text-[var(--text-secondary)] tabular-nums">
+                <template v-if="show.releaseDate && artistLatest.releaseDate">{{ artistLatest.releaseDate }} · </template>{{ artistLatest.trackCount === 1 ? t('artist.latestSingle') : t('artist.latestAlbum') }}
+              </div>
+              <div class="text-[17px] font-bold text-[var(--text-primary)] truncate">{{ artistLatest.collectionName }}</div>
+              <div v-if="show.trackCount && artistLatest.trackCount" class="text-[12.5px] text-[var(--text-secondary)] tabular-nums">
+                {{ t('common.songsCount', { count: artistLatest.trackCount }) }}
+              </div>
+            </div>
+            <span v-if="latestResolving" class="text-[12px] text-[var(--text-secondary)] shrink-0">{{ t('common.loading') }}</span>
+            <button
+              type="button"
+              class="w-10 h-10 rounded-full bg-[var(--bg-subtle)] border-0 flex items-center justify-center text-[var(--text-primary)] shrink-0 am-tap"
+              :aria-label="t('song.addToPlaylist')"
+              data-itunes-latest-add
+              @click.stop="addLatest"
+            >
+              <Icon :icon="iconPlus" class="w-5 h-5" />
+            </button>
+          </div>
+        </section>
+        <section v-if="show.hotSongs && artistTopSongs.length" class="pb-5">
           <h3 class="text-[16px] font-bold text-[var(--text-primary)] m-0 pb-2">{{ t('itunes.artistTopSongs') }}</h3>
           <div class="divide-y divide-[var(--hairline)]">
             <div v-for="track in artistTopSongs" :key="track.trackId" class="flex items-center gap-3 py-2.5">
@@ -243,7 +349,7 @@ onMounted(() => void runSearch());
             </div>
           </div>
         </section>
-        <section v-if="artistAlbums.length">
+        <section v-if="show.albums && artistAlbums.length">
           <h3 class="text-[16px] font-bold text-[var(--text-primary)] m-0 pb-2.5">{{ t('itunes.artistAlbums') }}</h3>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
             <button
@@ -265,7 +371,29 @@ onMounted(() => void runSearch());
             </button>
           </div>
         </section>
-        <div v-if="!artistTopSongs.length && !artistAlbums.length" class="py-10 text-center text-[14px] text-[var(--text-secondary)]">
+        <section v-if="show.moreWorks && artistMoreWorks.length" class="pt-5">
+          <h3 class="text-[16px] font-bold text-[var(--text-primary)] m-0 pb-2.5">{{ t('artist.moreWorks') }}</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <button
+              v-for="album in artistMoreWorks"
+              :key="album.collectionId"
+              type="button"
+              class="bg-transparent border-0 p-0 text-left cursor-pointer am-tap min-w-0"
+              @click="openAlbum(album)"
+            >
+              <div class="aspect-square rounded-[14px] overflow-hidden bg-[var(--bg-subtle)] shadow-sm flex items-center justify-center">
+                <img v-if="album.artworkUrlHiRes" :src="album.artworkUrlHiRes" :alt="album.collectionName" class="w-full h-full object-cover" loading="lazy" />
+                <Icon v-else :icon="iconDisc" class="w-10 h-10 text-[var(--text-tertiary)]" />
+              </div>
+              <div class="text-[14px] font-semibold truncate mt-2 text-[var(--text-primary)]">{{ album.collectionName }}</div>
+              <div class="text-[12px] text-[var(--text-secondary)] truncate mt-0.5 tabular-nums">
+                <template v-if="album.releaseDate">{{ album.releaseDate }}</template>
+                <template v-if="album.genre"> · {{ album.genre }}</template>
+              </div>
+            </button>
+          </div>
+        </section>
+        <div v-if="!artistLatest && !artistTopSongs.length && !artistAlbums.length && !artistMoreWorks.length" class="py-10 text-center text-[14px] text-[var(--text-secondary)]">
           {{ t('itunes.emptyDetail') }}
         </div>
       </template>

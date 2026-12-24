@@ -1133,6 +1133,7 @@ export const usePlayerStore = defineStore('player', () => {
   // 1.0.37：手動切源（未鎖定）也要記住，之後切音質/重載仍用
   // 同一候選源重新解析，不被預設源覆寫回去。
   let manualSource: { songKey: string; candidate: UnblockCandidate; tag: string } | null = null;
+  let lastQualityCapNoticeKey = '';
   const manualSongKey = (song: Song) => `${song.id || ''}|${(song.hash || '').toLowerCase()}`;
 
   let pendingQualityReload: AudioQuality | null = null;
@@ -1163,6 +1164,8 @@ export const usePlayerStore = defineStore('player', () => {
       return;
     }
     clearCachedResolvedStream(song);
+    // 1.0.38：原生預取佇列含舊檔位下一首，一併清除重預取。
+    void echoPlayer.clearNext().catch(() => {});
     const resumePos = currentTimeMs.value;
     const keepPlaying = isPlaying.value;
     // 手動切源中：以同一候選源按新檔位重解析，失敗明說不換回預設源。
@@ -1207,6 +1210,7 @@ export const usePlayerStore = defineStore('player', () => {
       overrideQuality: nextQ,
       isRecovery: true,
     }).then((ok) => {
+      scheduleNextTrackPrefetch(trackSeq, 0);
       if (!ok) {
         useUiStore().showToast(
           `音質切換失敗：${formatQualityShortName(nextQ)}未能下發，偏好已保留`,
@@ -1282,8 +1286,15 @@ export const usePlayerStore = defineStore('player', () => {
     (next, prev) => {
       if (!prev || next === prev) return;
       clearCachedResolvedStream();
+      // 1.0.38：全域首選覆寫手動候選源；原生預取佇列裡的舊源
+      // 下一首一併清除，重載後以新首選重新預取，跨歌保持。
+      manualSource = null;
+      void echoPlayer.clearNext().catch(() => {});
       const song = currentSong.value;
-      if (!song || trackSeq <= 0 || isLocalSong(song)) return;
+      if (!song || trackSeq <= 0 || isLocalSong(song)) {
+        if (trackSeq > 0) scheduleNextTrackPrefetch(trackSeq, 0);
+        return;
+      }
       if (sourcePriorityReloadTimer) clearTimeout(sourcePriorityReloadTimer);
       sourcePriorityReloadTimer = setTimeout(() => {
         sourcePriorityReloadTimer = null;
@@ -1297,9 +1308,10 @@ export const usePlayerStore = defineStore('player', () => {
           bypassCache: true,
           isRecovery: true,
         }).then((ok) => {
+          scheduleNextTrackPrefetch(trackSeq, 0);
           useUiStore().showToast(
             ok
-              ? `已切換音源順序：${label}優先 · 實播 ${sourceTag.value || formatQualityShortName(activeStreamQuality.value || settingsStore.quality)}`
+              ? `已切換音源順序：${label}優先 · 實播 ${sourceTag.value || formatQualityShortName(activeStreamQuality.value || settingsStore.quality)}${qualityCapReason.value ? ` · ${qualityCapReason.value}` : ''}`
               : `音源切換失敗：${label}暫無可用串流，已停在實際可播來源`,
             3400,
           );
@@ -2247,8 +2259,22 @@ export const usePlayerStore = defineStore('player', () => {
           activeStreamQuality.value = inferred.quality;
           // 1.0.37：實際解碼規格低於已選檔位時明說來源最高，
           // 顯示檔位以實際串流為準，不用目標檔位冒充。
-          const cap = qualityCapReasonFor(settingsStore.quality, inferred.quality);
-          if (cap && !qualityCapReason.value) qualityCapReason.value = cap;
+          // 1.0.38：解碼規格是實播證據，低於已選檔位時覆寫舊的
+          // cap 理由並明說一次（選母帶實播 ALAC 不再靜默）。
+          const cap = qualityCapReasonFor(
+            settingsStore.quality,
+            inferred.quality,
+            '',
+            inferred.label,
+          );
+          if (cap) {
+            const noticeKey = `${trackSeq}:${cap}`;
+            if (qualityCapReason.value !== cap) qualityCapReason.value = cap;
+            if (lastQualityCapNoticeKey !== noticeKey) {
+              lastQualityCapNoticeKey = noticeKey;
+              useUiStore().showToast(cap, 3400);
+            }
+          }
           if (activeSongEffectId.value === 'off' && isPlainOfficialQualityTag(sourceTag.value)) {
             sourceTag.value = inferred.label;
             lastOriginalSourceTag = inferred.label;

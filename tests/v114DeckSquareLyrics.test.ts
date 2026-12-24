@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.15 浮條縮小/隱藏/歌詞繁體/方形放大', () => {
   it('版號 1.0.15 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.37');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.38');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.37"');
-    expect(g).toContain('versionCode 38');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.37');
+    expect(g).toContain('versionName "1.0.38"');
+    expect(g).toContain('versionCode 39');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.38');
     expect(read('CHANGELOG.md')).toContain('## v1.0.15');
   });
   it('浮條真單行薄條，歌手在條內不被切', () => {

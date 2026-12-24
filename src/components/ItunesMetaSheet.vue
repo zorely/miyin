@@ -23,10 +23,12 @@ import {
   fetchArtistEnglishName,
   formatArtistDisplayName,
   ItunesError,
-  scoreItunesCandidate,
-  searchItunes,
+  rankItunesCandidates,
+  searchItunesSongs,
   type ItunesTrack,
+  type ScoredItunesCandidate,
 } from '@/services/itunes/itunesClient';
+import { ensureZhConvertLoaded } from '@/utils/zhConvert';
 import {
   applyItunesMetaToSong,
   buildItunesMetaPatch,
@@ -51,7 +53,7 @@ const ui = useUiStore();
 const loading = ref(false);
 const applying = ref(false);
 const errorText = ref('');
-const candidates = ref<Array<{ track: ItunesTrack; score: number }>>([]);
+const candidates = ref<ScoredItunesCandidate[]>([]);
 const selectedId = ref<number>(0);
 const overwrite = ref(false);
 const alsoCover = ref(false);
@@ -88,21 +90,35 @@ async function loadCandidates(song: Song) {
     return;
   }
   const artist = song.artist === '本地藝術家' ? '' : song.artist;
-  const term = [song.title, artist].filter(Boolean).join(' ');
   try {
-    const res = await searchItunes(term, { country: settings.itunesCountry });
-    const scored = res.songs
-      .map((track) => ({
-        track,
-        score: scoreItunesCandidate(
-          { title: song.title, artist: song.artist, album: song.album, durationSec: song.duration },
-          track,
-        ),
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10);
-    candidates.value = scored;
-    if (scored.length) await selectCandidate(scored[0].track);
+    // 繁簡正規化字典先載入，陳慧琳 / 陈慧琳、罪過 / 罪过才對得上。
+    await ensureZhConvertLoaded();
+    const local = {
+      title: song.title,
+      artist: song.artist,
+      artistEnglishName: song.artistEnglishName,
+      album: song.album,
+      durationSec: song.duration,
+    };
+    // 1.0.38：只查歌曲（entity=song）；歌名+歌手查不到夠格者，
+    // 再以歌名+英文名、純歌名補查，合併去重後嚴格評分排序。
+    const terms = [
+      [song.title, artist].filter(Boolean).join(' '),
+      song.artistEnglishName ? `${song.title} ${song.artistEnglishName}` : '',
+      song.title,
+    ].filter((x, i, arr) => x && arr.indexOf(x) === i);
+    const byId = new Map<number, ItunesTrack>();
+    let ranked: ScoredItunesCandidate[] = [];
+    for (const term of terms) {
+      const songs = await searchItunesSongs(term, { country: settings.itunesCountry });
+      for (const track of songs) if (!byId.has(track.trackId)) byId.set(track.trackId, track);
+      ranked = rankItunesCandidates(local, [...byId.values()]);
+      if (ranked[0]?.eligible) break;
+    }
+    candidates.value = ranked.slice(0, 10);
+    // 根因修復：舊版無條件預選第一名，0% 錯候選也被選上可直接
+    // 套用。現在只有夠格（eligible）才預選，否則不選、明說未找到。
+    if (ranked[0]?.eligible) await selectCandidate(ranked[0].track);
   } catch (e) {
     errorText.value = errorMessage(e);
   } finally {
@@ -252,6 +268,13 @@ watch(
             </div>
 
             <template v-else>
+              <p
+                v-if="!candidates.some((c) => c.eligible)"
+                class="text-[13px] font-medium text-[var(--text-primary)] m-0"
+                data-itunes-no-qualified
+              >
+                {{ t('itunes.noQualifiedCandidates') }}
+              </p>
               <div class="rounded-[20px] bg-[var(--bg-card)] border border-[var(--hairline)] overflow-hidden divide-y divide-[var(--hairline)] shadow-xs">
                 <button
                   v-for="cand in candidates"

@@ -216,6 +216,9 @@ const qualityMenuOptions = computed(() => {
   return QUALITY_OPTIONS.map((opt) => ({
     ...opt,
     available: !avail.length || avail.includes(opt.id),
+    // 1.0.38：已選檔位與實播檔位分開標示（選母帶實播 ALAC 時
+    // 母帶=已選、無損=實播），不再混為一談。
+    selected: settings.quality === opt.id,
     active: (player.activeStreamQuality || settings.quality) === opt.id,
   }));
 });
@@ -2818,6 +2821,13 @@ onUnmounted(() => {
           <div class="px-3 pt-1.5 pb-1 text-[11px] font-semibold text-[var(--text-secondary)]">
             切換音質
           </div>
+          <div
+            v-if="player.qualityCapReason"
+            class="px-3 pb-1.5 text-[11px] leading-snug text-[var(--text-secondary)]"
+            data-np-quality-cap
+          >
+            {{ player.qualityCapReason }}
+          </div>
           <button
             v-for="opt in qualityMenuOptions"
             :key="opt.id"
@@ -2830,11 +2840,10 @@ onUnmounted(() => {
                   ? 'bg-transparent text-[var(--text-primary)]'
                   : 'bg-transparent text-[var(--text-tertiary)]'
             "
-            :disabled="!opt.available"
-            :title="!opt.available ? '目前曲目沒有此音質檔位' : undefined"
+            :title="!opt.available ? '目前來源未列此檔位，仍可選取並跨源重試' : undefined"
             @click="selectQualityOption(opt.id)"
           >
-            <span>{{ opt.label }}</span>
+            <span>{{ opt.label }}<template v-if="opt.selected"> · 已選</template><template v-if="opt.active && !opt.selected"> · 實播</template></span>
             <span class="text-[11.5px] tabular-nums opacity-75">{{ opt.spec }}</span>
           </button>
           <button

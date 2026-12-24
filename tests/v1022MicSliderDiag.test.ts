@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.24 話筒滑桿不被封面診斷擋／診斷面板上移／歌詞標題列切換／話筒海報旁拍照發音旁', () => {
   it('version 1.0.24 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.37');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.38');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.37"');
-    expect(g).toContain('versionCode 38');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.37');
+    expect(g).toContain('versionName "1.0.38"');
+    expect(g).toContain('versionCode 39');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.38');
   });
 
   it('封面手勢排除話筒／滑桿／按鈕等互動元素，不誤觸診斷', () => {

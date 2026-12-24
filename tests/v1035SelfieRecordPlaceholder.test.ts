@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.36 錄製佔位圖修復', () => {
   const s = read('src/components/SelfieSingOverlay.vue');
-  it('版號 1.0.36 / versionCode 38', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.37');
-    expect(read('android/app/build.gradle')).toContain('versionName "1.0.37"');
-    expect(read('android/app/build.gradle')).toContain('versionCode 38');
+  it('版號 1.0.36 / versionCode 39', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.38');
+    expect(read('android/app/build.gradle')).toContain('versionName "1.0.38"');
+    expect(read('android/app/build.gradle')).toContain('versionCode 39');
   });
   it('mime 存獨立變數，onstop 用它標 blob，recorder 在 onstop 內才清', () => {
     expect(s).toContain('let recordMimeType =');
