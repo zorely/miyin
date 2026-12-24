@@ -949,6 +949,15 @@ export const useSettingsStore = defineStore('settings', () => {
     return ordered;
   }
 
+  // 1.0.37：暫時未載入的外掛不在 effective 清單，寫回時保留其
+  // 已存順位（附在後段），不因調整其他源就把它的位置刪掉。
+  function withInactivePreserved(next: string[]): string[] {
+    const inactive = sanitizeAudioSourcePriority(audioSourcePriority.value).filter(
+      (id) => !next.includes(id),
+    );
+    return sanitizeAudioSourcePriority([...next, ...inactive]);
+  }
+
   function moveAudioSourcePriority(id: string, delta: -1 | 1, activePluginIds: string[]) {
     const list = getEffectiveAudioSourceOrder(activePluginIds);
     const idx = list.indexOf(id);
@@ -958,13 +967,16 @@ export const useSettingsStore = defineStore('settings', () => {
     const copy = list.slice();
     const [moved] = copy.splice(idx, 1);
     copy.splice(nextIdx, 0, moved);
-    audioSourcePriority.value = sanitizeAudioSourcePriority(copy);
+    audioSourcePriority.value = withInactivePreserved(copy);
   }
 
   function promoteAudioSourceToTop(id: string, activePluginIds: string[]) {
     const list = getEffectiveAudioSourceOrder(activePluginIds);
     if (!list.includes(id)) return;
-    audioSourcePriority.value = sanitizeAudioSourcePriority([id, ...list.filter((x) => x !== id)]);
+    audioSourcePriority.value = withInactivePreserved([
+      id,
+      ...list.filter((x) => x !== id),
+    ]);
   }
 
   function resetAudioSourcePriority() {

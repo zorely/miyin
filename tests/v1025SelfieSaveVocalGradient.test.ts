@@ -5,9 +5,9 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.26 錄歌保存/下一個/人聲伴奏漸變', () => {
   it('版本 1.0.26', () => {
-    expect(read('package.json')).toContain('"version": "1.0.36"');
-    expect(read('android/app/build.gradle')).toContain('versionCode 37');
-    expect(read('android/app/build.gradle')).toContain('versionName "1.0.36"');
+    expect(read('package.json')).toContain('"version": "1.0.37"');
+    expect(read('android/app/build.gradle')).toContain('versionCode 38');
+    expect(read('android/app/build.gradle')).toContain('versionName "1.0.37"');
   });
   it('保存走原生 MediaStore，不用 WebView download 連結', () => {
     const overlay = read('src/components/SelfieSingOverlay.vue');

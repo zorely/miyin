@@ -5,11 +5,18 @@ import type { PlaylistActionContext, Song, SongArtistRef } from '@/types/music';
 import type { ReleaseUpdateInfo } from '@/services/update/updateService';
 import type { DeviceFormFactor, UiFormFactorOverride } from '@/platform/runtime';
 import { echoSystem } from '@/native/echoSystem';
+import type { SeamlessCoverState } from '@/utils/seamlessCover';
 
 export const useUiStore = defineStore('ui', () => {
   const nowPlayingOpen = ref(false);
   /** 迷你播放器矩形（迷你→全屏展開轉場起點，v2.8.2 定版）。 */
   const miniPlayerRect = ref<{ left: number; top: number; width: number; height: number } | null>(null);
+  /**
+   * 1.0.37 無縫展開：專輯頁動態封面與播放頁共用同一原生影片。
+   * 專輯頁登記來源與 header 矩形；播放頁據此 FLIP 展開、收起
+   * 回同一矩形，影片不重載。換歌來源不符時自動不套用。
+   */
+  const seamlessCover = ref<SeamlessCoverState | null>(null);
   const nowPlayingMode = ref<'cover' | 'lyrics' | 'queue'>('cover');
   /** Explicit user-triggered true-fullscreen landscape playback mode (defaults OFF -> phone stays locked portrait). */
   const nowPlayingLandscape = ref(false);
@@ -334,6 +341,7 @@ export const useUiStore = defineStore('ui', () => {
   return {
     nowPlayingOpen,
     miniPlayerRect,
+    seamlessCover,
     nowPlayingMode,
     nowPlayingLandscape,
     autoLandscapeSuppressed,

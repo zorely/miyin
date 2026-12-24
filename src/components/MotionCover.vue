@@ -79,6 +79,14 @@ const props = withDefaults(
     fadeRight?: number;
     /** 1.0.26 要挖洞避開的元素 selector（如橫屏浮條，影片不蓋它）。 */
     clipOutSelector?: string;
+    /**
+     * 1.0.37 無縫展開 hold：專輯頁在播放頁開啟期間保留 claim
+     * 登記（優先權較低不搶畫面），收起時原生立即推舉它接管
+     * 同一支影片，不重載、不黑幀。hold 時不做遮擋判定。
+     */
+    holdClaim?: boolean;
+    /** WebView <video> 無縫展開的起始秒數（不重播）。 */
+    startTime?: number;
   }>(),
   {
     src: '',
@@ -91,6 +99,8 @@ const props = withDefaults(
     label: 'surface',
     fadeRight: 0,
     clipOutSelector: '',
+    holdClaim: false,
+    startTime: 0,
   },
 );
 
@@ -129,9 +139,20 @@ const webVisible = computed(
 );
 const webShouldPlay = computed(() => webVisible.value && props.active && !pageHidden.value);
 
+let startTimeAppliedFor = '';
+function applyStartTime() {
+  const video = videoRef.value;
+  const target = Number(props.startTime) || 0;
+  if (!video || target <= 0 || startTimeAppliedFor === resolvedSrc.value) return;
+  if (Math.abs(video.currentTime - target) > 0.35) {
+    try { video.currentTime = target; } catch { return; }
+  }
+  startTimeAppliedFor = resolvedSrc.value;
+}
 function syncWebPlayback() {
   const video = videoRef.value;
   if (!video) return;
+  applyStartTime();
   if (webShouldPlay.value) {
     // Muted autoplay; a rejection (e.g. not yet allowed) is retried on
     // the next active/visibility change, not treated as a hard failure.
@@ -323,8 +344,11 @@ function measureAndSync(): boolean {
   // Heart burst sits above the cover in the WebView; hide the overlay
   // for its brief animation instead of covering it.
   const heartObscured = !props.backdrop && Boolean(parent.querySelector('.heart-burst-overlay'));
+  // 1.0.37 holdClaim（專輯頁無縫展開）：被播放頁蓋住仍登記
+  // claim，原生仲裁讓高優先權播放頁顯示；收起時立即推舉接管。
   const visible =
     props.backdrop ||
+    props.holdClaim ||
     (!heartObscured && !checkModalObscured(parent, rect, modalMaxFraction));
   if (!visible) {
     // v2.6.2 root cause (landscape/square static): an obscured owner
@@ -471,7 +495,7 @@ watch(nativeVisible, () => {
   startLoop();
 }, { flush: 'post' });
 watch(
-  () => [props.src, props.active, props.backdrop, props.backdropColors?.join(','), props.priority, props.claim],
+  () => [props.src, props.active, props.backdrop, props.backdropColors?.join(','), props.priority, props.claim, props.holdClaim],
   (next, prev) => {
     // Returning to this surface (sheet reopened, rotation back,
     // lyrics -> cover) retries a previously failed source at once
@@ -570,7 +594,7 @@ onBeforeUnmount(() => {
     aria-hidden="true"
     @error="onWebError"
     @pause="onWebPause"
-    @canplay="syncWebPlayback(); emit('ready', resolvedSrc)"
+    @canplay="applyStartTime(); syncWebPlayback(); emit('ready', resolvedSrc)"
   />
 </template>
 

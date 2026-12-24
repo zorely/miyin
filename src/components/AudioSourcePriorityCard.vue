@@ -67,6 +67,10 @@ function move(id: string, delta: -1 | 1) {
   settings.moveAudioSourcePriority(id, delta, activePluginIds.value);
 }
 
+function promote(id: string) {
+  echoSystem.haptic('selection');
+  settings.promoteAudioSourceToTop(id, activePluginIds.value);
+}
 function reset() {
   echoSystem.haptic('light');
   settings.resetAudioSourcePriority();
@@ -136,7 +140,7 @@ function reset() {
             class="text-[var(--text-secondary)] leading-snug truncate mt-0.5"
             :class="props.variant === 'desktop' ? 'text-[11.5px]' : 'text-[11px]'"
           >
-            點擊展開調整預設播放與自動補位順位
+            點選音源設為首選，立即套用到目前歌曲
           </div>
         </div>
       </div>
@@ -163,7 +167,7 @@ function reset() {
       >
         <div class="flex items-center justify-between gap-2 px-0.5">
           <span class="text-[11px] text-[var(--text-secondary)] leading-snug">
-            在指定平台搜尋或播放清單點播時優先走來源平台，其餘按下方順位自動匹配
+            選哪個音源就先用哪個解析，跨歌保持；該源無可用串流才按順位補位並明說
           </span>
           <button
             v-if="isCustomOrder"
@@ -181,8 +185,12 @@ function reset() {
           <div
             v-for="(src, idx) in orderedSources"
             :key="src.id"
-            class="px-3 py-2 flex items-center justify-between gap-2.5"
+            class="px-3 py-2 flex items-center justify-between gap-2.5 cursor-pointer"
             :data-audio-source-row="src.id"
+            :data-audio-source-promote="src.id"
+            role="button"
+            :aria-label="`設 ${src.label} 為首選音源`"
+            @click="promote(src.id)"
           >
             <div class="flex items-center gap-2.5 min-w-0">
               <span
@@ -213,7 +221,7 @@ function reset() {
                 :disabled="idx === 0"
                 :aria-label="`上移 ${src.label}`"
                 :data-audio-source-up="src.id"
-                @click="move(src.id, -1)"
+                @click.stop="move(src.id, -1)"
               >
                 <Icon :icon="iconArrowUp" class="w-3.5 h-3.5" />
               </button>
@@ -223,7 +231,7 @@ function reset() {
                 :disabled="idx === orderedSources.length - 1"
                 :aria-label="`下移 ${src.label}`"
                 :data-audio-source-down="src.id"
-                @click="move(src.id, 1)"
+                @click.stop="move(src.id, 1)"
               >
                 <Icon :icon="iconArrowDown" class="w-3.5 h-3.5" />
               </button>

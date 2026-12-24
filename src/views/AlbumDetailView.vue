@@ -8,6 +8,7 @@ import iconArrowsShuffle from '@iconify/icons-tabler/arrows-shuffle';
 import iconDisc from '@iconify/icons-tabler/disc';
 import iconChevronRight from '@iconify/icons-tabler/chevron-right';
 import iconPlaylistAdd from '@iconify/icons-tabler/playlist-add';
+import iconPlus from '@iconify/icons-tabler/plus';
 import iconMovie from '@iconify/icons-tabler/movie';
 import iconDownload from '@iconify/icons-tabler/download';
 import type { AlbumDetail, Song } from '@/types/music';
@@ -251,6 +252,12 @@ function onFetchArtwork() {
 watch(albumMotionCoverSrc, () => {
   albumMotionReady.value = false;
 });
+// 1.0.37：專輯影片就緒就登記無縫來源，迷你播放器展開也走同一支。
+watch([albumMotionCoverSrc, albumMotionReady], ([src, ready]) => {
+  if (src && ready && !ui.nowPlayingOpen) {
+    ui.seamlessCover = { src, rect: ui.seamlessCover?.src === src ? ui.seamlessCover.rect : null, videoTime: 0, ready: true };
+  }
+});
 
 // Group by disc only when the source carries disc numbers.
 const discGroups = computed(() => {
@@ -290,14 +297,37 @@ async function loadAlbum() {
   void loadItunesAlbum();
 }
 
+const seamlessHold = computed(
+  () =>
+    Boolean(albumMotionCoverSrc.value) &&
+    ui.seamlessCover?.src === albumMotionCoverSrc.value,
+);
+function captureSeamlessCover() {
+  // 1.0.37 無縫展開：登記專輯 header 矩形＋影片來源＋Web 秒數，
+  // 播放頁以同一原生影片 FLIP 展開（不從迷你播放器跳）。
+  const header = document.querySelector('[data-album-motion-header]');
+  const rect = header?.getBoundingClientRect();
+  const video = header?.querySelector('video') as HTMLVideoElement | null;
+  if (albumMotionCoverSrc.value && rect && rect.width > 40) {
+    ui.seamlessCover = {
+      src: albumMotionCoverSrc.value,
+      rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      videoTime: video?.currentTime || 0,
+      ready: albumMotionReady.value,
+    };
+    return true;
+  }
+  return false;
+}
 function expandToNowPlaying() {
-  // 點播放無縫展開全屏：同一原生播放器 owner 交接（專輯 60 →
-  // 全屏 100），影片不重建、不暫停、不黑屏；迷你矩形供展開轉場。
-  const pill = document.querySelector('.mini-pill');
-  const rect = pill?.getBoundingClientRect();
-  ui.miniPlayerRect = rect
-    ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
-    : null;
+  if (!captureSeamlessCover()) {
+    ui.seamlessCover = null;
+    const pill = document.querySelector('.mini-pill');
+    const rect = pill?.getBoundingClientRect();
+    ui.miniPlayerRect = rect
+      ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+      : null;
+  }
   ui.openNowPlaying('cover');
 }
 
@@ -409,7 +439,17 @@ watch(albumId, () => void loadAlbum());
         >
           {{ displayTitle }}
         </span>
-        <div class="w-14 flex items-center justify-end shrink-0">
+        <div class="flex items-center justify-end shrink-0">
+          <button
+            v-if="songs.length"
+            type="button"
+            class="w-9 h-9 rounded-full bg-transparent border-0 flex items-center justify-center am-accent-text am-tap"
+            :aria-label="t('song.download')"
+            data-album-download-btn
+            @click="downloadAlbum"
+          >
+            <Icon :icon="iconDownload" class="w-5 h-5" />
+          </button>
           <button
             v-if="songs.length"
             type="button"
@@ -423,7 +463,12 @@ watch(albumId, () => void loadAlbum());
       </div>
     </header>
 
-    <div class="flex-1 am-scroll pb-48 relative z-[1] album-scroll" data-album-scroll @scroll.passive="onScroll">
+    <div
+      class="flex-1 am-scroll pb-48 relative z-[1] album-scroll"
+      data-album-scroll
+      :style="{ '--album-cover-dominant': coverPalette?.dominant || coverPalette?.fluidColors?.[0] || '#1a2b22' }"
+      @scroll.passive="onScroll"
+    >
       <!-- Apple Music Desktop Left-Cover Hero -->
       <DesktopPlaylistHero
         v-if="isDesktop"
@@ -474,8 +519,9 @@ watch(albumId, () => void loadAlbum());
         <MotionCover
           v-if="albumMotionCoverSrc"
           :src="albumMotionCoverSrc"
-          :active="!ui.nowPlayingOpen"
-          :claim="!ui.nowPlayingOpen"
+          :active="!ui.nowPlayingOpen || seamlessHold"
+          :claim="!ui.nowPlayingOpen || seamlessHold"
+          :hold-claim="seamlessHold && ui.nowPlayingOpen"
           label="album"
           :priority="MOTION_COVER_PRIORITY.albumHeader"
           :tall-frame="albumMotionIsTall"
@@ -560,7 +606,7 @@ watch(albumId, () => void loadAlbum());
               </button>
               <button
                 type="button"
-                class="album-pill-btn am-tap"
+                class="album-pill-btn album-pill-btn--primary am-tap"
                 :disabled="!songs.length"
                 @click="playAll"
               >
@@ -571,20 +617,11 @@ watch(albumId, () => void loadAlbum());
                 type="button"
                 class="album-add-btn am-tap"
                 :disabled="!songs.length"
-                :aria-label="t('song.download')"
-                data-album-download-btn
-                @click="downloadAlbum"
-              >
-                <Icon :icon="iconDownload" class="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                class="album-add-btn am-tap"
-                :disabled="!songs.length"
                 :aria-label="t('song.addToPlaylist')"
+                data-album-add-btn
                 @click="ui.openAddToPlaylist(songs)"
               >
-                <Icon :icon="iconPlaylistAdd" class="w-5 h-5" />
+                <Icon :icon="iconPlus" class="w-5 h-5" />
               </button>
             </div>
 
@@ -982,5 +1019,48 @@ watch(albumId, () => void loadAlbum());
   .album-scroll {
     background: linear-gradient(180deg, transparent 0, rgba(10, 10, 14, 0.42) 42%, rgba(10, 10, 14, 0.66) 100%);
   }
+}
+
+/* ===== 1.0.37 專輯頁全屏動態封面＋三按鈕置中 =====
+   根因：藥丸列 flex:1+flex:1+36+36 四顆不對稱，視覺重心左偏；
+   改三顆（隨機/播放/加到曲庫）grid 置中、播放白底主按鈕，
+   下載移頂欄。header 全寬鋪滿、底部封面主色柔漸變融合。 */
+.album-motion-header { height: min(100vw, 68dvh); }
+.album-motion-header.is-tall { height: min(calc(100vw * 4 / 3), 78dvh); }
+.album-motion-poster { object-fit: cover; }
+.album-motion-gradient {
+  height: 58%;
+  min-height: 200px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 8%, transparent) 34%,
+    color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 22%, transparent) 52%,
+    color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 42%, transparent) 68%,
+    color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 64%, transparent) 82%,
+    color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 84%, var(--bg-canvas)) 93%,
+    var(--bg-canvas) 100%
+  );
+}
+.album-pill-row {
+  display: grid;
+  grid-template-columns: 1fr 1.18fr 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 10px auto 12px;
+  width: 100%;
+  max-width: 430px;
+}
+.album-pill-btn { height: 44px; font-size: 16px; min-width: 0; }
+.album-pill-btn--primary {
+  background: #ffffff;
+  color: #111111;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.album-add-btn { width: 44px; height: 44px; justify-self: center; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .album-pill-row { max-width: 100%; }
 }
 </style>

@@ -89,6 +89,7 @@ import { resolveFluidTheme, shouldHideStatusBar } from '@/utils/playerUi';
 import { lyricPaletteFromCover } from '@/utils/lyricPalette';
 import { motionCoverNative } from '@/native/echoSystem';
 import MotionCover from './MotionCover.vue';
+import { isSameMotionSrc, seamlessExpandKeyframes } from '@/utils/seamlessCover';
 import SpectrumBars from './SpectrumBars.vue';
 import { SPECTRUM_BARS_HEIGHT_PX } from '@/utils/spectrumBars';
 import MotionCoverDiagnostics from './MotionCoverDiagnostics.vue';
@@ -428,13 +429,34 @@ const motionBackdropReady = ref(false);
 const tabletMotionReady = ref(false);
 watch(motionCoverSrc, () => { tabletMotionReady.value = false; });
 const motionCenterReady = ref(false);
-const motionBackdropWanted = computed(
+const motionBackdropWantedRaw = computed(
   () =>
     immersiveCover.value &&
     ui.nowPlayingMode === 'cover' &&
     Boolean(motionCoverSrc.value) &&
     !isLandscape.value &&
     !isTabletLandscapeSplit.value,
+);
+// 1.0.37 無縫展開：專輯頁同一支影片展開/收起期間，影片維持
+// overlay-above 模式逐幀跟隨 FLIP 矩形（anchor 量測），轉場
+// 結束才切 backdrop-behind（原生保留 SurfaceTexture 不黑幀）。
+const seamlessTransitioning = ref(false);
+// 主色 RGB 三元組供 rgba() 漸變（舊 WebView 相容寫法）。
+const npDominantRgb = computed(() => {
+  const hex = String(player.palette.dominant || player.palette.fluidColors[0] || '#1a2b22');
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return '26, 43, 34';
+  const n = parseInt(m[1], 16);
+  return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+});
+const seamlessMatch = computed(
+  () =>
+    Boolean(ui.seamlessCover?.src) &&
+    (isSameMotionSrc(ui.seamlessCover?.src, motionCoverTallSrc.value) ||
+      isSameMotionSrc(ui.seamlessCover?.src, motionCoverSrc.value)),
+);
+const motionBackdropWanted = computed(
+  () => motionBackdropWantedRaw.value && !seamlessTransitioning.value,
 );
 
 // 直屏沉浸（backdrop）優先直式 tall（全寬 3:4 貼頂、完整不裁，
@@ -483,10 +505,18 @@ const motionCoverIsTall = computed(
 
 let motionBackdropHeartbeatAt = 0;
 
-watch([motionCoverCenterSrc, motionBackdropWanted, () => ui.nowPlayingOpen], () => {
-  motionBackdropReady.value = false;
-  motionCenterReady.value = false;
-  motionBackdropHeartbeatAt = 0;
+watch([motionCoverCenterSrc, motionBackdropWantedRaw, () => ui.nowPlayingOpen], () => {
+  // 1.0.37：無縫展開同一支影片已在專輯頁畫出首幀，靜幀門控
+  // 不重設，避免展開瞬間靜態封面閃現蓋住影片。
+  if (!(ui.nowPlayingOpen && seamlessMatch.value && ui.seamlessCover?.ready)) {
+    motionBackdropReady.value = false;
+    motionCenterReady.value = false;
+    motionBackdropHeartbeatAt = 0;
+  } else {
+    motionBackdropReady.value = true;
+    motionCenterReady.value = true;
+    motionBackdropHeartbeatAt = Date.now();
+  }
   if (!ui.nowPlayingOpen) motionDiagOpen.value = false;
 });
 
@@ -527,7 +557,7 @@ function stopMotionBackdropWatchdog() {
   }
 }
 
-watch(motionBackdropWanted, (wanted) => {
+watch(motionBackdropWantedRaw, (wanted) => {
   stopMotionBackdropWatchdog();
   // WebView <video> 路徑（桌面）沒有原生心跳，ready 一次即定版；
   // 看門狗只管原生 backdrop。
@@ -548,6 +578,24 @@ onUnmounted(stopMotionBackdropWatchdog);
 // 頂角圓角 16、曲線 cubic-bezier(0.2, 0.06, 0, 1)；overlay 不重建、
 // 靜幀墊底，封面連續不跳、不黑屏。無矩形（其他入口）退回上拉。
 function npExpandKeyframes(el: HTMLElement, reverse: boolean): Keyframe[] | null {
+  // 1.0.37：無縫展開/收起以專輯 header 矩形為起訖（收起時重測
+  // 目前 header 位置，捲動後仍對齊）；無登記才退回迷你矩形。
+  if (seamlessMatch.value && typeof window !== 'undefined') {
+    let rect = ui.seamlessCover?.rect || null;
+    if (reverse) {
+      const header = document.querySelector('[data-album-motion-header]');
+      const hr = header?.getBoundingClientRect();
+      if (hr && hr.width > 40) {
+        rect = { left: hr.left, top: hr.top, width: hr.width, height: hr.height };
+      }
+    }
+    const frames = seamlessExpandKeyframes(
+      rect,
+      { width: window.innerWidth, height: window.innerHeight },
+      reverse,
+    );
+    if (frames) return frames;
+  }
   const rect = ui.miniPlayerRect;
   if (!rect || typeof window === 'undefined' || !window.innerWidth || !window.innerHeight) {
     return null;
@@ -570,6 +618,7 @@ function npExpandKeyframes(el: HTMLElement, reverse: boolean): Keyframe[] | null
 }
 function onNpEnter(el: Element, done: () => void) {
   const node = el as HTMLElement;
+  if (seamlessMatch.value) seamlessTransitioning.value = true;
   const frames = npExpandKeyframes(node, false);
   node.style.transformOrigin = '0 0';
   const anim = node.animate(
@@ -582,6 +631,7 @@ function onNpEnter(el: Element, done: () => void) {
   anim.onfinish = () => {
     anim.cancel();
     node.style.transformOrigin = '';
+    seamlessTransitioning.value = false;
     done();
     // 1.0.17 展開動畫結束後重測一次，封面框以最終佈局為準
     scheduleMeasureArtworkSlots();
@@ -589,6 +639,7 @@ function onNpEnter(el: Element, done: () => void) {
 }
 function onNpLeave(el: Element, done: () => void) {
   const node = el as HTMLElement;
+  if (seamlessMatch.value) seamlessTransitioning.value = true;
   const frames = npExpandKeyframes(node, true);
   node.style.transformOrigin = '0 0';
   const anim = node.animate(
@@ -598,7 +649,10 @@ function onNpLeave(el: Element, done: () => void) {
     ],
     { duration: 380, easing: 'cubic-bezier(0.2, 0.06, 0, 1)', fill: 'both' },
   );
-  anim.onfinish = () => done();
+  anim.onfinish = () => {
+    seamlessTransitioning.value = false;
+    done();
+  };
 }
 
 watch(motionBackdropReady, (ready) => {
@@ -2699,8 +2753,8 @@ onUnmounted(() => {
     <div
       v-if="ui.nowPlayingOpen && player.currentSong"
       class="np-overlay"
-      :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape, 'is-motion-backdrop': motionBackdropReady }"
-      :style="[overlayDragStyle, lyricPaletteStyle]"
+      :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape, 'is-motion-backdrop': motionBackdropReady, 'is-seamless-transition': seamlessTransitioning }"
+      :style="[overlayDragStyle, lyricPaletteStyle, { '--np-cover-dominant-rgb': npDominantRgb }]"
     >
       <!-- 靜態封面獨立墊底層（v2.8.4）：不依賴環形槽位量測／
            slotUrls，沉浸模式影片未就緒時一定顯示本地封面
@@ -2709,7 +2763,7 @@ onUnmounted(() => {
       <div
         v-if="immersiveCover && ui.nowPlayingMode === 'cover' && !effectiveLandscape && !showTabletSplit"
         class="np-static-poster"
-        :class="{ 'is-video-ready': motionBackdropReady, 'is-square-variant': motionBackdropSquare }"
+        :class="{ 'is-video-ready': motionBackdropReady, 'is-square-variant': motionBackdropSquare, 'is-tall-variant': motionCoverIsTall }"
         data-np-static-poster
         aria-hidden="true"
       >
@@ -2938,6 +2992,7 @@ onUnmounted(() => {
                 :backdrop="motionBackdropWanted"
                 :backdrop-colors="player.palette.fluidColors"
                 :tall-frame="motionCoverIsTall"
+                :start-time="seamlessMatch ? ui.seamlessCover?.videoTime || 0 : 0"
                 @ready="onMotionCenterReady"
                 @error="onMotionCenterError"
               />
@@ -6141,3 +6196,103 @@ onUnmounted(() => {
   padding-bottom: calc(var(--safe-bottom, 0px) + 164px);
 }
 </style>
+<style>
+/* ===== 1.0.37 無縫展開＋全寬鋪滿＋主色漸變＋單封面對齊 =====
+   右邊黑邊根因：backdrop 容器寬度以 innerWidth×dpr 計、延伸層
+   遮罩只在封面下緣以下、overlay 底色純黑，右緣露出黑邊。
+   雙封面錯位根因：靜幀方形貼頂（height:auto）與影片幾何不同
+   （tall 全寬 3:4 貼頂／square 全寬置中），就緒淡出時兩張
+   封面錯位重疊；延伸層模糊不足露出第二張完整封面。
+   修：靜幀與影片同尺寸同位置完全重合（依 variant 對齊），
+   延伸層強模糊只作主色延伸，scrim 主色 rgba 柔漸變無接縫。
+   封面本體完整顯示不裁切不拉伸（tall 靜幀墊底同框 cover，
+   影片就緒後由完整影片覆蓋）。 */
+.np-overlay { width: 100vw; max-width: 100vw; }
+.np-overlay {
+  background:
+    linear-gradient(rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.42), rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.42)),
+    #06070a;
+}
+.np-overlay.is-motion-backdrop { background: transparent; }
+.np-static-poster { left: 0; right: 0; width: 100vw; transition: opacity 180ms ease; }
+.np-static-poster-ext {
+  inset: -16% -20%;
+  width: 140%;
+  height: 132%;
+  object-fit: cover;
+  filter: blur(92px) saturate(175%) brightness(0.58);
+  transform: scale(1.16);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* 靜幀與動態封面同框：tall 全寬 3:4 貼頂 */
+.np-static-poster.is-tall-variant .np-static-poster-art {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: min(calc(100vw * 4 / 3), 100%);
+  max-height: none;
+  object-fit: cover;
+  object-position: center top;
+  transform: none;
+}
+/* square 全寬置中，與原生 aspect-fit 置中完全重合 */
+.np-static-poster.is-square-variant .np-static-poster-art {
+  top: 50%;
+  left: 0;
+  width: 100vw;
+  height: 100vw;
+  max-height: none;
+  object-fit: contain;
+  object-position: center center;
+  transform: translateY(-50%);
+}
+/* 其他（本地影片/無影片）：全屏 contain 置中，單一封面 */
+.np-static-poster:not(.is-tall-variant):not(.is-square-variant) .np-static-poster-art {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+  object-position: center 18%;
+  transform: none;
+}
+.np-content.is-immersive .np-immersive-scrim {
+  height: calc(100% + 480px);
+  bottom: -480px;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0) 0%,
+      rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.05) 30%,
+      rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.12) 43%,
+      rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.24) 55%,
+      rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.4) 66%,
+      rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.58) 76%,
+      rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.76) 85%,
+      rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.9) 93%,
+      rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.97) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(6, 7, 10, 0) 42%,
+      rgba(6, 7, 10, 0.16) 62%,
+      rgba(6, 7, 10, 0.34) 78%,
+      rgba(6, 7, 10, 0.52) 100%
+    );
+  animation: none;
+}
+.np-overlay.is-seamless-transition .np-controls,
+.np-overlay.is-seamless-transition .np-pane-cover .np-meta-row,
+.np-overlay.is-seamless-transition .np-immersive-scrim,
+.np-overlay.is-seamless-transition .np-handle-area {
+  opacity: 0;
+}
+.np-overlay .np-controls,
+.np-overlay .np-pane-cover .np-meta-row,
+.np-overlay .np-immersive-scrim {
+  transition: opacity 300ms ease 60ms;
+}
+</style>
+

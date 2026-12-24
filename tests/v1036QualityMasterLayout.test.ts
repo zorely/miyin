@@ -159,8 +159,8 @@ describe('1.0.36 master / purchase / layout', () => {
     expect(np).toContain('padding-bottom: calc(var(--safe-bottom, 0px) + 164px)');
     expect(getTargetLineAlpha(2, 0, false)).toBeGreaterThanOrEqual(0.4);
     expect(getTargetLineAlpha(5, 0, false)).toBeGreaterThanOrEqual(0.2);
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.36');
-    expect(read('android/app/build.gradle')).toContain('versionCode 37');
-    expect(read('android/app/build.gradle')).toContain('versionName "1.0.36"');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.37');
+    expect(read('android/app/build.gradle')).toContain('versionCode 38');
+    expect(read('android/app/build.gradle')).toContain('versionName "1.0.37"');
   });
 });

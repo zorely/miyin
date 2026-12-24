@@ -93,7 +93,7 @@ describe('v2.8.4 原生仲裁與起播接線', () => {
     expect(component).toContain('claim?: boolean');
     expect(mini).toContain(':claim="!ui.nowPlayingOpen"');
     expect(mini).toContain('label="mini"');
-    expect(album).toContain(':claim="!ui.nowPlayingOpen"');
+    expect(album).toContain(':claim="!ui.nowPlayingOpen || seamlessHold"');
     expect(album).toContain('label="album"');
     expect(sheet).toContain('label="np-cover"');
   });
@@ -133,11 +133,11 @@ describe('v2.8.4 專輯頁與 Craft 參數', () => {
 
   it('版號 1.0.0 / versionCode 1', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 37');
+    expect(gradle).toContain('versionCode 38');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(gradle).toContain('versionName "1.0.36"');
+    expect(gradle).toContain('versionName "1.0.37"');
     expect(read('.github/workflows/zh-tw-build.yml')).toContain(
-      'Mein-Android-ARM64-v1.0.36.apk',
+      'Mein-Android-ARM64-v1.0.37.apk',
     );
   });
 });

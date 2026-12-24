@@ -101,6 +101,10 @@ class MotionCoverPlugin : Plugin() {
     private var preloadFirstFrame: Boolean = false
 
     private var backdropMode: Boolean = false
+    // 1.0.37 無縫展開：backdrop 切換 reparent overlay 時保留
+    // SurfaceTexture（onSurfaceTextureDestroyed 回 false 不釋放），
+    // 重新掛上後接回同一 surface，同一播放器不重載、不黑幀。
+    private var retainedSurfaceTexture: SurfaceTexture? = null
     // Owner-handoff grace (album header / mini player -> fullscreen):
     // the outgoing owner hides or deactivates a frame before the
     // incoming owner shows; pausing instantly made the cover stutter
@@ -704,16 +708,24 @@ class MotionCoverPlugin : Plugin() {
         // offset within the window (edge-to-edge: normally 0,0).
         val webViewLocation = IntArray(2)
         bridge?.webView?.getLocationInWindow(webViewLocation)
-        val widthPx = (widthCss * scale).roundToInt().coerceAtLeast(1)
-        val heightPx = (heightCss * scale).roundToInt().coerceAtLeast(1)
+        var widthPx = (widthCss * scale).roundToInt().coerceAtLeast(1)
+        var heightPx = (heightCss * scale).roundToInt().coerceAtLeast(1)
+        // 1.0.37 右邊黑邊根因：JS innerWidth×dpr 可能比 decor 實際
+        // 寬少幾 px（edge-to-edge / 安全區），backdrop 容器沒鋪滿
+        // 右緣露出黑邊。backdrop 直接用 decor 全寬全高鋪滿。
+        if (backdrop) {
+            val decor = act.window.decorView
+            if (decor.width > 0) widthPx = maxOf(widthPx, decor.width)
+            if (decor.height > 0) heightPx = maxOf(heightPx, decor.height)
+        }
         containerWidthPx = widthPx
         containerHeightPx = heightPx
         val params = overlayView.layoutParams as? FrameLayout.LayoutParams
             ?: FrameLayout.LayoutParams(widthPx, heightPx)
         params.width = widthPx
         params.height = heightPx
-        params.leftMargin = webViewLocation[0] + (xCss * scale).roundToInt()
-        params.topMargin = webViewLocation[1] + (yCss * scale).roundToInt()
+        params.leftMargin = if (backdrop) 0 else webViewLocation[0] + (xCss * scale).roundToInt()
+        params.topMargin = if (backdrop) 0 else webViewLocation[1] + (yCss * scale).roundToInt()
         overlayView.layoutParams = params
         overlayView.alpha = alpha.toFloat().coerceIn(0f, 1f)
         overlayView.setClip(
@@ -840,11 +852,12 @@ class MotionCoverPlugin : Plugin() {
         val decor = act.window.decorView as ViewGroup
         val overlayView = ensureOverlay(act)
         backdropMode = enabled
-        // Reparent 會銷毀並重建 TextureView surface：舊 surface 畫過的
-        // 幀不算數。重置首幀旗標，JS 靜態封面繼續墊底，直到新
-        // surface 真的畫出幀才補發就緒（暫停時尤其重要，舊版一進
-        // 沉浸就藏起靜態封面、影片卻沒畫出來，只剩棕色空白）。
-        firstFrameRendered = false
+        // 1.0.37：reparent 時 SurfaceTexture 被保留（見 listener），
+        // 同一 surface 接回後畫面連續，首幀旗標不重置、不黑幀；
+        // 只有真的沒有保留 surface 時才退回舊行為（靜幀墊底等首幀）。
+        if (retainedSurfaceTexture == null && textureView?.surfaceTexture == null) {
+            firstFrameRendered = false
+        }
         (overlayView.parent as? ViewGroup)?.removeView(overlayView)
         if (enabled) {
             decor.addView(overlayView, 0, overlayView.layoutParams)
@@ -1055,6 +1068,12 @@ class MotionCoverPlugin : Plugin() {
                     width: Int,
                     height: Int,
                 ) {
+                    // 1.0.37：接回保留的 SurfaceTexture，同一播放器
+                    // 繼續畫同一支影片（展開/收起/backdrop 切換無縫）。
+                    val retained = retainedSurfaceTexture
+                    if (retained != null && retained !== surface) {
+                        runCatching { this@apply.surfaceTexture = retained }
+                    }
                     player?.setVideoTextureView(this@apply)
                     applyTextureLayout()
                     applyPlaybackState()
@@ -1070,11 +1089,12 @@ class MotionCoverPlugin : Plugin() {
 
                 override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                     needsSurfaceRebind = true
-                    // Surface 已死，畫面上的幀跟著消失：首幀旗標退回，
-                    // JS 心跳停止後靜態封面自動退回墊底，不留空白。
-                    firstFrameRendered = false
+                    // 1.0.37：保留 SurfaceTexture 不釋放（回 false），
+                    // reparent 後接回同一 surface，畫面不黑幀；
+                    // 首幀旗標保留，JS 靜幀不閃現。
+                    retainedSurfaceTexture = surface
                     applyPlaybackState()
-                    return true
+                    return false
                 }
 
                 override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
@@ -1290,6 +1310,8 @@ class MotionCoverPlugin : Plugin() {
 
     private fun releaseAll() {
         setBackdropMode(false)
+        runCatching { retainedSurfaceTexture?.release() }
+        retainedSurfaceTexture = null
         player?.let { exo ->
             runCatching { textureView?.let { exo.clearVideoTextureView(it) } }
             runCatching { exo.release() }

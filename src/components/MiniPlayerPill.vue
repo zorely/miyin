@@ -137,11 +137,23 @@ const pillTransformStyle = computed(() => {
 
 function handlePillClick() {
   if (swipedRecently) return;
-  // 展開轉場起點：記錄迷你播放器矩形，全屏容器自此展開（不重建、
-  // 靜幀墊底，封面連續不跳、不黑屏）。
-  const rect = miniPillRef.value?.getBoundingClientRect();
-  if (rect && rect.width > 0) {
-    ui.miniPlayerRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+  // 1.0.37：在專輯頁且動態封面已登記時，從專輯 header 矩形
+  // 無縫展開同一支影片；否則退回迷你播放器矩形展開。
+  const header = document.querySelector('[data-album-motion-header]');
+  const headerRect = header?.getBoundingClientRect();
+  if (ui.seamlessCover?.src && headerRect && headerRect.width > 40) {
+    const video = header?.querySelector('video') as HTMLVideoElement | null;
+    ui.seamlessCover = {
+      ...ui.seamlessCover,
+      rect: { left: headerRect.left, top: headerRect.top, width: headerRect.width, height: headerRect.height },
+      videoTime: video?.currentTime || ui.seamlessCover.videoTime || 0,
+    };
+  } else {
+    ui.seamlessCover = null;
+    const rect = miniPillRef.value?.getBoundingClientRect();
+    if (rect && rect.width > 0) {
+      ui.miniPlayerRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+    }
   }
   ui.openNowPlaying('cover');
 }

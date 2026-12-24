@@ -161,11 +161,11 @@ describe('1.0.32 iTunes 資訊顯示勾選', () => {
     expect(store).toContain('itunesDisplay: sanitizeItunesDisplay(itunesDisplay.value)');
   });
   it('版本 1.0.32 / versionCode 35', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.36');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.37');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 37');
-    expect(gradle).toContain('versionName "1.0.36"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.36');
+    expect(gradle).toContain('versionCode 38');
+    expect(gradle).toContain('versionName "1.0.37"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.37');
   });
 });
 

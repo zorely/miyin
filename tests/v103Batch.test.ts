@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.5 批次', () => {
   it('版號 1.0.10 / versionCode 13', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.36');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.37');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.36"');
-    expect(gradle).toContain('versionCode 37');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.36');
+    expect(gradle).toContain('versionName "1.0.37"');
+    expect(gradle).toContain('versionCode 38');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.37');
   });
 
   it('系統啟動單音符刪除，啟動頁彩虹雙音符，上游圖形全清', () => {

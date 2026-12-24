@@ -22,6 +22,7 @@ import {
   extractAvailableQualities,
   extractQualityHashesFromPrivilege,
   formatQualityShortName,
+  qualityCapReasonFor,
   isDirectAudioUri,
   isLanNasAudioUri,
   isLocalAudioUri,
@@ -1129,6 +1130,10 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   let qualitySwitchSuppressWatch = false;
+  // 1.0.37：手動切源（未鎖定）也要記住，之後切音質/重載仍用
+  // 同一候選源重新解析，不被預設源覆寫回去。
+  let manualSource: { songKey: string; candidate: UnblockCandidate; tag: string } | null = null;
+  const manualSongKey = (song: Song) => `${song.id || ''}|${(song.hash || '').toLowerCase()}`;
 
   let pendingQualityReload: AudioQuality | null = null;
   let pendingQualityTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1160,6 +1165,42 @@ export const usePlayerStore = defineStore('player', () => {
     clearCachedResolvedStream(song);
     const resumePos = currentTimeMs.value;
     const keepPlaying = isPlaying.value;
+    // 手動切源中：以同一候選源按新檔位重解析，失敗明說不換回預設源。
+    if (manualSource && manualSource.songKey === manualSongKey(song)) {
+      const manual = manualSource;
+      void pluginRuntime
+        .resolveAudioCandidate(manual.candidate, nextQ, song.duration)
+        .then(async (resolved) => {
+          if (!resolved?.url) {
+            useUiStore().showToast(
+              `音源「${manual.tag}」最高 ${formatQualityShortName(activeStreamQuality.value || '128')}，${formatQualityShortName(nextQ)}解析失敗，停在實際可播來源`,
+              3400,
+            );
+            return;
+          }
+          const capQ = resolved.quality || '128';
+          await loadAndPlayCurrent(
+            keepPlaying,
+            {
+              url: resolved.url,
+              sourceTag: manual.tag,
+              headers: resolved.headers,
+              quality: capQ,
+              availableQualities: ['128', '320', 'flac', 'high'] as AudioQuality[],
+              qualityCapReason:
+                qualityCapReasonFor(nextQ, capQ, manual.tag) ||
+                `當前為手動切源「${manual.tag}」 · 實播 ${formatQualityShortName(capQ)}`,
+            },
+            { startPositionMs: resumePos, isRecovery: true },
+          );
+          useUiStore().showToast(
+            qualityCapReasonFor(nextQ, capQ, manual.tag) ||
+              `已切換音質：${manual.tag} · ${formatQualityShortName(capQ)}`,
+            3400,
+          );
+        });
+      return;
+    }
     void loadAndPlayCurrent(keepPlaying, undefined, {
       startPositionMs: resumePos,
       bypassCache: true,
@@ -1228,6 +1269,42 @@ export const usePlayerStore = defineStore('player', () => {
     (nextQ, prevQ) => {
       if (qualitySwitchSuppressWatch || !prevQ || nextQ === prevQ) return;
       triggerLiveQualityReload(nextQ);
+    },
+  );
+
+  // 1.0.37 音源自由切換根因：重排優先序只寫設定，不清解析快取、
+  // 不重載目前曲目，預取的下一首也還是舊源——切了像沒切。
+  // 修：順序一變清全部解析快取，目前線上曲目保持進度重載，
+  // 明說新首選源；失敗停在實際可播來源（重載走完整解析鏈）。
+  let sourcePriorityReloadTimer: ReturnType<typeof setTimeout> | null = null;
+  watch(
+    () => settingsStore.audioSourcePriority.join('>'),
+    (next, prev) => {
+      if (!prev || next === prev) return;
+      clearCachedResolvedStream();
+      const song = currentSong.value;
+      if (!song || trackSeq <= 0 || isLocalSong(song)) return;
+      if (sourcePriorityReloadTimer) clearTimeout(sourcePriorityReloadTimer);
+      sourcePriorityReloadTimer = setTimeout(() => {
+        sourcePriorityReloadTimer = null;
+        if (currentSong.value !== song) return;
+        const first = settingsStore.audioSourcePriority[0] || 'kugou';
+        const label = first === 'kugou' ? '酷狗曲庫' : first;
+        const resumePos = currentTimeMs.value;
+        const keepPlaying = isPlaying.value;
+        void loadAndPlayCurrent(keepPlaying, undefined, {
+          startPositionMs: resumePos,
+          bypassCache: true,
+          isRecovery: true,
+        }).then((ok) => {
+          useUiStore().showToast(
+            ok
+              ? `已切換音源順序：${label}優先 · 實播 ${sourceTag.value || formatQualityShortName(activeStreamQuality.value || settingsStore.quality)}`
+              : `音源切換失敗：${label}暫無可用串流，已停在實際可播來源`,
+            3400,
+          );
+        });
+      }, 650);
     },
   );
 
@@ -2168,6 +2245,10 @@ export const usePlayerStore = defineStore('player', () => {
         const inferred = inferQualityFromAudioSpec(spec);
         if (inferred) {
           activeStreamQuality.value = inferred.quality;
+          // 1.0.37：實際解碼規格低於已選檔位時明說來源最高，
+          // 顯示檔位以實際串流為準，不用目標檔位冒充。
+          const cap = qualityCapReasonFor(settingsStore.quality, inferred.quality);
+          if (cap && !qualityCapReason.value) qualityCapReason.value = cap;
           if (activeSongEffectId.value === 'off' && isPlainOfficialQualityTag(sourceTag.value)) {
             sourceTag.value = inferred.label;
             lastOriginalSourceTag = inferred.label;
@@ -3616,19 +3697,36 @@ export const usePlayerStore = defineStore('player', () => {
         ? '酷狗異版'
         : `擴充套件 · ${(candidate.sourcePlatform || 'EXT').toUpperCase()}`);
 
+    manualSource = { songKey: manualSongKey(song), candidate, tag };
+    const capQ = resolved.quality || '128';
+    const custom = {
+      url: resolved.url,
+      sourceTag: tag,
+      headers: resolved.headers,
+      quality: capQ,
+      availableQualities: ['128', '320', 'flac', 'high'] as AudioQuality[],
+      qualityCapReason:
+        qualityCapReasonFor(settingsStore.quality, capQ, tag) ||
+        `當前為手動切源「${tag}」 · 實播 ${formatQualityShortName(capQ)}`,
+    };
     const isCurrent = currentSong.value && currentSong.value.hash === song.hash && currentSong.value.id === song.id;
     if (isCurrent) {
-      const capQ = resolved.quality || '128';
-      await loadAndPlayCurrent(true, {
-        url: resolved.url,
-        sourceTag: tag,
-        headers: resolved.headers,
-        quality: capQ,
-        availableQualities: ['128', '320', 'flac', 'high'] as AudioQuality[],
-        qualityCapReason: `當前為手動切源「${tag}」 · 目前實播 ${formatQualityShortName(capQ)}，可選其他音質重試`,
+      await loadAndPlayCurrent(true, custom, {
+        startPositionMs: currentTimeMs.value,
+        isRecovery: true,
       });
     } else {
-      await playSong(song);
+      // 1.0.37 根因：非目前曲目舊版 playSong 重新走預設解析，
+      // 使用者選的候選源直接遺失。先入列定位，再以候選串流載入。
+      const existingIdx = queue.value.findIndex((x) => x.id === song.id && x.hash === song.hash);
+      if (existingIdx >= 0) {
+        currentIndex.value = existingIdx;
+      } else {
+        const insertAt = currentIndex.value >= 0 ? currentIndex.value + 1 : 0;
+        queue.value.splice(insertAt, 0, song);
+        currentIndex.value = insertAt;
+      }
+      await loadAndPlayCurrent(true, custom);
     }
     echoSystem.haptic('success');
     ui.showToast(pin ? `已切換並鎖定：${tag}` : `正在試聽：${tag}`);

@@ -10,10 +10,10 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.32 規格亂顯示修復', () => {
   it('版號 1.0.32 / 31', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.36');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.37');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 37');
-    expect(g).toContain('versionName "1.0.36"');
+    expect(g).toContain('versionCode 38');
+    expect(g).toContain('versionName "1.0.37"');
   });
 
   it('360RA 不顯示 ALAC：mha1 證據覆蓋舊 ALAC 標籤', () => {

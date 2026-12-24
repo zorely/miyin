@@ -45,6 +45,7 @@ import {
   type ItunesArtistPage,
 } from '@/services/itunes/itunesClient';
 import { convertToTraditionalChars, ensureZhConvertLoaded, zhConvertVersion } from '@/utils/zhConvert';
+import { latestTrackTitle, pickLatestPlayable } from '@/utils/latestSingle';
 
 const route = useRoute();
 const router = useRouter();
@@ -261,12 +262,52 @@ function playSong(song: Song) {
   void player.playQueue(songs.value, idx >= 0 ? idx : 0);
 }
 
-/** 最新單曲「+」：找得到同名可播放曲才加入歌單，找不到明說。 */
-function addLatest() {
-  const name = latest.value?.collectionName.replace(/\s*-\s*Single$/i, '') || '';
-  const hit = songs.value.find(
-    (s) => normalizeMatchText(s.title) === normalizeMatchText(name),
-  );
+const latestResolving = ref(false);
+/**
+ * 1.0.37 最新單曲點擊播放根因：卡片只有 iTunes 資訊、無點擊
+ * 處理，「+」也只查熱門清單同名曲（SNOWMAN 不在熱門清單就
+ * 點了沒反應）。修：卡片可點，先配熱門清單，再以曲名＋歌手
+ * 搜尋可播放曲目配對，播了就展開播放頁；配不到明說。
+ */
+async function resolveLatestSong(): Promise<Song | null> {
+  const name = latestTrackTitle(latest.value?.collectionName || '');
+  if (!name) return null;
+  const artists = [rawName.value, englishName.value, latest.value?.artistName || ''];
+  const local = pickLatestPlayable(songs.value, name, artists);
+  if (local) return local;
+  const queries = [
+    `${name} ${rawName.value}`.trim(),
+    englishName.value ? `${name} ${englishName.value}`.trim() : '',
+    name,
+  ].filter(Boolean);
+  for (const q of queries) {
+    const res = await kugouApi.searchSongs(q, 1, 20).catch(() => null);
+    const hit = res ? pickLatestPlayable(res.songs, name, artists) : null;
+    if (hit) return hit;
+  }
+  return null;
+}
+async function playLatest() {
+  if (!latest.value || latestResolving.value) return;
+  echoSystem.haptic('medium');
+  latestResolving.value = true;
+  try {
+    const hit = await resolveLatestSong();
+    if (!hit) {
+      ui.showToast(t('artist.notPlayable'));
+      return;
+    }
+    const idx = songs.value.findIndex((x) => x.id === hit.id && x.hash === hit.hash);
+    if (idx >= 0) await player.playQueue(songs.value, idx);
+    else await player.playSong(hit);
+    ui.openNowPlaying('cover');
+  } finally {
+    latestResolving.value = false;
+  }
+}
+/** 最新單曲「+」：同一解析路徑，找不到明說。 */
+async function addLatest() {
+  const hit = await resolveLatestSong();
   if (hit) ui.openAddToPlaylist(hit);
   else ui.showToast(t('artist.notPlayable'));
 }
@@ -417,7 +458,13 @@ watch(artistId, () => void bootstrap());
 
       <!-- 最新單曲卡 -->
       <section v-if="show.latestSingle && latest" class="px-5 pt-2" data-artist-latest>
-        <div class="artist-latest-card">
+        <div
+          class="artist-latest-card cursor-pointer"
+          role="button"
+          :aria-label="tc(latest.collectionName)"
+          data-artist-latest-play
+          @click="playLatest"
+        >
           <img
             v-if="latest.artworkUrlHiRes || latest.artworkUrl"
             :src="latest.artworkUrlHiRes || latest.artworkUrl"
@@ -440,12 +487,13 @@ watch(artistId, () => void bootstrap());
               {{ t('common.songsCount', { count: latest.trackCount }) }}
             </div>
           </div>
+          <span v-if="latestResolving" class="text-[12px] text-[var(--text-secondary)] shrink-0">{{ t('common.loading') }}</span>
           <button
             type="button"
             class="artist-add-btn"
             :aria-label="t('song.addToPlaylist')"
             data-artist-latest-add
-            @click="addLatest"
+            @click.stop="addLatest"
           >
             <Icon :icon="iconPlus" class="w-5 h-5" />
           </button>

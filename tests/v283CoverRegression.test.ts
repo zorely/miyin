@@ -57,10 +57,10 @@ describe('迴歸 1：靜態封面墊底門控（心跳＋錯誤退回）', () =>
       'android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCoverPlugin.kt',
     );
     // backdrop reparent 後舊幀不算數。
-    expect(plugin).toContain('backdropMode = enabled\n        // Reparent');
+    expect(plugin).toContain('backdropMode = enabled\n        // 1.0.37');
     // surface 銷毀退回首幀並藏起 overlay。
     expect(plugin).toContain('onSurfaceTextureDestroyed');
-    expect(plugin).toMatch(/onSurfaceTextureDestroyed[\s\S]{0,400}firstFrameRendered = false/);
+    expect(plugin).toMatch(/onSurfaceTextureDestroyed[\s\S]{0,400}retainedSurfaceTexture = surface/);
     // 預載換入不得直接補發就緒（預載從未畫進目前 surface）。
     expect(plugin).not.toContain('firstFrameRendered = incomingFirstFrame');
     expect(plugin).not.toContain('if (firstFrameRendered) emitFirstFrame(owner, src, 0L)\n            } else {');
