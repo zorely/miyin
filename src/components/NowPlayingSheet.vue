@@ -74,6 +74,7 @@ import { resolveArtwork } from '@/services/cover/artwork';
 import AudioBadges from './AudioBadges.vue';
 import AudioAnalysisPanel from './AudioAnalysisPanel.vue';
 import HrBadge from './HrBadge.vue';
+import AppleDigitalMasterMark from './AppleDigitalMasterMark.vue';
 import DolbyAtmosBadge from './DolbyAtmosBadge.vue';
 import MarqueeTitle from './MarqueeTitle.vue';
 import TitleMarkerBadges from './TitleMarkerBadges.vue';
@@ -244,10 +245,12 @@ const currentIsAtmos = computed(() =>
 );
 // Meta-row badges (plain iTunes purchase text only; ADM lives in the
 // title slot) render only when present, so no empty row is left behind.
-const metaBadgesVisible = computed(
-  () =>
-    Boolean(purchaseBadgeLabel(player.currentSong, currentBadgeSpec.value)) &&
-    !hasAppleDigitalMasterEvidence(player.currentSong),
+const metaBadgesVisible = computed(() =>
+  Boolean(purchaseBadgeLabel(player.currentSong, currentBadgeSpec.value)),
+);
+// 1.0.36: [M] 母帶圖標放規格膠囊左邊接規格，歌名後不放 M。
+const currentIsMaster = computed(() =>
+  hasAppleDigitalMasterEvidence(player.currentSong),
 );
 
 // Hide-status-bar setting (v2.8.1): applies while the player is open;
@@ -2774,6 +2777,7 @@ onUnmounted(() => {
                   : 'bg-transparent text-[var(--text-tertiary)]'
             "
             :disabled="!opt.available"
+            :title="!opt.available ? '目前曲目沒有此音質檔位' : undefined"
             @click="selectQualityOption(opt.id)"
           >
             <span>{{ opt.label }}</span>
@@ -3052,7 +3056,8 @@ onUnmounted(() => {
                   </span>
                 </div>
                 <!-- 1.0.31 歌詞頁規格不要膠囊：無背景文字，歌手下左對齊 -->
-                <div v-if="currentSpecLabel" class="flex justify-start mt-0.5">
+                <div v-if="currentSpecLabel" class="flex justify-start items-center gap-1.5 mt-0.5">
+                  <AppleDigitalMasterMark v-if="currentIsMaster" />
                   <span class="text-[11px] font-medium text-white/55 tabular-nums shrink-0" data-np-mini-spec>{{ currentSpecLabel }}</span>
                 </div>
               </div>
@@ -3548,6 +3553,7 @@ onUnmounted(() => {
                   aria-label="切換音質"
                   @click.stop="onSpecLabelTap"
                 >
+                  <AppleDigitalMasterMark v-if="currentIsMaster" />
                   <span class="tabular-nums">{{ currentSpecLabel }}</span>
                 </button>
                 <button
@@ -3952,6 +3958,7 @@ onUnmounted(() => {
                       aria-label="切換音質"
                       @click.stop="onSpecLabelTap"
                     >
+                      <AppleDigitalMasterMark v-if="currentIsMaster" />
                       <span class="tabular-nums">{{ currentSpecLabel }}</span>
                     </button>
                     <button
@@ -6071,5 +6078,66 @@ onUnmounted(() => {
   border-radius: 0;
   top: 6px;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+</style>
+
+<style>
+/* ===== 1.0.36 版面三項 =====
+   1) 模糊從專輯封面底部才開始：方形模式流體模糊背景遮罩到封面
+      下緣以下才淡入（封面本體與上方保持清晰、無模糊覆蓋）；
+      沉浸模式銳利封面不再中段 mask 淡出，整張封面清晰，模糊
+      延伸層只在封面下緣以下可見。
+   2) 即時歌詞上移一點點（方形封面歌詞 -6px、沉浸即時歌詞收緊）。
+   3) 頂部按鈕上移一點點（安全區下留白歸零、把手列收矮）。 */
+.np-content {
+  padding-top: calc(var(--safe-top) + 0px);
+}
+.np-handle-area {
+  height: 32px;
+}
+[data-np-fluid-bg] {
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    transparent calc(var(--safe-top, 0px) + 40px + min(calc(100vw - 40px), 56dvh)),
+    #000 calc(var(--safe-top, 0px) + 96px + min(calc(100vw - 40px), 56dvh))
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    transparent calc(var(--safe-top, 0px) + 40px + min(calc(100vw - 40px), 56dvh)),
+    #000 calc(var(--safe-top, 0px) + 96px + min(calc(100vw - 40px), 56dvh))
+  );
+}
+.np-static-poster-art,
+.np-content.is-immersive .np-shared-artwork .art-layer {
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 100%);
+}
+.np-static-poster-ext {
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    transparent min(100vw, 68dvh),
+    #000 calc(min(100vw, 68dvh) + 56px)
+  );
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0,
+    transparent min(100vw, 68dvh),
+    #000 calc(min(100vw, 68dvh) + 56px)
+  );
+}
+.np-content:not(.is-immersive) .np-cover-lyrics {
+  margin-top: -6px;
+}
+.np-content.is-immersive .np-live-lyric {
+  margin-top: 6px;
+}
+/* 歌詞頁鋪滿紅圈區：標題列下方到控制區上方，不再上下大片空白
+   （原 padding-top safe+132 / bottom safe+196 共預留 328px）。 */
+.np-content.is-lyrics-mode .np-pane-lyrics {
+  padding-top: calc(var(--safe-top, 0px) + 92px);
+  padding-bottom: calc(var(--safe-bottom, 0px) + 164px);
 }
 </style>

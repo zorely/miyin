@@ -85,8 +85,8 @@ export function resolveCanvasLyricMetrics(options: {
     mainFontSize = Math.round(basePx * 0.84 * 10) / 10;
     transFontSize = Math.max(11.5, Math.round(mainFontSize * 0.62 * 10) / 10);
   } else if (options.centered) {
-    const vhBase = Math.max(22, Math.min(38, Math.round(vh * 0.058)));
-    mainFontSize = Math.max(basePx, Math.min(44, vhBase + (basePx - 24)));
+    const vhBase = Math.max(22, Math.min(34, Math.round(vh * 0.05)));
+    mainFontSize = Math.max(basePx, Math.min(40, vhBase + (basePx - 24)));
     transFontSize = Math.max(13, Math.round(mainFontSize * 0.56));
   }
 
@@ -95,7 +95,7 @@ export function resolveCanvasLyricMetrics(options: {
   const romaFontSize = Math.max(11.5, Math.round((transFontSize - 1) * 10) / 10);
   const romaLineHeight = Math.round(romaFontSize * 1.38);
   const transLineHeight = Math.round(transFontSize * 1.42);
-  const lineGap = options.compact ? 20 : 28;
+  const lineGap = options.compact ? 16 : 18;
   const padX = options.compact ? (options.centered ? 20 : 18) : options.centered ? 32 : 26;
   const anchorRatio = options.compact && options.centered ? 0.44 : options.centered ? 0.42 : options.compact ? 0.38 : 0.32;
 
@@ -106,7 +106,7 @@ export function resolveCanvasLyricMetrics(options: {
     romaFontSize,
     romaLineHeight,
     romaFont: `500 ${romaFontSize}px ${SYSTEM_FONT_FAMILY}`,
-    romaGap: 4,
+    romaGap: 2,
     transFontSize,
     transLineHeight,
     transFont: `500 ${transFontSize}px ${SYSTEM_FONT_FAMILY}`,
@@ -370,9 +370,11 @@ export function getTargetLineAlpha(
   if (index === activeIndex) return 1;
   if (userScrolling) return 0.72;
   const diff = Math.abs(index - activeIndex);
-  if (diff === 1) return 0.48;
-  if (diff === 2) return 0.28;
-  return 0.16;
+  // 1.0.36: 歌詞鋪滿標題與控制區之間，遠行仍可讀、不留上下大片空白。
+  if (diff === 1) return 0.62;
+  if (diff === 2) return 0.45;
+  if (diff === 3) return 0.32;
+  return 0.22;
 }
 
 /**
@@ -546,14 +548,12 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
     const blurPx =
       params.distanceBlur && !params.userScrolling && activeIndex >= 0
         ? lineDistance >= 4
-          ? 3.6
+          ? 2
           : lineDistance === 3
-            ? 2.6
+            ? 1.4
             : lineDistance === 2
-              ? 1.6
-              : lineDistance === 1
-                ? 0.8
-                : 0
+              ? 0.8
+              : 0
         : 0;
     if (blurPx > 0 && 'filter' in ctx) {
       try {

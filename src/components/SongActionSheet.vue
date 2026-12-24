@@ -37,6 +37,8 @@ import { useConnectStore } from '@/services/sync/meluneConnectService';
 import { useI18n, type I18nKey } from '@/i18n';
 import { getLocalFileUri, isLocalSong, visibleCoverUrlFor } from '@/services/playback/localOfflineGuard';
 import ItunesMetaSheet from './ItunesMetaSheet.vue';
+import AppleDigitalMasterMark from './AppleDigitalMasterMark.vue';
+import { hasAppleDigitalMasterEvidence, purchaseBadgeLabel } from '@/services/playback/hiResBadge';
 import {
   isrcSourceLabel,
   resolveIsrc,
@@ -90,6 +92,12 @@ async function pushSongNextToRemote() {
 }
 
 const song = computed(() => ui.actionSheetSong);
+// 1.0.36 資訊頁：[M] 母帶放大圖標+文字；iTunes 已購只顯示一次
+// 文字，不顯示購買人/購買日期（tag 值永不讀出）。
+const songIsMaster = computed(() => hasAppleDigitalMasterEvidence(song.value));
+const songPurchaseLabel = computed(() =>
+  purchaseBadgeLabel(song.value, song.value),
+);
 const playlistCtx = computed(() => ui.actionSheetContext);
 const canRemoveFromPlaylist = computed(() =>
   Boolean(playlistCtx.value?.isOwner && playlistCtx.value.listId && song.value?.fileId),
@@ -512,6 +520,27 @@ async function openExternalTagEditor() {
               >
                 <Icon :icon="iconX" class="w-4 h-4" />
               </button>
+            </div>
+
+            <!-- 1.0.36 母帶/iTunes 已購資訊列 -->
+            <div
+              v-if="songIsMaster || songPurchaseLabel"
+              class="rounded-[20px] bg-[var(--bg-card)] border border-[var(--hairline)] px-4 py-3 shadow-xs"
+              data-song-master-info
+            >
+              <div v-if="songIsMaster" class="flex items-center gap-3">
+                <AppleDigitalMasterMark size="lg" />
+                <span class="text-[14px] font-semibold text-[var(--text-primary)]">Apple Digital Master</span>
+              </div>
+              <div
+                v-if="songPurchaseLabel"
+                class="flex items-center justify-between gap-3"
+                :class="songIsMaster ? 'mt-2.5' : ''"
+                data-song-itunes-purchase
+              >
+                <span class="text-[13px] font-semibold text-[var(--text-secondary)]">來源</span>
+                <span class="text-[13px] font-semibold text-[var(--text-primary)]">{{ songPurchaseLabel }}</span>
+              </div>
             </div>
 
             <!-- 1.0.33 ISRC 資訊列：有值才顯示（來源標示），查不到留空 -->

@@ -126,8 +126,9 @@ export function songTitleMarkers(
 export function hasAppleDigitalMasterEvidence(
   song?: PurchaseEvidenceLike | null,
 ): boolean {
-  // 明確檔案標記，或使用者命名 [M] 標記（v2.8.1 第 18 條）。
-  return Boolean(song?.isAppleDigitalMaster) || songTitleMarkers(song).appleMaster;
+  // 1.0.36 使用者定版：有 [M] 才標母帶。iTunes 已購 / ADM 原子本身
+  // 不推母帶（已購 AAC 只顯示「iTunes 購買」）。
+  return songTitleMarkers(song).appleMaster;
 }
 
 /**
@@ -140,9 +141,8 @@ export function titleBadgeKind(
   spec?: AudioSpecLike | null,
   song?: PurchaseEvidenceLike | null,
 ): TitleBadgeKind | null {
-  // [M] 命名標記以標記為準顯示 Apple Master，即使不是 AAC 也顯示。
-  if (songTitleMarkers(song).appleMaster) return 'master';
-  if (hasAppleDigitalMasterEvidence(song)) return 'adm';
+  // 1.0.36: 母帶不在歌名後顯示，改放規格膠囊左邊（使用者圖標）；
+  // 歌名後只留 HR / HiFi / AAC。
   const quality = qualityBadgeKind(spec);
   if (quality) return quality;
   if (isAacCodec(spec?.codec)) return 'aac';
@@ -216,7 +216,6 @@ export function purchaseBadgeLabel(
   if (!song) return null;
   // 只有 iTunes AAC 才顯示購買標籤；ALAC 等其他格式不顯示。
   if (!isAacCodec(spec?.codec)) return null;
-  if (song.isAppleDigitalMaster) return 'Apple Digital Master';
   if (song.isItunesPurchase) return 'iTunes 購買';
   return null;
 }

@@ -324,7 +324,7 @@ pub struct ItunesMarkers {
 /// (apID/ownr) are matched by type only — their values are never read,
 /// returned, logged, or uploaded.
 const ITUNES_PURCHASE_ATOMS: [&[u8; 4]; 7] = [
-    b"cnID", b"atID", b"plID", b"sfID", b"apID", b"akID", b"purd",
+    b"cnID", b"atID", b"plID", b"sfID", b"apID", b"akID", b"purd", b"ownr",
 ];
 
 fn mp4_box_header(bytes: &[u8], pos: usize, end: usize) -> Option<(usize, usize, [u8; 4])> {

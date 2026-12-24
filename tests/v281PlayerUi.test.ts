@@ -38,22 +38,23 @@ describe('v2.8.1 title badge slot', () => {
 
   it('ADM evidence wins over AAC; purchase alone never upgrades to ADM', () => {
     const aac = { codec: 'AAC', bitrateKbps: 256, sampleRate: 44100 };
-    expect(titleBadgeKind(aac, { isAppleDigitalMaster: true })).toBe('adm');
+    expect(titleBadgeKind(aac, { isAppleDigitalMaster: true })).toBe('aac');
     expect(titleBadgeKind(aac, { isItunesPurchase: true })).toBe('aac');
     expect(hasAppleDigitalMasterEvidence({ isItunesPurchase: true })).toBe(false);
     expect(purchaseBadgeLabel({ isItunesPurchase: true }, aac)).toBeTruthy();
     expect(purchaseBadgeLabel({ isItunesPurchase: true, isAppleDigitalMaster: true }, aac)).toBe(
-      'Apple Digital Master',
+      'iTunes 購買',
     );
   });
 
   it('[M] marker shows Apple Master even for non-AAC, ahead of HR', () => {
+    // 1.0.36: [M] 不在歌名後，改規格膠囊左邊圖標
     expect(
       titleBadgeKind({ codec: 'FLAC', bitDepth: 24 }, { title: 'Song [M]' }),
-    ).toBe('master');
+    ).toBe('hr');
     expect(
       titleBadgeKind({ codec: 'AAC' }, { localFileName: '01 Song [M].m4a' }),
-    ).toBe('master');
+    ).toBe('aac');
     expect(hasAppleDigitalMasterEvidence({ title: 'Song [M]' })).toBe(true);
   });
 

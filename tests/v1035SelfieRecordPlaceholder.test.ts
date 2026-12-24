@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
-describe('1.0.35 錄製佔位圖修復', () => {
+describe('1.0.36 錄製佔位圖修復', () => {
   const s = read('src/components/SelfieSingOverlay.vue');
-  it('版號 1.0.35 / versionCode 36', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.35');
-    expect(read('android/app/build.gradle')).toContain('versionName "1.0.35"');
-    expect(read('android/app/build.gradle')).toContain('versionCode 36');
+  it('版號 1.0.36 / versionCode 37', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.36');
+    expect(read('android/app/build.gradle')).toContain('versionName "1.0.36"');
+    expect(read('android/app/build.gradle')).toContain('versionCode 37');
   });
   it('mime 存獨立變數，onstop 用它標 blob，recorder 在 onstop 內才清', () => {
     expect(s).toContain('let recordMimeType =');

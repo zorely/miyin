@@ -77,8 +77,9 @@ describe('第 6 條：規格小標籤只留規格', () => {
     expect(src).not.toContain('kind="lossless"');
     expect(src).not.toContain('currentIsLossless');
     const pillIdx = src.indexOf('data-np-spec-label');
-    expect(src.slice(pillIdx, pillIdx + 220)).toContain('{{ currentSpecLabel }}');
-    expect(src.slice(pillIdx, pillIdx + 220)).not.toContain('HrBadge');
+    expect(src.slice(pillIdx, pillIdx + 320)).toContain('{{ currentSpecLabel }}');
+    expect(src.slice(pillIdx, pillIdx + 320)).toContain('AppleDigitalMasterMark');
+    expect(src.slice(pillIdx, pillIdx + 320)).not.toContain('HrBadge');
   });
 });
 

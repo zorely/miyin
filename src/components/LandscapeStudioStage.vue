@@ -44,6 +44,7 @@ import MotionCover from './MotionCover.vue';
 import { MOTION_COVER_PRIORITY } from '@/utils/motionCover';
 import AudioBadges from './AudioBadges.vue';
 import DolbyAtmosBadge from './DolbyAtmosBadge.vue';
+import AppleDigitalMasterMark from './AppleDigitalMasterMark.vue';
 import MarqueeTitle from './MarqueeTitle.vue';
 import TitleMarkerBadges from './TitleMarkerBadges.vue';
 import {
@@ -634,10 +635,11 @@ const currentSpecLines = computed(() => {
 const currentIsAtmos = computed(() =>
   Boolean(atmosBadgeLabel(player.currentSong, player.displayAudioSpec)),
 );
-const hasPurchaseBadge = computed(
-  () =>
-    Boolean(purchaseBadgeLabel(player.currentSong, player.displayAudioSpec)) &&
-    !hasAppleDigitalMasterEvidence(player.currentSong),
+const hasPurchaseBadge = computed(() =>
+  Boolean(purchaseBadgeLabel(player.currentSong, player.displayAudioSpec)),
+);
+const currentIsMaster = computed(() =>
+  hasAppleDigitalMasterEvidence(player.currentSong),
 );
 // v2.6.2: badges only, no spec text on playback surfaces. Special
 // source tags (song effects, trial clips…) still show beside the
@@ -1047,6 +1049,7 @@ onUnmounted(() => {
                 aria-label="切換音質"
                 @click="emit('spec-tap')"
               >
+                <AppleDigitalMasterMark v-if="currentIsMaster" />
                 <span v-for="line in currentSpecLines" :key="line" class="ls-spec-row tabular-nums">{{ line }}</span>
               </button>
               <button

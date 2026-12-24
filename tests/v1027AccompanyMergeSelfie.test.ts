@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.27 伴奏合併/錄播逐字/保存相冊/1080P隱藏控制', () => {
   it('版號 1.0.32 / 29', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.35');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.36');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 36');
-    expect(g).toContain('versionName "1.0.35"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.35');
+    expect(g).toContain('versionCode 37');
+    expect(g).toContain('versionName "1.0.36"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.36');
   });
   it('伴奏與話筒共用狀態，沿用既有 accompany 不另寫', () => {
     const player = read('src/stores/player.ts');

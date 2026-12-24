@@ -212,6 +212,7 @@ class Mp4AudioProbeTest {
         ilst.write(atom("sfID", dataAtom(21, u32(143441))))
         ilst.write(atom("apID", dataAtom(1, "test-account@example.invalid".toByteArray(StandardCharsets.UTF_8))))
         ilst.write(atom("purd", dataAtom(1, "2024-01-15 12:00:00".toByteArray(StandardCharsets.UTF_8))))
+        ilst.write(atom("ownr", dataAtom(1, "Test Owner".toByteArray(StandardCharsets.UTF_8))))
         val probe = LocalAudioTagParser.probeMp4Audio(
             mp4(sampleEntry("mp4a", 2, 16, 44_100, ByteArray(0)), ilst.toByteArray()),
         )

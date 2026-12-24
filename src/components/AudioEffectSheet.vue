@@ -32,6 +32,7 @@ import { useUiStore } from '@/stores/ui';
 import { useNetworkStore } from '@/stores/network';
 import { resolveEffectiveLocale, useI18n } from '@/i18n';
 import { formatOutputSpecLabel, formatQualityPillLabel } from '@/services/playback/hiResBadge';
+import { isLocalSong } from '@/services/playback/localOfflineGuard';
 import { useDraggableSheet } from '@/composables/useDraggableSheet';
 import { echoSystem } from '@/native/echoSystem';
 import {
@@ -124,14 +125,19 @@ const activeOutputSpecText = computed(() =>
 );
 
 function isQualityAvailableForCurrentSong(q: AudioQuality): boolean {
-  if (!player.currentSong) return true;
+  // Grey only tiers the catalog truly lacks. Local tracks / unknown
+  // catalog: preference is always selectable (applies to online tracks).
+  if (!player.currentSong || isLocalSong(player.currentSong)) return true;
   const avail = player.availableQualities;
   if (!avail || avail.length === 0) return true;
   return avail.includes(q);
 }
 
 function selectQuality(q: AudioQuality) {
-  if (!isQualityAvailableForCurrentSong(q)) return;
+  if (!isQualityAvailableForCurrentSong(q)) {
+    ui.showToast('目前曲目沒有此音質檔位', 2600);
+    return;
+  }
   echoSystem.haptic('selection');
   player.selectQualityForCurrentTrack(q);
 }
@@ -620,6 +626,7 @@ watch(
                     :key="opt.id"
                     type="button"
                     :disabled="!isQualityAvailableForCurrentSong(opt.id)"
+                    :title="!isQualityAvailableForCurrentSong(opt.id) ? '目前曲目沒有此音質檔位' : undefined"
                     :data-quality-option="opt.id"
                     :data-quality-unavailable="!isQualityAvailableForCurrentSong(opt.id) ? 'true' : undefined"
                     class="min-h-[40px] py-1 px-1 rounded-[11px] border transition-colors flex flex-col items-center justify-center leading-tight"

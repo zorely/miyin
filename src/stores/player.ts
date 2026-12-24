@@ -25,7 +25,6 @@ import {
   isDirectAudioUri,
   isLanNasAudioUri,
   isLocalAudioUri,
-  qualitiesUpTo,
   resolvePlayableStream,
 } from '@/services/playback/urlResolver';
 import {
@@ -1131,9 +1130,29 @@ export const usePlayerStore = defineStore('player', () => {
 
   let qualitySwitchSuppressWatch = false;
 
+  let pendingQualityReload: AudioQuality | null = null;
+  let pendingQualityTimer: ReturnType<typeof setTimeout> | null = null;
+
   function triggerLiveQualityReload(nextQ: AudioQuality) {
     const song = currentSong.value;
-    if (!song || trackSeq <= 0 || isResolving.value) return;
+    if (!song || trackSeq <= 0) return;
+    if (isResolving.value) {
+      // Tap during resolve used to vanish silently; queue it and retry
+      // once the in-flight load settles (same track only).
+      pendingQualityReload = nextQ;
+      const seqAtTap = trackSeq;
+      if (pendingQualityTimer) clearTimeout(pendingQualityTimer);
+      pendingQualityTimer = setTimeout(() => {
+        pendingQualityTimer = null;
+        const pending = pendingQualityReload;
+        pendingQualityReload = null;
+        if (pending && trackSeq === seqAtTap && currentSong.value === song) {
+          triggerLiveQualityReload(pending);
+        }
+      }, 700);
+      useUiStore().showToast(`已設為優先${formatQualityShortName(nextQ)}，載入完成後切換`);
+      return;
+    }
     if (activeSongEffectId.value !== 'off') {
       useUiStore().showToast(`已設為優先${formatQualityShortName(nextQ)}（切回原聲後生效）`);
       return;
@@ -1147,7 +1166,13 @@ export const usePlayerStore = defineStore('player', () => {
       overrideQuality: nextQ,
       isRecovery: true,
     }).then((ok) => {
-      if (!ok) return;
+      if (!ok) {
+        useUiStore().showToast(
+          `音質切換失敗：${formatQualityShortName(nextQ)}未能下發，偏好已保留`,
+          3400,
+        );
+        return;
+      }
       const actualQ = activeStreamQuality.value || nextQ;
       const actualRank = QUALITY_RANK_MAP[actualQ] || 1;
       const targetRank = QUALITY_RANK_MAP[nextQ] || 1;
@@ -1164,27 +1189,36 @@ export const usePlayerStore = defineStore('player', () => {
   }
 
   function selectQualityForCurrentTrack(nextQ: AudioQuality) {
-    const avail = availableQualities.value;
-    if (currentSong.value && avail.length > 0 && !avail.includes(nextQ)) {
-      useUiStore().showToast(
-        qualityCapReason.value || `當前曲目/音源不支援${formatQualityShortName(nextQ)}`,
-        2600,
-      );
-      return false;
-    }
+    // 1.0.36: availableQualities only greys catalog-missing tiers in the
+    // UI; it must never block setting the preference (settings page is a
+    // global preference, and a VIP/plugin retry may succeed later).
     const prevQ = settingsStore.quality;
     if (prevQ !== nextQ) {
       qualitySwitchSuppressWatch = true;
       settingsStore.quality = nextQ;
       qualitySwitchSuppressWatch = false;
+    }
+    const song = currentSong.value;
+    if (!song) {
+      useUiStore().showToast(`已設為優先${formatQualityShortName(nextQ)}`);
+      return true;
+    }
+    if (isLocalSong(song)) {
+      useUiStore().showToast(
+        `已設為優先${formatQualityShortName(nextQ)}（本地曲目播放原始音質）`,
+      );
+      return true;
+    }
+    if (prevQ !== nextQ) {
       triggerLiveQualityReload(nextQ);
       return true;
     }
     // Same preference tapped while actual stream is lower -> force re-resolve for current track!
-    if (currentSong.value && activeStreamQuality.value && activeStreamQuality.value !== nextQ) {
+    if (activeStreamQuality.value && activeStreamQuality.value !== nextQ) {
       triggerLiveQualityReload(nextQ);
       return true;
     }
+    useUiStore().showToast(`目前已是${formatQualityShortName(nextQ)}`);
     return true;
   }
 
@@ -2393,7 +2427,13 @@ export const usePlayerStore = defineStore('player', () => {
       const priv = await kugouApi.getSongPrivilegeLite(song.hash, song.albumId);
       if (expectedSeq !== trackSeq) return;
       const hashes = extractQualityHashesFromPrivilege(priv?.body, song);
-      availableQualities.value = extractAvailableQualities(hashes);
+      const firstRec = Array.isArray(priv?.body?.data) ? priv.body.data[0] : priv?.body?.data;
+      const catalogKnown =
+        (Array.isArray(firstRec?.relate_goods) && firstRec.relate_goods.length > 0) ||
+        (Array.isArray(priv?.body?.quality_vip?.[0]?.qualities) &&
+          priv.body.quality_vip[0].qualities.length > 0);
+      const catalog = extractAvailableQualities(hashes);
+      availableQualities.value = catalogKnown || catalog.length > 1 ? catalog : [];
     } catch {
       // non-fatal
     }
@@ -3584,8 +3624,8 @@ export const usePlayerStore = defineStore('player', () => {
         sourceTag: tag,
         headers: resolved.headers,
         quality: capQ,
-        availableQualities: qualitiesUpTo(capQ),
-        qualityCapReason: `當前為手動切源「${tag}」 · 最高支援 ${formatQualityShortName(capQ)}`,
+        availableQualities: ['128', '320', 'flac', 'high'] as AudioQuality[],
+        qualityCapReason: `當前為手動切源「${tag}」 · 目前實播 ${formatQualityShortName(capQ)}，可選其他音質重試`,
       });
     } else {
       await playSong(song);

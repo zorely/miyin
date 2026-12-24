@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.5 批次', () => {
   it('版號 1.0.10 / versionCode 13', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.35');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.36');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.35"');
-    expect(gradle).toContain('versionCode 36');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.35');
+    expect(gradle).toContain('versionName "1.0.36"');
+    expect(gradle).toContain('versionCode 37');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.36');
   });
 
   it('系統啟動單音符刪除，啟動頁彩虹雙音符，上游圖形全清', () => {
@@ -79,8 +79,8 @@ describe('1.0.5 橫屏 Apple 參考排版', () => {
   });
   it('歌詞當前句清晰、其他距離模糊淡出', () => {
     const engine = read('src/utils/lyricCanvasEngine.ts');
-    expect(engine).toContain('lineDistance === 1');
-    expect(engine).toContain('? 3.6');
+    expect(engine).toContain('lineDistance === 2');
+    expect(engine).toContain('? 2');
   });
 });
 

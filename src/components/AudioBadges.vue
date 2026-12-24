@@ -4,7 +4,6 @@ import {
   atmosBadgeLabel,
   formatAudioSpecLabel,
   formatSpecLineLabel,
-  hasAppleDigitalMasterEvidence,
   isHiResSpec,
   purchaseBadgeLabel,
   ra360BadgeLabel,
@@ -68,9 +67,7 @@ const qualityKind = computed(() =>
 // Purchase text only for a plain iTunes purchase; ADM is carried by
 // its title-slot badge above, so the two never duplicate.
 const purchaseLabel = computed(() =>
-  props.hidePurchase || hasAppleDigitalMasterEvidence(props.song)
-    ? null
-    : purchaseBadgeLabel(props.song, props.spec),
+  props.hidePurchase ? null : purchaseBadgeLabel(props.song, props.spec),
 );
 const atmosLabel = computed(() => (props.hideAtmos ? null : atmosBadgeLabel(props.song, props.spec)));
 // MPEG-H (360RA): self-drawn text like the purchase label, only with

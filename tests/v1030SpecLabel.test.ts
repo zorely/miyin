@@ -10,10 +10,10 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.32 規格亂顯示修復', () => {
   it('版號 1.0.32 / 31', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.35');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.36');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 36');
-    expect(g).toContain('versionName "1.0.35"');
+    expect(g).toContain('versionCode 37');
+    expect(g).toContain('versionName "1.0.36"');
   });
 
   it('360RA 不顯示 ALAC：mha1 證據覆蓋舊 ALAC 標籤', () => {
@@ -60,7 +60,7 @@ describe('1.0.32 規格亂顯示修復', () => {
     const specIdx = s.indexOf('data-np-mini-spec');
     expect(specIdx).toBeGreaterThan(artistIdx);
     expect(s).toContain('歌詞頁規格不要膠囊');
-    expect(s).toContain('flex justify-start mt-0.5');
+    expect(s).toContain('flex justify-start items-center gap-1.5 mt-0.5');
   });
 
   it('原生 is360Ra 橋接與播放探測補全', () => {

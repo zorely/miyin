@@ -26,6 +26,10 @@ export interface ResolvedStream {
 
 const ORDERED_QUALITIES: readonly AudioQuality[] = ['128', '320', 'flac', 'high'];
 
+export function allQualities(): AudioQuality[] {
+  return [...ORDERED_QUALITIES];
+}
+
 export function qualitiesUpTo(maxQuality: AudioQuality): AudioQuality[] {
   const idx = ORDERED_QUALITIES.indexOf(maxQuality);
   if (idx < 0) return ['128'];
@@ -635,8 +639,8 @@ export async function resolvePlayableStream(
           ...resolvedExt,
           isUnblocked: true,
           cacheKey: buildAudioCacheKey(song, resolvedExt.quality, resolvedExt.sourceTag, true),
-          availableQualities: qualitiesUpTo(resolvedExt.quality),
-          qualityCapReason: `目前為鎖定音源「${resolvedExt.sourceTag || '擴充套件音源'}」 · 最高支援 ${formatQualityShortName(resolvedExt.quality)}`,
+          availableQualities: allQualities(),
+          qualityCapReason: `目前為鎖定音源「${resolvedExt.sourceTag || '擴充套件音源'}」 · 目前實播 ${formatQualityShortName(resolvedExt.quality)}，可選其他音質重試`,
         };
         setCachedResolvedStream(song, preferredQuality, res);
         return res;
@@ -665,8 +669,8 @@ export async function resolvePlayableStream(
         ...originResolved,
         isUnblocked: true,
         cacheKey: buildAudioCacheKey(song, originResolved.quality, originResolved.sourceTag, true),
-        availableQualities: qualitiesUpTo(originResolved.quality),
-        qualityCapReason: `目前為「${originResolved.sourceTag || '擴充套件音源'}」 · 最高支援 ${formatQualityShortName(originResolved.quality)}`,
+        availableQualities: allQualities(),
+        qualityCapReason: `目前為「${originResolved.sourceTag || '擴充套件音源'}」 · 目前實播 ${formatQualityShortName(originResolved.quality)}，可選其他音質重試`,
       };
       setCachedResolvedStream(song, preferredQuality, res);
       return res;
@@ -686,8 +690,8 @@ export async function resolvePlayableStream(
           ...preResolved,
           isUnblocked: true,
           cacheKey: buildAudioCacheKey(song, preResolved.quality, preResolved.sourceTag, true),
-          availableQualities: qualitiesUpTo(preResolved.quality),
-          qualityCapReason: `目前為「${preResolved.sourceTag || '擴充套件音源'}」 · 最高支援 ${formatQualityShortName(preResolved.quality)}`,
+          availableQualities: allQualities(),
+          qualityCapReason: `目前為「${preResolved.sourceTag || '擴充套件音源'}」 · 目前實播 ${formatQualityShortName(preResolved.quality)}，可選其他音質重試`,
         };
         setCachedResolvedStream(song, preferredQuality, res);
         return res;
@@ -699,6 +703,9 @@ export async function resolvePlayableStream(
   // Never blindly skip official probes on `song.isGray` — KuGou Concept Edition allows
   // favorited no-copyright tracks to unlock natively via `ppage_id=356753938`!
   let fallbackTrial: ResolvedStream | null = null;
+  // 1.0.36: official stream below the requested tier is only a fallback;
+  // external resolvers get a chance at the requested tier first.
+  let officialBelowDesired: ResolvedStream | null = null;
   const skipOfficialRetries = forcePluginFallback;
 
   if (song.hash && !skipOfficialRetries) {
@@ -710,12 +717,17 @@ export async function resolvePlayableStream(
     };
 
     let privResolved = false;
+    let privCatalogKnown = false;
     let catalogHash = song.hash;
     try {
       const priv = await kugouApi.getSongPrivilegeLite(catalogHash, song.albumId);
       if (priv?.body) {
         const firstRec = Array.isArray(priv.body?.data) ? priv.body.data[0] : priv.body?.data;
         const goods = Array.isArray(firstRec?.relate_goods) ? firstRec.relate_goods : [];
+        const qVip = Array.isArray(priv.body?.quality_vip?.[0]?.qualities)
+          ? priv.body.quality_vip[0].qualities
+          : [];
+        privCatalogKnown = goods.length > 0 || qVip.length > 0;
         // EchoMusic mediastore _errno=6 re-discovery: probe tracker once with album_audio_id to recover moved hash
         if (Number(firstRec?._errno) === 6 && goods.length === 0) {
           try {
@@ -730,6 +742,13 @@ export async function resolvePlayableStream(
               const refreshedPriv = await kugouApi.getSongPrivilegeLite(catalogHash, song.albumId);
               if (refreshedPriv?.body) {
                 hashes = extractQualityHashesFromPrivilege(refreshedPriv.body, { ...song, hash: catalogHash });
+                const rFirst = Array.isArray(refreshedPriv.body?.data)
+                  ? refreshedPriv.body.data[0]
+                  : refreshedPriv.body?.data;
+                privCatalogKnown =
+                  (Array.isArray(rFirst?.relate_goods) && rFirst.relate_goods.length > 0) ||
+                  (Array.isArray(refreshedPriv.body?.quality_vip?.[0]?.qualities) &&
+                    refreshedPriv.body.quality_vip[0].qualities.length > 0);
                 privResolved = true;
               }
             } else if (
@@ -744,7 +763,7 @@ export async function resolvePlayableStream(
                 sourceTag: verified.sourceTag,
                 isUnblocked: false,
                 cacheKey: buildAudioCacheKey(song, verified.quality, verified.sourceTag, false),
-                availableQualities: [verified.quality],
+                availableQualities: allQualities(),
               };
               setCachedResolvedStream(song, preferredQuality, recoveredStream);
               return recoveredStream;
@@ -761,7 +780,17 @@ export async function resolvePlayableStream(
     } catch {
       // non-fatal
     }
-    const availableQualities = privResolved ? extractAvailableQualities(hashes) : undefined;
+    // availableQualities = catalog tiers that exist (grey only those the
+    // catalog truly lacks). Unknown catalog -> all tiers selectable; a
+    // tier the account cannot obtain yet (VIP) stays selectable so the
+    // preference can be set / retried instead of being greyed forever.
+    const catalogQualities = extractAvailableQualities(hashes);
+    const availableQualities =
+      privResolved && privCatalogKnown
+        ? catalogQualities
+        : catalogQualities.length > 1
+          ? catalogQualities
+          : allQualities();
 
     const attempts: Array<{ hash: string; quality: string; useNew?: boolean; label: AudioQuality }> = [];
     const seen = new Set<string>();
@@ -804,35 +833,27 @@ export async function resolvePlayableStream(
     const urlMetaOpts = { albumId: song.albumId, albumAudioId: song.mixSongId };
     const desiredRank = QUALITY_TIER_RANK[preferredQuality] || 1;
     let bestOfficial: ResolvedStream | null = null;
-    const probedTiers = new Set<AudioQuality>();
     let sawBuyReject = false;
 
     const finalizeOfficialQualities = (winner: ResolvedStream): ResolvedStream => {
       const winRank = QUALITY_TIER_RANK[winner.quality] || 1;
-      const baseList = availableQualities?.length
-        ? Array.from(new Set<AudioQuality>([...availableQualities, winner.quality]))
-        : qualitiesUpTo(winner.quality);
-      // Prune higher tiers that were actually probed and rejected/unavailable for this account+track
-      const honestAvail = baseList.filter((q) => {
-        const r = QUALITY_TIER_RANK[q] || 1;
-        if (r <= winRank) return true;
-        return !probedTiers.has(q);
-      });
+      const baseList = Array.from(
+        new Set<AudioQuality>([...availableQualities, winner.quality]),
+      ).sort((a, b) => (QUALITY_TIER_RANK[a] || 1) - (QUALITY_TIER_RANK[b] || 1));
       let capReason: string | undefined;
       if (winRank < desiredRank) {
         capReason = sawBuyReject
-          ? `該曲高音質需 VIP / 單曲權限 · 目前帳號最高可播 ${formatQualityShortName(winner.quality)}`
-          : `目前曲目實測最高下發 ${formatQualityShortName(winner.quality)}`;
+          ? `該曲${formatQualityShortName(preferredQuality)}需 VIP / 單曲權限 · 目前實播 ${formatQualityShortName(winner.quality)}，偏好已保留`
+          : `官方目前只下發 ${formatQualityShortName(winner.quality)} · 偏好已保留，可換源或稍後重試`;
       }
       return {
         ...winner,
-        availableQualities: honestAvail.length ? honestAvail : [winner.quality],
+        availableQualities: baseList,
         qualityCapReason: capReason,
       };
     };
 
     for (const attempt of attempts) {
-      probedTiers.add(attempt.label);
       try {
         const res = attempt.useNew
           ? await kugouApi.getSongUrlNew(attempt.hash, attempt.quality, { albumAudioId: song.mixSongId })
@@ -850,9 +871,9 @@ export async function resolvePlayableStream(
 
         const verified = formatVerifiedQualityTag(res?.body, attempt.label, chosenUrl, song.duration);
         const trial = isTrialSnippet(res?.body, song.duration, verified.quality, chosenUrl);
-        const effectiveAvail = availableQualities?.length
-          ? Array.from(new Set<AudioQuality>([...availableQualities, verified.quality]))
-          : undefined;
+        const effectiveAvail = Array.from(
+          new Set<AudioQuality>([...availableQualities, verified.quality]),
+        );
         const candidate: ResolvedStream = {
           url: chosenUrl,
           quality: verified.quality,
@@ -880,6 +901,13 @@ export async function resolvePlayableStream(
               .some((rem) => (QUALITY_TIER_RANK[rem.label] || 1) > candRank);
           if (!remainingBetter) {
             const finalized = finalizeOfficialQualities(bestOfficial);
+            if (
+              (QUALITY_TIER_RANK[finalized.quality] || 1) < desiredRank &&
+              enablePluginFallback
+            ) {
+              officialBelowDesired = finalized;
+              break;
+            }
             setCachedResolvedStream(song, preferredQuality, finalized);
             return finalized;
           }
@@ -889,16 +917,24 @@ export async function resolvePlayableStream(
       }
     }
 
-    if (bestOfficial) {
+    if (bestOfficial && !officialBelowDesired) {
       const finalized = finalizeOfficialQualities(bestOfficial);
-      setCachedResolvedStream(song, preferredQuality, finalized);
-      return finalized;
+      if (
+        (QUALITY_TIER_RANK[finalized.quality] || 1) < desiredRank &&
+        enablePluginFallback
+      ) {
+        officialBelowDesired = finalized;
+      } else {
+        setCachedResolvedStream(song, preferredQuality, finalized);
+        return finalized;
+      }
     }
 
     // 1b. KuGou Concept Edition Official Favorite-Page Unlock (`ppage_id=356753938`, md3Music / EchoMusic parity):
     // Tracks favorited in the user's KuGou account can unlock full official playback even when marked no-copyright/gray!
     // Must execute BEFORE external unblock plugins and BEFORE 30s trial snippets.
     try {
+      if (officialBelowDesired) throw new Error('official fallback held for plugin tier attempt');
       const favUnlockRes = await kugouApi.getSongUrl(catalogHash, '', {
         albumId: song.albumId,
         albumAudioId: song.mixSongId,
@@ -914,9 +950,9 @@ export async function resolvePlayableStream(
           sourceTag: tag,
           isUnblocked: false,
           cacheKey: buildAudioCacheKey(song, verified.quality, tag, false),
-          availableQualities: qualitiesUpTo(verified.quality),
+          availableQualities: allQualities(),
           qualityCapReason: song.isGray
-            ? `官方收藏解鎖通道 · 目前最高 ${formatQualityShortName(verified.quality)}`
+            ? `官方收藏解鎖通道 · 目前實播 ${formatQualityShortName(verified.quality)}，可選其他音質重試`
             : undefined,
         };
         setCachedResolvedStream(song, preferredQuality, unlocked);
@@ -935,15 +971,24 @@ export async function resolvePlayableStream(
       priorityOrder: postKugouPlugins.length ? postKugouPlugins : undefined,
     });
     if (resolvedExt) {
-      const res: ResolvedStream = {
-        ...resolvedExt,
-        isUnblocked: true,
-        cacheKey: buildAudioCacheKey(song, resolvedExt.quality, resolvedExt.sourceTag, true),
-        availableQualities: qualitiesUpTo(resolvedExt.quality),
-        qualityCapReason: `目前為解灰/外部音源「${resolvedExt.sourceTag || '擴充套件音源'}」 · 最高支援 ${formatQualityShortName(resolvedExt.quality)}`,
-      };
-      setCachedResolvedStream(song, preferredQuality, res);
-      return res;
+      const extRank = QUALITY_TIER_RANK[resolvedExt.quality] || 1;
+      const officialRank = officialBelowDesired
+        ? QUALITY_TIER_RANK[officialBelowDesired.quality] || 1
+        : 0;
+      if (extRank > officialRank) {
+        const res: ResolvedStream = {
+          ...resolvedExt,
+          isUnblocked: true,
+          cacheKey: buildAudioCacheKey(song, resolvedExt.quality, resolvedExt.sourceTag, true),
+          availableQualities: officialBelowDesired?.availableQualities ?? allQualities(),
+          qualityCapReason:
+            extRank < (QUALITY_TIER_RANK[preferredQuality] || 1)
+              ? `目前為解灰/外部音源「${resolvedExt.sourceTag || '擴充套件音源'}」 · 目前實播 ${formatQualityShortName(resolvedExt.quality)}，可選其他音質重試`
+              : undefined,
+        };
+        setCachedResolvedStream(song, preferredQuality, res);
+        return res;
+      }
     }
   }
 
@@ -953,10 +998,15 @@ export async function resolvePlayableStream(
     if (offlineFallback) {
       return {
         ...offlineFallback,
-        availableQualities: [offlineFallback.quality],
+        availableQualities: officialBelowDesired?.availableQualities ?? allQualities(),
         qualityCapReason: `目前為離線快取（${formatQualityShortName(offlineFallback.quality)}）`,
       };
     }
+  }
+
+  if (officialBelowDesired) {
+    setCachedResolvedStream(song, preferredQuality, officialBelowDesired);
+    return officialBelowDesired;
   }
 
   if (fallbackTrial) {
@@ -964,7 +1014,7 @@ export async function resolvePlayableStream(
       ...fallbackTrial,
       sourceTag: '試聽片段',
       cacheKey: undefined,
-      availableQualities: ['128'],
+      availableQualities: allQualities(),
       qualityCapReason: '當前僅可試聽 30 秒片段，可開啟解灰或切換其他音源',
     };
   }

@@ -869,7 +869,7 @@ object LocalAudioTagParser {
     // never upgraded to Atmos, and purchase atoms never imply ADM.
     // ---------------------------------------------------------------------
 
-    private val ITUNES_PURCHASE_ATOMS = setOf("cnID", "atID", "plID", "sfID", "apID", "akID", "purd")
+    private val ITUNES_PURCHASE_ATOMS = setOf("cnID", "atID", "plID", "sfID", "apID", "akID", "purd", "ownr")
 
     /** Probe from an in-memory copy of (the head of) an MP4 file. */
     fun probeMp4Audio(bytes: ByteArray): Mp4AudioProbe =
