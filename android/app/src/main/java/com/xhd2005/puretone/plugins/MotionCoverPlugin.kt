@@ -712,11 +712,14 @@ class MotionCoverPlugin : Plugin() {
         var heightPx = (heightCss * scale).roundToInt().coerceAtLeast(1)
         // 1.0.37 右邊黑邊根因：JS innerWidth×dpr 可能比 decor 實際
         // 寬少幾 px（edge-to-edge / 安全區），backdrop 容器沒鋪滿
-        // 右緣露出黑邊。backdrop 直接用 decor 全寬全高鋪滿。
+        // 右緣露出黑邊。backdrop 寬度直接用 decor 全寬鋪滿。
+        // 1.0.39：高度改跟 JS 量測的沉浸封面框走（框底緣在歌名列
+        // 上方），不再強制全高——全高容器讓 tall 影片下緣壓到
+        // 歌名／頻譜。JS 未量到時送全屏高，行為與舊版相同。
         if (backdrop) {
             val decor = act.window.decorView
             if (decor.width > 0) widthPx = maxOf(widthPx, decor.width)
-            if (decor.height > 0) heightPx = maxOf(heightPx, decor.height)
+            if (decor.height > 0) heightPx = minOf(heightPx, decor.height)
         }
         containerWidthPx = widthPx
         containerHeightPx = heightPx

@@ -32,7 +32,7 @@ const mkTrack = (id: number, name: string, date: string, collectionId: number, a
   releaseDate: date, genre: 'Cantopop', durationSec: 240, trackCount: 1, country: 'TW',
 });
 
-describe('1.0.38 最新單曲依 releaseDate（罪過情境）', () => {
+describe('1.0.39 最新單曲依 releaseDate（罪過情境）', () => {
   it('lookup 子集只有舊專輯、搜尋作品補入罪過後，最新為罪過', () => {
     const lookupAlbums = [
       mkAlbum(1, '戀愛情色 新曲+精選', '1999-08-04', 12),
@@ -156,7 +156,7 @@ describe('1.0.38 最新單曲依 releaseDate（罪過情境）', () => {
   });
 });
 
-describe('1.0.38 補齊候選匹配（0% 不預選）', () => {
+describe('1.0.39 補齊候選匹配（0% 不預選）', () => {
   const local = {
     title: '罪過', artist: '陳慧琳', artistEnglishName: 'Kelly Chen',
     album: '罪過', durationSec: 240,
@@ -235,11 +235,11 @@ describe('1.0.38 補齊候選匹配（0% 不預選）', () => {
     expect(sheet).toContain('artistEnglishName: song.artistEnglishName');
   });
 
-  it('版本 1.0.38 / versionCode 39', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.38');
+  it('版本 1.0.39 / versionCode 40', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.39');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 39');
-    expect(gradle).toContain('versionName "1.0.38"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.38');
+    expect(gradle).toContain('versionCode 40');
+    expect(gradle).toContain('versionName "1.0.39"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.39');
   });
 });

@@ -69,7 +69,7 @@ function privBody() {
   };
 }
 
-describe('1.0.38 seamless expand helpers', () => {
+describe('1.0.39 seamless expand helpers', () => {
   it('same src detection + FLIP keyframes from album header rect', () => {
     expect(isSameMotionSrc('file:///a/cover.mp4', '/a/cover.mp4')).toBe(true);
     expect(isSameMotionSrc('/a/cover.mp4', '/b/cover.mp4')).toBe(false);
@@ -119,7 +119,7 @@ describe('1.0.38 seamless expand helpers', () => {
   });
 });
 
-describe('1.0.38 audio source free switching', () => {
+describe('1.0.39 audio source free switching', () => {
   beforeEach(() => {
     clearCachedResolvedStream();
     vi.clearAllMocks();
@@ -185,7 +185,7 @@ describe('1.0.38 audio source free switching', () => {
   });
 });
 
-describe('1.0.38 quality honesty: select high, resource only low -> display low', () => {
+describe('1.0.39 quality honesty: select high, resource only low -> display low', () => {
   beforeEach(() => {
     clearCachedResolvedStream();
     vi.clearAllMocks();
@@ -225,7 +225,7 @@ describe('1.0.38 quality honesty: select high, resource only low -> display low'
   });
 });
 
-describe('1.0.38 artist latest single click (SNOWMAN path)', () => {
+describe('1.0.39 artist latest single click (SNOWMAN path)', () => {
   it('title strip + playable matching', () => {
     expect(latestTrackTitle('SNOWMAN - Single')).toBe('SNOWMAN');
     const cands = [
@@ -247,15 +247,15 @@ describe('1.0.38 artist latest single click (SNOWMAN path)', () => {
   });
 });
 
-describe('1.0.38 version', () => {
-  it('version 1.0.38 / versionCode 39 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.38');
+describe('1.0.39 version', () => {
+  it('version 1.0.39 / versionCode 40 everywhere', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.39');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 39');
-    expect(gradle).toContain('versionName "1.0.38"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.38');
+    expect(gradle).toContain('versionCode 40');
+    expect(gradle).toContain('versionName "1.0.39"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.39');
     expect(read('src/services/update/updateService.ts')).toContain(
-      "FALLBACK_APP_VERSION = '1.0.38'",
+      "FALLBACK_APP_VERSION = '1.0.39'",
     );
   });
 });

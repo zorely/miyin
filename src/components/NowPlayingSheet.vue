@@ -90,6 +90,7 @@ import { lyricPaletteFromCover } from '@/utils/lyricPalette';
 import { motionCoverNative } from '@/native/echoSystem';
 import MotionCover from './MotionCover.vue';
 import { isSameMotionSrc, seamlessExpandKeyframes } from '@/utils/seamlessCover';
+import { immersiveCoverFrameHeight } from '@/utils/immersiveCoverFrame';
 import SpectrumBars from './SpectrumBars.vue';
 import { SPECTRUM_BARS_HEIGHT_PX } from '@/utils/spectrumBars';
 import MotionCoverDiagnostics from './MotionCoverDiagnostics.vue';
@@ -1493,6 +1494,33 @@ const stageHostRef = ref<HTMLElement | null>(null);
 const artworkWrapRef = ref<HTMLElement | null>(null);
 const coverSlotRef = ref<HTMLElement | null>(null);
 const miniSlotRef = ref<HTMLElement | null>(null);
+const controlsRef = ref<HTMLElement | null>(null);
+const metaRowRef = ref<HTMLElement | null>(null);
+
+// 1.0.39 沉浸封面框高由下半部實測高決定（見 immersiveCoverFrame）：
+// 框底緣永遠在歌名列頂緣上方，銳利封面不再壓歌名／頻譜。
+// 只量沉浸封面模式；方形／橫屏／歌詞各走自己的佈局，不套此框。
+const immersiveFrameHeightPx = ref(0);
+function measureImmersiveFrame() {
+  if (typeof window === 'undefined' || !window.innerHeight) return;
+  if (!immersiveCover.value || ui.nowPlayingMode !== 'cover') return;
+  const controls = controlsRef.value;
+  const meta = metaRowRef.value;
+  if (!controls || !meta) return;
+  const blockHeight = controls.offsetHeight + meta.offsetHeight;
+  const next = immersiveCoverFrameHeight({
+    viewportHeight: window.innerHeight,
+    blockHeight,
+  });
+  if (next > 0 && Math.abs(next - immersiveFrameHeightPx.value) > 1) {
+    immersiveFrameHeightPx.value = next;
+  }
+}
+const immersiveFrameStyle = computed(() =>
+  immersiveFrameHeightPx.value > 0
+    ? ({ '--np-cover-frame-height': `${immersiveFrameHeightPx.value}px` } as Record<string, string>)
+    : undefined,
+);
 
 const stageRect = ref<BoxRect | null>(null);
 const coverSlotRect = ref<BoxRect | null>(null);
@@ -1866,6 +1894,7 @@ function layoutRectInHost(el: HTMLElement, host: HTMLElement): BoxRect {
 }
 
 function measureArtworkSlots() {
+  measureImmersiveFrame();
   const host = stageHostRef.value;
   const wrap = artworkWrapRef.value;
   const cover = coverSlotRef.value;
@@ -1960,6 +1989,9 @@ function attachSlotObserver() {
     slotResizeObserver.observe(stageHostRef.value);
     if (artworkWrapRef.value) slotResizeObserver.observe(artworkWrapRef.value);
     if (coverSlotRef.value) slotResizeObserver.observe(coverSlotRef.value);
+    // 下半部高度變化（頻譜開關、歌詞行數、規格列）即時重算封面框高
+    if (controlsRef.value) slotResizeObserver.observe(controlsRef.value);
+    if (metaRowRef.value) slotResizeObserver.observe(metaRowRef.value);
   }
 }
 
@@ -2757,7 +2789,7 @@ onUnmounted(() => {
       v-if="ui.nowPlayingOpen && player.currentSong"
       class="np-overlay"
       :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape, 'is-motion-backdrop': motionBackdropReady, 'is-seamless-transition': seamlessTransitioning }"
-      :style="[overlayDragStyle, lyricPaletteStyle, { '--np-cover-dominant-rgb': npDominantRgb }]"
+      :style="[overlayDragStyle, lyricPaletteStyle, immersiveFrameStyle, { '--np-cover-dominant-rgb': npDominantRgb }]"
     >
       <!-- 靜態封面獨立墊底層（v2.8.4）：不依賴環形槽位量測／
            slotUrls，沉浸模式影片未就緒時一定顯示本地封面
@@ -2798,6 +2830,16 @@ onUnmounted(() => {
           <Icon :icon="iconMusic" class="w-24 h-24" />
         </div>
       </div>
+      <!-- 1.0.39 封面框底緣淡出：框底緣落在歌名列上方，淡出層把
+           銳利封面（靜幀／原生影片皆在 WebView 之下或同層）下緣
+           融進主色漸層，不留水平硬邊；只在沉浸封面直屏出現，
+           方形／橫屏／歌詞介面不套。 -->
+      <div
+        v-if="immersiveCover && ui.nowPlayingMode === 'cover' && !effectiveLandscape && !showTabletSplit"
+        class="np-cover-frame-fade"
+        data-np-cover-frame-fade
+        aria-hidden="true"
+      />
       <FluidCoverBackground
         v-if="settings.lyricBackgroundMode !== 'off' && !motionBackdropReady && !(immersiveCover && ui.nowPlayingMode === 'cover' && posterCoverUrl)"
         :active="fluidBgActive && !(effectiveLandscape && activeLandscapeOpaque)"
@@ -2999,6 +3041,7 @@ onUnmounted(() => {
                 :priority="MOTION_COVER_PRIORITY.nowPlaying"
                 label="np-cover"
                 :backdrop="motionBackdropWanted"
+                :backdrop-height="immersiveFrameHeightPx"
                 :backdrop-colors="player.palette.fluidColors"
                 :tall-frame="motionCoverIsTall"
                 :start-time="seamlessMatch ? ui.seamlessCover?.videoTime || 0 : 0"
@@ -3211,7 +3254,7 @@ onUnmounted(() => {
             <!-- Apple-Music-style meta row: title/artist left, favorite + more
                  circular translucent buttons right (play mode lives on the
                  transport flanks below). -->
-            <div class="np-meta-row">
+            <div ref="metaRowRef" class="np-meta-row">
               <div class="min-w-0 flex-1 pr-3">
                 <div class="title-badge-row text-white" data-title-badge-row="cover">
                   <h1 class="title-badge-row__title text-[20px] font-bold text-white tracking-tight leading-snug m-0">
@@ -3432,6 +3475,7 @@ onUnmounted(() => {
 
         <!-- Pure-GPU Floating Overlay Scrubber & Transport Controls (ZERO layout reflow!) -->
         <div
+          ref="controlsRef"
           class="np-controls"
           :class="{
             'is-immersive-hidden': isLyricsImmersive || immersiveHudHidden,
@@ -6305,3 +6349,73 @@ onUnmounted(() => {
 }
 </style>
 
+<style>
+/* ===== 1.0.39 沉浸封面框高跟下半部實測高走（下半壓封面根治）=====
+   根因：tall 框固定 100vw×4/3、方形框全寬置中、原生 backdrop
+   全屏，與下半部（歌名列＋入流控制區）實際高度脫鉤；1.0.36
+   拿掉下緣 mask 淡出、1.0.37 靜幀 tall 全寬 cover＋scrim 中段
+   變淡後，銳利封面下緣壓到歌名／歌手／頻譜（372×819 重疊
+   約 88px）。修：--np-cover-frame-height 由量測的下半部頂緣
+   決定（immersiveCoverFrameHeight），靜幀／槽位圖／原生影片
+   框底緣一律落在歌名列上方；封面完整不裁，寬度隨框高收窄
+   時兩側由模糊延伸與主色漸層承托。只管沉浸封面直屏：方形
+   （量測框在歌詞上方）、橫屏（獨立舞台）、歌詞（滿屏 pane）
+   各自佈局不套此框。 */
+.np-static-poster.is-tall-variant .np-static-poster-art {
+  top: 0;
+  left: 50%;
+  width: auto;
+  height: min(calc(100vw * 4 / 3), var(--np-cover-frame-height, 100%));
+  aspect-ratio: 3 / 4;
+  max-width: 100vw;
+  object-fit: cover;
+  object-position: center top;
+  transform: translateX(-50%);
+}
+.np-static-poster.is-square-variant .np-static-poster-art {
+  top: 0;
+  left: 50%;
+  width: auto;
+  height: min(100vw, var(--np-cover-frame-height, 100vw));
+  aspect-ratio: 1;
+  max-width: 100vw;
+  object-fit: contain;
+  object-position: center top;
+  transform: translateX(-50%);
+}
+.np-static-poster:not(.is-tall-variant):not(.is-square-variant) .np-static-poster-art {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: var(--np-cover-frame-height, 100%);
+  max-height: none;
+  object-fit: contain;
+  object-position: center top;
+  transform: none;
+}
+.np-content.is-immersive .np-shared-artwork .art-layer {
+  height: min(calc(100vw * 4 / 3), var(--np-cover-frame-height, 100%));
+}
+.np-content.is-immersive.is-motion-backdrop-square .np-shared-artwork .art-layer {
+  top: 0;
+  height: min(100vw, var(--np-cover-frame-height, 100vw));
+  transform: none;
+}
+/* 框底緣淡出：覆在靜幀與原生影片之上、歌名列之下，把封面
+   下緣融進主色漸層；高度只佔框底一小段，不遮主體。 */
+.np-cover-frame-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--np-cover-frame-height, 62dvh) - 72px);
+  height: 84px;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0) 0%,
+    rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.42) 62%,
+    rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.88) 100%
+  );
+}
+</style>

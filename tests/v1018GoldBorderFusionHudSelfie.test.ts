@@ -5,11 +5,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.19 金邊毛玻璃／橫屏融合／右上隱藏／自拍權限', () => {
   it('version 1.0.19 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.38');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.39');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.38"');
-    expect(g).toContain('versionCode 39');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.38');
+    expect(g).toContain('versionName "1.0.39"');
+    expect(g).toContain('versionCode 40');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.39');
   });
 
   it('規格＋副歌漸變玻璃色，無黃/金（1.0.26）', () => {

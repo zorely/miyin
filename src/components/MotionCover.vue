@@ -87,6 +87,12 @@ const props = withDefaults(
     holdClaim?: boolean;
     /** WebView <video> 無縫展開的起始秒數（不重播）。 */
     startTime?: number;
+    /**
+     * 1.0.39 backdrop 框高（CSS px）：沉浸封面框底緣落在歌名列
+     * 上方，由呼叫端量測下半部高度決定；0 = 全屏（舊行為）。
+     * 原生容器高跟此值走，不再強制全屏把影片壓到歌名／頻譜上。
+     */
+    backdropHeight?: number;
   }>(),
   {
     src: '',
@@ -101,6 +107,7 @@ const props = withDefaults(
     clipOutSelector: '',
     holdClaim: false,
     startTime: 0,
+    backdropHeight: 0,
   },
 );
 
@@ -392,7 +399,13 @@ function measureAndSync(): boolean {
     x: props.backdrop ? 0 : rect.left,
     y: props.backdrop ? 0 : rect.top,
     width: props.backdrop ? window.innerWidth : rect.width,
-    height: props.backdrop ? window.innerHeight : rect.height,
+    // 1.0.39：backdrop 框高由呼叫端量測決定（歌名列頂緣上方），
+    // 未量到（0）才退回全屏；寬度仍全寬，原生再以 decor 全寬補齊。
+    height: props.backdrop
+      ? props.backdropHeight > 0
+        ? Math.min(props.backdropHeight, window.innerHeight)
+        : window.innerHeight
+      : rect.height,
     cornerRadius: props.backdrop ? 0 : cornerRadius,
     alpha,
     active: Boolean(props.active) && visible,
@@ -614,14 +627,19 @@ onBeforeUnmount(() => {
   object-fit: contain;
 }
 
-/* 直式 tall：全寬 3:4 貼頂（寬=螢幕寬、高=寬×4/3），不裁主體 */
+/* 直式 tall：3:4 貼頂不裁主體；1.0.39 框高再受沉浸封面框
+   （--np-cover-frame-height，下半部頂緣上方）夾限，寬度隨
+   aspect-ratio 同步收窄置中，與靜幀／原生影片同框。 */
 .motion-cover-anchor.is-tall-frame,
 .motion-cover-video.is-tall-frame {
   inset: auto;
   top: 0;
-  left: 0;
-  width: 100%;
-  height: min(calc(100vw * 4 / 3), 100%);
+  left: 50%;
+  width: auto;
+  height: min(calc(100vw * 4 / 3), var(--np-cover-frame-height, 100%));
+  aspect-ratio: 3 / 4;
+  max-width: 100%;
+  transform: translateX(-50%);
 }
 .motion-cover-video.is-tall-frame {
   object-fit: cover;

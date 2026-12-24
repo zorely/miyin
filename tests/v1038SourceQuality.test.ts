@@ -102,7 +102,7 @@ function mockOfficial(maxTier: '128' | '320' | 'flac' | 'high', fail = false) {
 const QQ_ALAC = { url: 'https://qq.example.com/song.m4a', quality: 'high' as const, sourceTag: 'QQ音樂' };
 const QQ_HIGH = { url: 'https://qq.example.com/song.flac', quality: 'high' as const, sourceTag: 'QQ音樂', bitrateKbps: 1700, extName: 'flac' };
 
-describe('1.0.38 音源選了立即生效（選酷狗不得實播 QQ）', () => {
+describe('1.0.39 音源選了立即生效（選酷狗不得實播 QQ）', () => {
   beforeEach(() => {
     clearCachedResolvedStream();
     vi.clearAllMocks();
@@ -189,7 +189,7 @@ describe('1.0.38 音源選了立即生效（選酷狗不得實播 QQ）', () => 
   });
 });
 
-describe('1.0.38 音質選了立即生效（母帶 vs ALAC 誠實）', () => {
+describe('1.0.39 音質選了立即生效（母帶 vs ALAC 誠實）', () => {
   beforeEach(() => {
     clearCachedResolvedStream();
     vi.clearAllMocks();
