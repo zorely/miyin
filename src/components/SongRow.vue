@@ -26,6 +26,7 @@ import { echoSystem } from '@/native/echoSystem';
 import HrBadge from './HrBadge.vue';
 import TitleMarkerBadges from './TitleMarkerBadges.vue';
 import { ra360BadgeLabel, titleBadgeKind } from '@/services/playback/hiResBadge';
+import { trackQualitySummary } from '@/services/ame/ameInfo';
 
 const ACTION_WIDTH = 136;
 
@@ -40,11 +41,14 @@ const props = withDefaults(
     selectable?: boolean;
     selected?: boolean;
     showDuration?: boolean;
+    /** 1.0.40 逐首音質標籤（專輯／播放清單，有什麼顯示什麼）。 */
+    showQuality?: boolean;
   }>(),
   {
     showCover: true,
     showIndex: false,
     showDuration: false,
+    showQuality: false,
   },
 );
 
@@ -80,6 +84,9 @@ const rowTitleBadge = computed(() => titleBadgeKind(props.song, props.song));
 // MPEG-H (360RA) marker beside the title slot, mha1/mhm1 evidence only.
 const row360RaLabel = computed(() => ra360BadgeLabel(props.song, props.song));
 
+const qualityLabel = computed(() =>
+  props.showQuality ? trackQualitySummary(props.song).label : '',
+);
 const durationText = computed(() => {
   const total = Math.max(0, Math.round(props.song.duration || 0));
   if (!total) return '';
@@ -344,6 +351,13 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <span
+          v-if="qualityLabel"
+          class="text-[11.5px] text-[var(--text-secondary)] tabular-nums shrink-0"
+          data-song-quality-label
+        >
+          {{ qualityLabel }}
+        </span>
         <span
           v-if="showDuration && durationText"
           class="text-[12.5px] text-[var(--text-secondary)] tabular-nums shrink-0"

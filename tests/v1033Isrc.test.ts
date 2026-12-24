@@ -37,11 +37,11 @@ const cand = (over: Partial<IsrcCandidate> = {}): IsrcCandidate => ({
 
 describe('1.0.33 ISRC 嚴格配對', () => {
   it('版號 1.0.33 / versionCode 35', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.39');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.40');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.39"');
-    expect(gradle).toContain('versionCode 40');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.39');
+    expect(gradle).toContain('versionName "1.0.40"');
+    expect(gradle).toContain('versionCode 41');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.40');
   });
 
   it('ISRC 正規化：去連字號大寫、格式不符留空', () => {

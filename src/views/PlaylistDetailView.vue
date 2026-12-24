@@ -43,6 +43,8 @@ import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import SongRow from '@/components/SongRow.vue';
+import QualityBadgeRow from '@/components/QualityBadgeRow.vue';
+import AmeInfoPanel from '@/components/AmeInfoPanel.vue';
 import PlaylistCover from '@/components/PlaylistCover.vue';
 import { useCoverTheme } from '@/composables/useCoverTheme';
 import { convertToTraditional, convertToTraditionalChars, ensureZhConvertLoaded, zhConvertVersion } from '@/utils/zhConvert';
@@ -776,6 +778,11 @@ onUnmounted(() => {
             </span>
           </div>
 
+          <!-- 1.0.40 音質徽章列：文字徽章依曲目證據多數判定 -->
+          <div v-if="songs.length" class="flex justify-center md:justify-start" data-playlist-quality-row>
+            <QualityBadgeRow :songs="songs" align="start" />
+          </div>
+
           <div class="grid grid-cols-2 gap-3 mt-4.5 max-w-sm md:max-w-[320px] mx-auto md:mx-0">
             <button
               type="button"
@@ -862,6 +869,15 @@ onUnmounted(() => {
         </div>
       </div>
 
+      <!-- 1.0.40 Ame 面板：逐首音質檢查與 storefront（預設收合） -->
+      <AmeInfoPanel
+        v-if="songs.length"
+        :songs="filteredSongs"
+        :title="displayName"
+        mode="playlist"
+        :default-open="false"
+      />
+
       <div v-if="loading && !songs.length" class="py-12 text-center text-[14px] text-[var(--text-secondary)]">
         {{ t('playlist.loading') }}
       </div>
@@ -883,6 +899,7 @@ onUnmounted(() => {
             :show-cover="false"
             show-index
             show-duration
+            show-quality
             :highlighted="highlightedSongKey === songKey(song)"
             :playlist-context="playlistContext"
             :selectable="batchMode"

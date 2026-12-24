@@ -97,6 +97,9 @@ export interface Song {
   arranger?: string;
   /** 1.0.33 本地 tag ISRC（資訊頁顯示；無 tag 時資訊頁才線上查）。 */
   isrc?: string;
+  /** 1.0.40 本地 tag UPC／廠牌（專輯資訊表本地優先，缺留空不編造）。 */
+  upc?: string;
+  recordLabel?: string;
   isMqa?: boolean;
   /** True when track originates from KuGou Personal Cloud Disk (prioritizes /user/cloud/url) */
   isCloudTrack?: boolean;

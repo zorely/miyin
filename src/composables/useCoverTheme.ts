@@ -4,10 +4,9 @@ import {
   computeRelativeLuminance,
   extractPaletteFromCoverUrl,
   hexToRgb,
-  hslToHex,
   resolveAccentForeground,
-  rgbToHsl,
 } from '@/services/playback/coverPalette';
+import { coverFusionColors } from '@/utils/coverFusion';
 
 /**
  * Cover-dominant-colour theme for album / playlist detail pages: the whole
@@ -50,14 +49,18 @@ export function useCoverTheme(coverUrl: Ref<string> | ComputedRef<string>) {
     const bgRgb = hexToRgb(bg) || { r: 40, g: 70, b: 158 };
     const rgba = (c: { r: number; g: number; b: number }, a: number) =>
       `rgba(${c.r}, ${c.g}, ${c.b}, ${a})`;
-    // Slightly deeper shade of the same hue for the lower page gradient.
-    const hsl = rgbToHsl(bgRgb);
-    const deep = hslToHex({ h: hsl.h, s: hsl.s, l: Math.max(0.16, hsl.l - 0.11) });
+    // 1.0.40：deep 與播放頁共用同一推導（coverFusionColors），
+    // 專輯／播放同底色，展開不跳色。
+    const fusion = coverFusionColors(bg);
+    const deep = fusion.deep;
     return {
       '--detail-bg': bg,
+      '--cover-fusion-base': fusion.base,
+      '--cover-fusion-deep': fusion.deep,
+      '--cover-fusion-deep-rgb': fusion.deepRgb,
       '--detail-bg-deep': deep,
       '--detail-ink': ink,
-      background: `linear-gradient(180deg, ${bg} 0%, ${deep} 100%)`,
+      background: fusion.backgroundCss,
       color: ink,
       '--bg-canvas': bg,
       '--bg-grouped': deep,

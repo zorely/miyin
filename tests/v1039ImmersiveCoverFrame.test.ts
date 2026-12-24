@@ -84,11 +84,11 @@ describe('1.0.39 immersive cover frame height', () => {
   });
 
   it('version 1.0.39 / versionCode 40 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.39');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.40');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.39"');
-    expect(gradle).toContain('versionCode 40');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.39');
-    expect(read('src/services/update/updateService.ts')).toContain("'1.0.39'");
+    expect(gradle).toContain('versionName "1.0.40"');
+    expect(gradle).toContain('versionCode 41');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.40');
+    expect(read('src/services/update/updateService.ts')).toContain("'1.0.40'");
   });
 });

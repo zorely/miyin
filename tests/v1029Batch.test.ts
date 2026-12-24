@@ -4,11 +4,11 @@ import { formatArtistDisplayName } from '../src/services/itunes/itunesClient';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.29 效果圖批次', () => {
   it('版號 1.0.32 / 33', () => {
-    expect(JSON.parse(read('package.json')).version).toMatch(/^1\.0\.(29|30|31|32|33|34|35|36|37|38|39)$/);
+    expect(JSON.parse(read('package.json')).version).toMatch(/^1\.0\.(29|30|31|32|33|34|35|36|37|38|39|40)$/);
     const g = read('android/app/build.gradle');
-    expect(g).toMatch(/versionCode (30|31|32|33|34|35|36|37|38|39|40)/);
-    expect(g).toMatch(/versionName "1\.0\.(29|30|31|32|33|34|35|36|37|38|39)"/);
-    expect(read('.github/workflows/zh-tw-build.yml')).toMatch(/ARM64-v1\.0\.(29|30|31|32|33|34|35|36|37|38|39)/);
+    expect(g).toMatch(/versionCode (30|31|32|33|34|35|36|37|38|39|40|41)/);
+    expect(g).toMatch(/versionName "1\.0\.(29|30|31|32|33|34|35|36|37|38|39|40)"/);
+    expect(read('.github/workflows/zh-tw-build.yml')).toMatch(/ARM64-v1\.0\.(29|30|31|32|33|34|35|36|37|38|39|40)/);
   });
   it('K歌滑桿到得了頂部 100、默認頂部、本地伴奏 DSP 不跳雲端提示', () => {
     const s = read('src/components/NowPlayingSheet.vue');

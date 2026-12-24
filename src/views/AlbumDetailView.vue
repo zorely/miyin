@@ -17,15 +17,13 @@ import { navigateToArtistRef } from '@/services/playback/artistNavigation';
 import { usePlayerStore } from '@/stores/player';
 import { useUiStore } from '@/stores/ui';
 import { usePluginsStore } from '@/stores/plugins';
-import HrBadge from '@/components/HrBadge.vue';
-import DolbyAtmosBadge from '@/components/DolbyAtmosBadge.vue';
-import { albumIsDolbyAtmos, albumIsHiFi, albumIsHr } from '@/utils/albumBadges';
-import { hasAppleDigitalMasterEvidence } from '@/services/playback/hiResBadge';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import { isDesktopUiMode } from '@/platform/runtime';
 import SongRow from '@/components/SongRow.vue';
 import AlbumMetaLine from '@/components/AlbumMetaLine.vue';
+import QualityBadgeRow from '@/components/QualityBadgeRow.vue';
+import AmeInfoPanel from '@/components/AmeInfoPanel.vue';
 import FluidCoverBackground from '@/components/FluidCoverBackground.vue';
 import { resolveFluidTheme } from '@/utils/playerUi';
 import MotionCover from '@/components/MotionCover.vue';
@@ -45,6 +43,7 @@ import {
 } from '@/services/itunes/itunesClient';
 import { ensureItunesMetaLoaded, getItunesMetaOverride } from '@/services/itunes/itunesMeta';
 import { useCoverTheme } from '@/composables/useCoverTheme';
+import { coverFusionColors } from '@/utils/coverFusion';
 import { useAnimatedArtworkFetch } from '@/composables/useAnimatedArtworkFetch';
 import {
   animatedArtworkVersion,
@@ -160,6 +159,10 @@ const creditRows = computed(() => {
   ].filter((r) => r.value);
 });
 const { themeStyle, palette: coverPalette } = useCoverTheme(displayCover);
+// 1.0.40 融合深色：與播放頁同一推導，專輯底部與播放底部同底色。
+const albumFusionDeep = computed(
+  () => coverFusionColors(coverPalette.value?.dominant || coverPalette.value?.fluidColors?.[0]).deep,
+);
 const displayArtistId = computed(() => album.value?.artistId || fallbackArtistId.value || '');
 
 // Motion-cover album header (v2.6.2, Apple Music behaviour): when a
@@ -346,29 +349,6 @@ function shufflePlay() {
   expandToNowPlaying();
 }
 
-// 1.0.8 專輯徽章：Digital Master 有證據才顯示（多數曲目檔案標記），
-// Lossless/Hi-Res/Atmos 由 AlbumMetaLine 依實際規格多數判定。
-const albumIsAdm = computed(
-  () =>
-    songs.value.length > 0 &&
-    songs.value.filter((song) => hasAppleDigitalMasterEvidence(song)).length * 2 >
-      songs.value.length,
-);
-// 音質全列：專輯有什麼顯示什麼，依曲目實際規格彙總（多數判定、
-// 有證據才標）：Atmos / 保真壓縮 / HR 或 HiFi / Apple Digital Master。
-const albumQuality = computed(() => {
-  const atmos = albumIsDolbyAtmos(songs.value);
-  const hr = albumIsHr(songs.value);
-  const hifi = !hr && albumIsHiFi(songs.value);
-  return {
-    atmos,
-    lossless: hr || hifi,
-    hr,
-    hifi,
-    adm: albumIsAdm.value,
-    any: atmos || hr || hifi || albumIsAdm.value,
-  };
-});
 // 底部發行資訊：發行日期/公司/曲數總時長，有資料才顯示不編造。
 const albumCompany = computed(() => album.value?.company?.trim() || '');
 const albumTotalDurationText = computed(() => {
@@ -466,7 +446,7 @@ watch(albumId, () => void loadAlbum());
     <div
       class="flex-1 am-scroll pb-48 relative z-[1] album-scroll"
       data-album-scroll
-      :style="{ '--album-cover-dominant': coverPalette?.dominant || coverPalette?.fluidColors?.[0] || '#1a2b22' }"
+      :style="{ '--album-cover-dominant': coverPalette?.dominant || coverPalette?.fluidColors?.[0] || '#1a2b22', '--album-cover-deep': albumFusionDeep }"
       @scroll.passive="onScroll"
     >
       <!-- Apple Music Desktop Left-Cover Hero -->
@@ -579,17 +559,9 @@ watch(albumId, () => void loadAlbum());
               </div>
             </div>
 
-            <!-- 音質全列：置中資訊區下方一列，單色 logo+字樣式 -->
-            <div
-              v-if="albumQuality.any"
-              class="album-quality-row"
-              data-album-quality-row
-            >
-              <DolbyAtmosBadge v-if="albumQuality.atmos" data-album-quality-atmos />
-              <HrBadge v-if="albumQuality.lossless" kind="lossless" data-album-quality-lossless />
-              <HrBadge v-if="albumQuality.hr" kind="hr" data-album-quality-hr />
-              <HrBadge v-if="albumQuality.hifi" kind="hifi" data-album-quality-hifi />
-              <HrBadge v-if="albumQuality.adm" kind="adm" data-album-adm-badge />
+            <!-- 1.0.40 音質徽章列：文字徽章依證據（Spatial/Atmos/360RA/AAC/Lossless/Hi-Res/母帶） -->
+            <div data-album-quality-row>
+              <QualityBadgeRow :songs="songs" />
             </div>
 
             <!-- 播放／隨機等寬藥丸＋加入圓鈕（定版：高 44、圓角 30、
@@ -694,6 +666,7 @@ watch(albumId, () => void loadAlbum());
               :show-cover="false"
               show-index
               show-duration
+              show-quality
               @play="playSong(song)"
             />
           </template>
@@ -707,10 +680,25 @@ watch(albumId, () => void loadAlbum());
             :show-cover="false"
             show-index
             show-duration
+            show-quality
             @play="playSong(song)"
           />
         </div>
       </section>
+
+      <!-- 1.0.40 Ame 資訊面板：逐首音質／專輯資訊／地區／高解析封面 -->
+      <AmeInfoPanel
+        v-if="!isDesktop && songs.length"
+        :songs="songs"
+        :title="displayTitle"
+        :artist="displayArtist"
+        mode="album"
+        :itunes-album="itunesAlbum"
+        :company="albumCompany"
+        :genre="displayGenre"
+        :release-date="displayReleaseDate"
+        @region-play="playAll"
+      />
 
       <!-- 1.0.29 演出藝人/詞曲/製作團隊/資訊/更多作品 -->
       <section v-if="!isDesktop && creditRows.length" class="px-5 py-4" data-album-credits>
@@ -1003,7 +991,7 @@ watch(albumId, () => void loadAlbum());
    內容區加深色漸層壓住過飽和流體底色。 */
 .album-motion-poster-ext {
   object-fit: cover;
-  filter: blur(56px) saturate(150%) brightness(0.72);
+  filter: blur(56px) saturate(150%) brightness(0.88);
   transform: scale(1.25);
 }
 .album-motion-header.is-motion-ready .album-motion-poster-ext {
@@ -1037,9 +1025,9 @@ watch(albumId, () => void loadAlbum());
     color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 8%, transparent) 34%,
     color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 22%, transparent) 52%,
     color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 42%, transparent) 68%,
-    color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 64%, transparent) 82%,
-    color-mix(in srgb, var(--album-cover-dominant, #1a2b22) 84%, var(--bg-canvas)) 93%,
-    var(--bg-canvas) 100%
+    color-mix(in srgb, var(--album-cover-deep, #1a2b22) 72%, transparent) 82%,
+    color-mix(in srgb, var(--album-cover-deep, #1a2b22) 94%, transparent) 93%,
+    var(--album-cover-deep, #1a2b22) 100%
   );
 }
 .album-pill-row {

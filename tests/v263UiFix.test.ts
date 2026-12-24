@@ -137,7 +137,7 @@ describe('v2.6.3 aspect-fit artwork + blurred extension', () => {
     expect(motionCover).toContain('fun aspectFitLayout');
     expect(motionCover).not.toContain('aspectFillLayout');
     // JS sends the palette colours for the backdrop gradient.
-    expect(np).toContain(':backdrop-colors="player.palette.fluidColors"');
+    expect(np).toContain(':backdrop-colors="[npFusion.base, npFusion.deep]"');
   });
 });
 
@@ -160,8 +160,8 @@ describe('v2.6.3 immersive bottom block raised', () => {
 describe('v2.7 version (v2.6.3 UI fix retained)', () => {
   it('versionCode 1 / 2.7 everywhere', () => {
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 40');
-    expect(gradle).toContain('versionName "1.0.39"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.39');
+    expect(gradle).toContain('versionCode 41');
+    expect(gradle).toContain('versionName "1.0.40"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.40');
   });
 });

@@ -60,17 +60,11 @@ describe('1.0.8 專輯頁 Apple/Duo 結構', () => {
     const tail = album.slice(album.indexOf('1.0.8 專輯頁'));
     expect(tail).toContain('height: 50%;');
     expect(album).toContain('AlbumMetaLine');
-    expect(album).toContain('data-album-adm-badge');
-    expect(album).toContain('hasAppleDigitalMasterEvidence');
+    // 1.0.40：徽章列改文字徽章（QualityBadgeRow 依證據判定）
+    expect(album).toContain('QualityBadgeRow');
     expect(album).toContain('data-album-quality-row');
-    expect(album).toContain('data-album-quality-atmos');
-    expect(album).toContain('data-album-quality-lossless');
-    expect(album).toContain('data-album-quality-hr');
-    expect(album).toContain('data-album-quality-hifi');
+    expect(album).toContain('AmeInfoPanel');
     expect(album).toContain('hide-badges');
-    expect(album).toContain('albumIsDolbyAtmos');
-    expect(album).toContain('albumIsHr');
-    expect(album).toContain('albumIsHiFi');
   });
   it('隨機/播放/下載鈕、曲目、底部發行資訊', () => {
     expect(album).toContain('shufflePlay');

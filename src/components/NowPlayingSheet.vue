@@ -116,6 +116,7 @@ import { useConnectStore } from '@/services/sync/meluneConnectService';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import FluidCoverBackground from './FluidCoverBackground.vue';
+import { coverFusionColors } from '@/utils/coverFusion';
 import KrcLyricsView from './KrcLyricsView.vue';
 import QueueRulesPanel from './QueueRulesPanel.vue';
 const LandscapeStudioStage = defineAsyncComponent(() => import('./LandscapeStudioStage.vue'));
@@ -445,14 +446,14 @@ const motionBackdropWantedRaw = computed(
 // overlay-above 模式逐幀跟隨 FLIP 矩形（anchor 量測），轉場
 // 結束才切 backdrop-behind（原生保留 SurfaceTexture 不黑幀）。
 const seamlessTransitioning = ref(false);
-// 主色 RGB 三元組供 rgba() 漸變（舊 WebView 相容寫法）。
-const npDominantRgb = computed(() => {
-  const hex = String(player.palette.dominant || player.palette.fluidColors[0] || '#1a2b22');
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return '26, 43, 34';
-  const n = parseInt(m[1], 16);
-  return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
-});
+// 1.0.40 融合色票：與專輯頁同一推導（coverFusionColors），
+// overlay 底色／scrim／框底淡出／原生 backdrop 漸層同源，
+// 專輯與播放同底色、展開不跳色、不疊黑。
+const npFusion = computed(() =>
+  coverFusionColors(player.palette.dominant || player.palette.fluidColors[0]),
+);
+const npDominantRgb = computed(() => npFusion.value.baseRgb);
+const npDeepRgb = computed(() => npFusion.value.deepRgb);
 const seamlessMatch = computed(
   () =>
     Boolean(ui.seamlessCover?.src) &&
@@ -2789,7 +2790,7 @@ onUnmounted(() => {
       v-if="ui.nowPlayingOpen && player.currentSong"
       class="np-overlay"
       :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape, 'is-motion-backdrop': motionBackdropReady, 'is-seamless-transition': seamlessTransitioning }"
-      :style="[overlayDragStyle, lyricPaletteStyle, immersiveFrameStyle, { '--np-cover-dominant-rgb': npDominantRgb }]"
+      :style="[overlayDragStyle, lyricPaletteStyle, immersiveFrameStyle, { '--np-cover-dominant-rgb': npDominantRgb, '--np-cover-deep-rgb': npDeepRgb, '--np-fusion-bg': npFusion.backgroundCss, '--np-fusion-scrim': npFusion.scrimCss, '--np-fusion-frame-fade': npFusion.frameFadeCss }]"
     >
       <!-- 靜態封面獨立墊底層（v2.8.4）：不依賴環形槽位量測／
            slotUrls，沉浸模式影片未就緒時一定顯示本地封面
@@ -3042,7 +3043,7 @@ onUnmounted(() => {
                 label="np-cover"
                 :backdrop="motionBackdropWanted"
                 :backdrop-height="immersiveFrameHeightPx"
-                :backdrop-colors="player.palette.fluidColors"
+                :backdrop-colors="[npFusion.base, npFusion.deep]"
                 :tall-frame="motionCoverIsTall"
                 :start-time="seamlessMatch ? ui.seamlessCover?.videoTime || 0 : 0"
                 @ready="onMotionCenterReady"
@@ -6417,5 +6418,40 @@ onUnmounted(() => {
     rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.42) 62%,
     rgba(var(--np-cover-dominant-rgb, 26, 43, 34), 0.88) 100%
   );
+}
+</style>
+
+<style>
+/* ===== 1.0.40 封面主色全屏融合（專輯／播放同底色）=====
+   根因：專輯頁底色是主色→深色漸層，播放頁卻是主色 42% 疊
+   近黑＋黑色 scrim，展開時底色跳深、底部近黑、兩側黑邊。
+   修：overlay 底、scrim、框底淡出、原生 backdrop 漸層全部
+   改吃 coverFusionColors 同一組 base/deep（JS 注入 CSS 變數），
+   壓深只用同色系 deep、不再疊黑；scrim 停點單調遞增、底部
+   全 deep，與專輯頁底部逐像素同色。影片 backdrop 模式
+   overlay 保持透明（影片在 WebView 之後），原生漸層改
+   base→deep 不乘暗，scrim 在其上同色壓深。 */
+.np-overlay {
+  background: var(--np-fusion-bg, linear-gradient(180deg, #28469e 0%, #1a2d70 100%));
+}
+.np-overlay.is-motion-backdrop {
+  background: transparent;
+}
+.np-content.is-immersive .np-immersive-scrim,
+.np-content.is-motion-backdrop .np-immersive-scrim {
+  background: var(--np-fusion-scrim);
+  animation: none;
+}
+.np-cover-frame-fade {
+  background: var(--np-fusion-frame-fade);
+}
+/* 延伸層只作主色延伸：提亮接近主色，不再壓暗成黑邊 */
+.np-static-poster-ext {
+  filter: blur(92px) saturate(160%) brightness(0.88);
+}
+/* 展開轉場：scrim 全程在場，封面下緣不因 scrim 消失跳硬邊；
+   只藏控制／歌名／把手，底色與漸變與專輯頁連續。 */
+.np-overlay.is-seamless-transition .np-immersive-scrim {
+  opacity: 1;
 }
 </style>

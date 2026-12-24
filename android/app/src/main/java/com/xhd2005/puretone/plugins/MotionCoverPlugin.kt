@@ -902,19 +902,15 @@ class MotionCoverPlugin : Plugin() {
             overlayView.background = null
             return
         }
+        // 1.0.40：呼叫端傳入融合色票 [base, deep]，原色使用、
+        // 不再乘暗係數——乘暗正是播放頁底色比專輯頁深、跳色的根因。
         val parsed = colors.mapNotNull { hex ->
             runCatching { Color.parseColor(hex) }.getOrNull()
-        }.map { color ->
-            Color.rgb(
-                (Color.red(color) * 0.55f).toInt(),
-                (Color.green(color) * 0.55f).toInt(),
-                (Color.blue(color) * 0.55f).toInt(),
-            )
         }
         val gradientColors = when {
             parsed.size >= 2 -> parsed.toIntArray()
-            parsed.size == 1 -> intArrayOf(parsed[0], Color.rgb(11, 11, 14))
-            else -> intArrayOf(Color.rgb(24, 26, 38), Color.rgb(11, 11, 14))
+            parsed.size == 1 -> intArrayOf(parsed[0], parsed[0])
+            else -> intArrayOf(Color.rgb(40, 70, 158), Color.rgb(26, 45, 112))
         }
         overlayView.background = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
