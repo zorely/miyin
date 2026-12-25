@@ -62,6 +62,7 @@ import { resolveCrossfadeDecision } from '@/services/playback/crossfadePolicy';
 import { fetchLyricsForSong, getLocalSongPath } from '@/services/playback/krcParser';
 import {
   alignLinesToOnsets,
+  alignCoverage,
   alignedPrefixCount,
   detectPhraseOnsets,
   lyricTextHash,
@@ -2654,7 +2655,8 @@ export const usePlayerStore = defineStore('player', () => {
     recomputeAutoAlign();
     // 沒有足夠音訊樣本（例如桌面無頻譜 tap）就不宣稱對齊完成：
     // 回到靜態狀態，歌詞照常顯示，不硬編時間證據。
-    if (alignFrames.length < 20) {
+    // 1.0.42：覆蓋率不足（只聽一小段就跳歌）不宣稱完成、不進快取
+    if (!alignCoverage(alignFrames, autoAlignDurationMs()).enough) {
       autoAlignStatus.value = 'static';
       autoAlignStartsMs.value = [];
       autoAlignOnsetBacked.value = [];
@@ -2754,10 +2756,14 @@ export const usePlayerStore = defineStore('player', () => {
     if (!song || rawLyrics.value.timingKind !== 'static') return;
     alignCancelledKey = '';
     beginAutoAlign(song, rawLyrics.value, true);
+    // 1.0.42：手動開始同重新對時，回開頭取樣才有完整覆蓋
+    void seek(0, { autoResume: true });
   }
 
   async function loadLyrics(song: Song) {
     lyricsLoading.value = true;
+    // 1.0.42：切歌前先收尾上一首對時（覆蓋夠才進快取），不直接丟棄
+    if (autoAlignStatus.value === 'aligning') finalizeAutoAlign();
     resetAutoAlign();
     rawLyrics.value = { lines: [], hasWordTiming: false, hasTranslation: false, source: 'none' };
     const reqSeq = trackSeq;

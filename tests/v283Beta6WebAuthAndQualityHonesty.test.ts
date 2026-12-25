@@ -315,11 +315,11 @@ describe('v2.8.3-beta.6 — Issue #22 Honest Quality Ceiling, Media3 audioSpec &
     const gradle = readApp('android/app/build.gradle');
     const cargo = readApp('src-tauri/Cargo.toml');
     const changelog = readApp('CHANGELOG.md');
-    expect(pkg.version).toBe('1.0.41');
+    expect(pkg.version).toBe('1.0.42');
     expect(tauri.version).toBe('1.0.0');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.41');
-    expect(gradle).toContain('versionCode 42');
-    expect(gradle).toContain('versionName "1.0.41"');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.42');
+    expect(gradle).toContain('versionCode 43');
+    expect(gradle).toContain('versionName "1.0.42"');
     expect(cargo).toContain('version = "1.0.0"');
     expect(changelog).toContain('## v1.0.8');
   });

@@ -37,6 +37,7 @@ import { useConnectStore } from '@/services/sync/meluneConnectService';
 import { useI18n, type I18nKey } from '@/i18n';
 import { getLocalFileUri, isLocalSong, visibleCoverUrlFor } from '@/services/playback/localOfflineGuard';
 import ItunesMetaSheet from './ItunesMetaSheet.vue';
+import AmeInfoPanel from './AmeInfoPanel.vue';
 import AppleDigitalMasterMark from './AppleDigitalMasterMark.vue';
 import { hasAppleDigitalMasterEvidence, purchaseBadgeLabel } from '@/services/playback/hiResBadge';
 import {
@@ -562,6 +563,11 @@ async function openExternalTagEditor() {
                 </span>
                 <span v-else class="text-[12px] text-[var(--text-tertiary)]">查詢中…</span>
               </div>
+            </div>
+
+            <!-- 1.0.42 Ame 全套（單曲）：徽章／逐首音質／資訊表／地區／高解析封面 -->
+            <div v-if="song" class="rounded-[20px] bg-[var(--bg-card)] border border-[var(--hairline)] shadow-xs" data-song-ame-panel>
+              <AmeInfoPanel :songs="[song]" :title="song.album || song.title" :artist="song.artist" mode="song" :default-open="false" />
             </div>
 
             <!-- 4-Tile Quick Action Grid (zero-overflow single-line labels!) -->

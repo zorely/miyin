@@ -426,6 +426,22 @@ export function parseAutoAlignCache(
   }
 }
 
+export interface AlignCoverage { ratio: number; enough: boolean; buckets: number; totalBuckets: number }
+
+/**
+ * 1.0.42 取樣覆蓋率：以 5 秒桶計實際聽過的區段。
+ * 只聽一小段（跳歌／快轉）不宣稱對時完成，避免假時間軸進快取。
+ */
+export function alignCoverage(frames: readonly AlignFrame[], durationMs: number): AlignCoverage {
+  const totalBuckets = Math.max(1, Math.ceil((durationMs || 0) / 5000));
+  const seen = new Set<number>();
+  for (const f of frames) {
+    if (f.tMs >= 0 && (durationMs <= 0 || f.tMs <= durationMs)) seen.add(Math.floor(f.tMs / 5000));
+  }
+  const ratio = durationMs > 0 ? seen.size / totalBuckets : 0;
+  return { ratio, enough: frames.length >= 20 && ratio >= 0.6, buckets: seen.size, totalBuckets };
+}
+
 export function formatAlignTimestamp(ms: number): string {
   const sec = Math.max(0, Math.floor((ms || 0) / 1000));
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;

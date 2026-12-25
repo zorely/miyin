@@ -226,13 +226,13 @@ describe('1.0.41 介面整合與版本（照效果圖）', () => {
     expect(store).toContain("timingKind !== 'static'");
   });
 
-  it('version 1.0.41 / versionCode 42 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.41');
+  it('version 1.0.41 / versionCode 43 everywhere', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.42');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.41"');
-    expect(gradle).toContain('versionCode 42');
+    expect(gradle).toContain('versionName "1.0.42"');
+    expect(gradle).toContain('versionCode 43');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.41');
-    expect(read('src/services/update/updateService.ts')).toContain("'1.0.41'");
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.42');
+    expect(read('src/services/update/updateService.ts')).toContain("'1.0.42'");
   });
 });

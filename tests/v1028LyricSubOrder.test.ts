@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.32 翻譯發音跟當前主歌詞下面', () => {
   it('版號 1.0.32 / 29', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.41');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.42');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionCode 42');
-    expect(g).toContain('versionName "1.0.41"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.41');
+    expect(g).toContain('versionCode 43');
+    expect(g).toContain('versionName "1.0.42"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.42');
   });
   it('即時歌詞順序：上一句→當前→發音→翻譯→下一句', () => {
     const s = read('src/components/NowPlayingSheet.vue');

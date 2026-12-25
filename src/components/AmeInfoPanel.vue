@@ -48,7 +48,7 @@ const props = withDefaults(
     songs: Song[];
     title: string;
     artist?: string;
-    mode?: 'album' | 'playlist';
+    mode?: 'album' | 'playlist' | 'song';
     itunesAlbum?: ItunesAlbum | null;
     company?: string;
     genre?: string;
@@ -75,6 +75,8 @@ const ui = useUiStore();
 const open = ref(props.defaultOpen);
 
 const isAlbum = computed(() => props.mode === 'album');
+// 1.0.42 單曲模式同專輯顯示全套（資訊表／地區／封面）；歌單維持精簡
+const showFull = computed(() => props.mode !== 'playlist');
 const albumName = computed(() => props.songs[0]?.album || props.title);
 const artistName = computed(() => props.artist || props.songs[0]?.artist || '');
 
@@ -158,7 +160,7 @@ async function fetchJson(url: string, headers?: Record<string, string>): Promise
   const res = await nativeHttpRequest({
     method: 'GET',
     url,
-    headers: { Accept: 'application/json', 'User-Agent': 'Mein/1.0.41 (https://github.com/zorely/miyin)', ...headers },
+    headers: { Accept: 'application/json', 'User-Agent': 'Mein/1.0.42 (https://github.com/zorely/miyin)', ...headers },
     readTimeoutMs: 12000,
   });
   if (res.status < 200 || res.status >= 300) throw new Error(`http:${res.status}`);
@@ -215,7 +217,7 @@ async function checkRegions() {
         trackId: collectionId ? undefined : trackId,
         albumName: albumName.value,
         artist: artistName.value,
-        expectedTrackCount: props.songs.length || undefined,
+        expectedTrackCount: isAlbum.value ? props.songs.length || undefined : undefined,
       },
       (url) => fetchJson(url),
     );
@@ -345,7 +347,7 @@ async function copyCoverUrl() {
       </div>
 
       <!-- 專輯資訊表 -->
-      <div v-if="isAlbum" class="ame-block" data-ame-album-info>
+      <div v-if="showFull" class="ame-block" data-ame-album-info>
         <div class="ame-block-head">
           <h3>專輯資訊</h3>
           <button
@@ -383,7 +385,7 @@ async function copyCoverUrl() {
             </p>
           </div>
           <button
-            v-if="isAlbum"
+            v-if="showFull"
             type="button"
             class="ame-chip-btn am-tap"
             :disabled="regionChecking"
@@ -391,7 +393,7 @@ async function copyCoverUrl() {
             @click="checkRegions"
           >{{ regionChecking ? '查詢中…' : '查詢地區' }}</button>
         </div>
-        <div v-if="isAlbum" class="ame-region-row">
+        <div v-if="showFull" class="ame-region-row">
           <span
             v-for="region in STOREFRONT_REGIONS"
             :key="region.code"
@@ -403,10 +405,10 @@ async function copyCoverUrl() {
             {{ region.label }}<template v-if="regionStateOf(region.code)"> · {{ REGION_STATE_LABELS[regionStateOf(region.code)!.state] }}</template>
           </span>
         </div>
-        <p v-if="isAlbum" class="ame-detail">綠＝完整上架　黃＝缺歌　灰＝未上架／未知；未查詢前一律未知</p>
+        <p v-if="showFull" class="ame-detail">綠＝完整上架　黃＝缺歌　灰＝未上架／未知；未查詢前一律未知</p>
         <p v-if="regionMessage" class="ame-detail">{{ regionMessage }}</p>
         <button
-          v-if="isAlbum"
+          v-if="showFull"
           type="button"
           class="ame-chip-btn am-tap"
           data-ame-region-play
@@ -415,7 +417,7 @@ async function copyCoverUrl() {
       </div>
 
       <!-- 高解析封面入口 -->
-      <div v-if="isAlbum" class="ame-block" data-ame-cover>
+      <div v-if="showFull" class="ame-block" data-ame-cover>
         <button
           type="button"
           class="ame-cover-btn am-tap"
