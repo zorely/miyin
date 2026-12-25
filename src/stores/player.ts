@@ -59,7 +59,18 @@ import {
 } from '@/services/playback/hiResBadge';
 import { resolveEffectiveLocale, translateKey, type I18nKey } from '@/i18n';
 import { resolveCrossfadeDecision } from '@/services/playback/crossfadePolicy';
-import { fetchLyricsForSong } from '@/services/playback/krcParser';
+import { fetchLyricsForSong, getLocalSongPath } from '@/services/playback/krcParser';
+import {
+  alignLinesToOnsets,
+  alignedPrefixCount,
+  detectPhraseOnsets,
+  lyricTextHash,
+  parseAutoAlignCache,
+  serializeAutoAlignCache,
+  vocalBandEnergy,
+  waveformBars,
+  type AlignFrame,
+} from '@/services/playback/lyricAutoAlign';
 import { convertNameText, convertToTraditional, ensureZhConvertLoaded, isZhConvertReady, zhConvertVersion } from '@/utils/zhConvert';
 import { DEFAULT_APPLE_PALETTE, extractPaletteFromCoverUrl, resolveAccentForeground } from '@/services/playback/coverPalette';
 import { getTrackKey } from '@/services/playback/trackUtils';
@@ -311,6 +322,22 @@ export const usePlayerStore = defineStore('player', () => {
   });
   const lyricsLoading = ref(false);
 
+  // 1.0.41 靜態歌詞自動對時（行級、裝置端、不聯網）：status
+  // static=只有靜態歌詞、aligning=播到哪對到哪、done=已對齊
+  // （含快取命中）、cancelled=使用者取消（本曲不再自動重啟）。
+  type AutoAlignStatus = 'none' | 'static' | 'aligning' | 'done' | 'cancelled';
+  const autoAlignStatus = ref<AutoAlignStatus>('none');
+  const autoAlignStartsMs = ref<number[]>([]);
+  const autoAlignOnsetBacked = ref<boolean[]>([]);
+  const autoAlignAlignedCount = ref(0);
+  const autoAlignWaveform = ref<number[]>(Array.from({ length: 48 }, () => 0));
+  let alignFrames: AlignFrame[] = [];
+  let alignFrozenStarts: number[] = [];
+  let alignCacheKey = '';
+  let alignCancelledKey = '';
+  let alignLastFrameAtMs = -1;
+  let alignLastRecomputeWallMs = 0;
+
   const recentPlays = ref<Song[]>([]);
   const localFavorites = ref<Song[]>([]);
   const localFavoriteKeys = computed<Set<string>>(() => {
@@ -465,7 +492,29 @@ export const usePlayerStore = defineStore('player', () => {
   const statsStore = useStatsStore();
 
   const lyrics = computed<ParsedLyrics>(() => {
-    const raw = rawLyrics.value;
+    const rawBase = rawLyrics.value;
+    // 自動對時進行中／完成：以對齊時間覆蓋靜態攤分時間（原文、
+    // 翻譯、發音不動；逐字證據不存在，words 一律不給）。
+    const alignStarts = autoAlignStartsMs.value;
+    const raw: ParsedLyrics =
+      (autoAlignStatus.value === 'aligning' || autoAlignStatus.value === 'done') &&
+      alignStarts.length > 0 &&
+      alignStarts.length === rawBase.lines.length
+        ? {
+            ...rawBase,
+            timingKind:
+              autoAlignStatus.value === 'done' ? 'auto-aligned' : rawBase.timingKind,
+            lines: rawBase.lines.map((line, i) => ({
+              ...line,
+              startMs: alignStarts[i],
+              endMs:
+                i + 1 < alignStarts.length
+                  ? alignStarts[i + 1]
+                  : Math.max(alignStarts[i] + 800, durationMs.value || line.endMs),
+              words: undefined,
+            })),
+          }
+        : rawBase;
     // 1.0.15 繁體介面歌詞一律繁體：zh-TW 不受開關保存值影響，
     // 不再出現作词/习惯了孤单等簡體歌詞。
     const wantTraditional =
@@ -1071,7 +1120,9 @@ export const usePlayerStore = defineStore('player', () => {
   watch(
     () => settingsStore.spectrumBarsEnabled,
     (enabled) => {
-      void echoPlayer.setSpectrumTapEnabled?.(enabled);
+      void echoPlayer.setSpectrumTapEnabled?.(
+        enabled || autoAlignStatus.value === 'aligning',
+      );
       if (!enabled) {
         audioSpectrum.value = Array.from({ length: 16 }, () => 0);
       }
@@ -2080,6 +2131,13 @@ export const usePlayerStore = defineStore('player', () => {
         }
         lastStatSampleAt = wallNow;
         syncLiveLyricLine(ev.currentTimeMs);
+        if (autoAlignStatus.value === 'aligning') {
+          const dur = durationMs.value || (currentSong.value?.duration || 0) * 1000;
+          if (dur > 0 && ev.currentTimeMs >= dur - 1200) finalizeAutoAlign();
+          else if (Array.isArray(ev.spectrum) && ev.spectrum.length >= 8) {
+            ingestAutoAlignFrame(ev.currentTimeMs, ev.spectrum, ev.energy);
+          }
+        }
       } else {
         lastStatSampleAt = 0;
       }
@@ -2224,10 +2282,17 @@ export const usePlayerStore = defineStore('player', () => {
         if (typeof ev.energy === 'number' && Number.isFinite(ev.energy)) {
           audioEnergy.value = Math.max(0, Math.min(1, ev.energy));
         }
+        // 自動對時取樣：頻譜事件約 15 Hz，時間以最新播放位置為準
+        if (autoAlignStatus.value === 'aligning' && isPlaying.value) {
+          ingestAutoAlignFrame(currentTimeMs.value, ev.spectrum, ev.energy);
+        }
       });
     }
     // 頻譜 tap 只在使用者開啟視覺化層時才在原生側運算（預設關、零成本）。
-    void echoPlayer.setSpectrumTapEnabled?.(settingsStore.spectrumBarsEnabled);
+    // 例外：靜態歌詞自動對時進行中暫時開啟，結束／取消後還原設定。
+    void echoPlayer.setSpectrumTapEnabled?.(
+      settingsStore.spectrumBarsEnabled || autoAlignStatus.value === 'aligning',
+    );
 
     if (typeof echoPlayer.onLoudnessStats === 'function') {
       await echoPlayer.onLoudnessStats((ev) => {
@@ -2512,8 +2577,188 @@ export const usePlayerStore = defineStore('player', () => {
     palette.value = p;
   }
 
+  function restoreSpectrumTap() {
+    void echoPlayer.setSpectrumTapEnabled?.(
+      settingsStore.spectrumBarsEnabled || autoAlignStatus.value === 'aligning',
+    );
+  }
+
+  function resetAutoAlign() {
+    autoAlignStatus.value = 'none';
+    autoAlignStartsMs.value = [];
+    autoAlignOnsetBacked.value = [];
+    autoAlignAlignedCount.value = 0;
+    autoAlignWaveform.value = Array.from({ length: 48 }, () => 0);
+    alignFrames = [];
+    alignFrozenStarts = [];
+    alignCacheKey = '';
+    alignLastFrameAtMs = -1;
+    restoreSpectrumTap();
+  }
+
+  function autoAlignDurationMs(song?: Song | null): number {
+    return durationMs.value || ((song || currentSong.value)?.duration || 0) * 1000;
+  }
+
+  function recomputeAutoAlign() {
+    const texts = rawLyrics.value.lines.map((l) => l.text);
+    if (!texts.length) return;
+    const dur = autoAlignDurationMs();
+    const onsets = detectPhraseOnsets(alignFrames);
+    const result = alignLinesToOnsets(texts, onsets, dur, {
+      frozenStartsMs: alignFrozenStarts,
+    });
+    autoAlignStartsMs.value = result.startsMs;
+    autoAlignOnsetBacked.value = result.onsetBacked;
+    autoAlignAlignedCount.value = alignedPrefixCount(
+      result.startsMs,
+      currentTimeMs.value,
+    );
+    autoAlignWaveform.value = waveformBars(alignFrames, dur, 48);
+  }
+
+  function ingestAutoAlignFrame(
+    tMs: number,
+    spectrum: readonly number[] | undefined,
+    energy: number | undefined,
+  ) {
+    if (autoAlignStatus.value !== 'aligning' || !isPlaying.value) return;
+    if (!Array.isArray(spectrum) || spectrum.length < 8) return;
+    const dur = autoAlignDurationMs();
+    if (tMs < 0 || (dur > 0 && tMs > dur + 500)) return;
+    // 約 15 Hz 取樣已足夠；seek 跳躍（時間倒退／大步進）照收，
+    // 起點偵測的 50ms 桶去重會處理重疊段。
+    if (alignLastFrameAtMs >= 0 && Math.abs(tMs - alignLastFrameAtMs) < 55) return;
+    alignLastFrameAtMs = tMs;
+    alignFrames.push({
+      tMs: Math.round(tMs),
+      vocal: vocalBandEnergy(spectrum),
+      energy: Math.max(0, Math.min(1, Number(energy) || 0)),
+    });
+    if (alignFrames.length > 12000) alignFrames.splice(0, alignFrames.length - 12000);
+    const wallNow = Date.now();
+    if (wallNow - alignLastRecomputeWallMs < 900) return;
+    alignLastRecomputeWallMs = wallNow;
+    recomputeAutoAlign();
+    // 已播過 3 秒以上的行凍結，對時中已亮的行不再跳動
+    const starts = autoAlignStartsMs.value;
+    let freeze = alignFrozenStarts.length;
+    while (freeze < starts.length && starts[freeze] + 3000 < tMs) freeze += 1;
+    if (freeze > alignFrozenStarts.length) {
+      alignFrozenStarts = starts.slice(0, freeze);
+    }
+  }
+
+  function finalizeAutoAlign() {
+    if (autoAlignStatus.value !== 'aligning') return;
+    recomputeAutoAlign();
+    // 沒有足夠音訊樣本（例如桌面無頻譜 tap）就不宣稱對齊完成：
+    // 回到靜態狀態，歌詞照常顯示，不硬編時間證據。
+    if (alignFrames.length < 20) {
+      autoAlignStatus.value = 'static';
+      autoAlignStartsMs.value = [];
+      autoAlignOnsetBacked.value = [];
+      autoAlignAlignedCount.value = 0;
+      restoreSpectrumTap();
+      return;
+    }
+    autoAlignStatus.value = 'done';
+    autoAlignAlignedCount.value = autoAlignStartsMs.value.length;
+    try {
+      if (alignCacheKey) {
+        localStorage.setItem(
+          alignCacheKey,
+          serializeAutoAlignCache({
+            v: 1,
+            durationMs: Math.round(autoAlignDurationMs()),
+            startsMs: autoAlignStartsMs.value,
+            onsetBacked: autoAlignOnsetBacked.value,
+          }),
+        );
+      }
+    } catch {
+      // 快取寫入失敗不影響本次顯示
+    }
+    restoreSpectrumTap();
+  }
+
+  function beginAutoAlign(song: Song, parsed: ParsedLyrics, restart = false) {
+    resetAutoAlign();
+    if (parsed.timingKind !== 'static' || parsed.lines.length === 0) return;
+    const texts = parsed.lines.map((l) => l.text);
+    const localPath = getLocalSongPath(song);
+    const songKey = localPath
+      ? `local:${localPath}`
+      : song.hash || `${song.artist}:${song.title}`;
+    alignCacheKey = `mein-auto-align-v1:${songKey}:${lyricTextHash(texts)}`;
+    if (!restart) {
+      let cachedRaw: string | null = null;
+      try {
+        cachedRaw = localStorage.getItem(alignCacheKey);
+      } catch {
+        cachedRaw = null;
+      }
+      const cached = parseAutoAlignCache(
+        cachedRaw,
+        texts.length,
+        autoAlignDurationMs(song),
+      );
+      if (cached) {
+        autoAlignStartsMs.value = cached.startsMs;
+        autoAlignOnsetBacked.value = cached.onsetBacked;
+        autoAlignAlignedCount.value = texts.length;
+        autoAlignStatus.value = 'done';
+        return;
+      }
+      if (alignCancelledKey === alignCacheKey) {
+        autoAlignStatus.value = 'cancelled';
+        return;
+      }
+    }
+    autoAlignStatus.value = 'aligning';
+    alignFrames = [];
+    alignFrozenStarts = [];
+    alignLastFrameAtMs = -1;
+    alignLastRecomputeWallMs = 0;
+    recomputeAutoAlign();
+    restoreSpectrumTap();
+  }
+
+  function cancelAutoAlign() {
+    if (autoAlignStatus.value !== 'aligning') return;
+    alignCancelledKey = alignCacheKey;
+    autoAlignStatus.value = 'cancelled';
+    autoAlignStartsMs.value = [];
+    autoAlignOnsetBacked.value = [];
+    autoAlignAlignedCount.value = 0;
+    restoreSpectrumTap();
+  }
+
+  /** 長按重新對時：清快取、回到開頭重播並重新取樣對齊。 */
+  function restartAutoAlign() {
+    const song = currentSong.value;
+    if (!song || rawLyrics.value.timingKind !== 'static') return;
+    try {
+      if (alignCacheKey) localStorage.removeItem(alignCacheKey);
+    } catch {
+      // ignore
+    }
+    alignCancelledKey = '';
+    beginAutoAlign(song, rawLyrics.value, true);
+    void seek(0, { autoResume: true });
+  }
+
+  /** 靜態狀態（取消後／無樣本）手動開始對時。 */
+  function startAutoAlign() {
+    const song = currentSong.value;
+    if (!song || rawLyrics.value.timingKind !== 'static') return;
+    alignCancelledKey = '';
+    beginAutoAlign(song, rawLyrics.value, true);
+  }
+
   async function loadLyrics(song: Song) {
     lyricsLoading.value = true;
+    resetAutoAlign();
     rawLyrics.value = { lines: [], hasWordTiming: false, hasTranslation: false, source: 'none' };
     const reqSeq = trackSeq;
     try {
@@ -2522,6 +2767,8 @@ export const usePlayerStore = defineStore('player', () => {
       });
       if (reqSeq === trackSeq) {
         rawLyrics.value = parsed;
+        // 靜態歌詞自動開始裝置端對時；已有逐行時間軸照原樣不動
+        beginAutoAlign(song, parsed);
       }
     } finally {
       if (reqSeq === trackSeq) lyricsLoading.value = false;
@@ -4261,6 +4508,14 @@ export const usePlayerStore = defineStore('player', () => {
     climaxRange,
     lyrics,
     lyricsLoading,
+    autoAlignStatus,
+    autoAlignStartsMs,
+    autoAlignOnsetBacked,
+    autoAlignAlignedCount,
+    autoAlignWaveform,
+    cancelAutoAlign,
+    restartAutoAlign,
+    startAutoAlign,
     recentPlays,
     localFavorites,
     localFavoriteKeys,

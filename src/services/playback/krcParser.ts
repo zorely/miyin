@@ -132,6 +132,7 @@ export function parseKrcText(krcText: string): ParsedLyrics {
   lines.sort((a, b) => a.startMs - b.startMs);
   return {
     lines,
+    timingKind: 'timed',
     hasWordTiming: lines.some((l) => Boolean(l.words && l.words.length > 0)),
     hasTranslation: lines.some((l) => Boolean(l.translation)),
     hasRomanization: lines.some((l) => Boolean(l.romanization)),
@@ -225,6 +226,7 @@ export function parseLrcText(
 
   return {
     lines,
+    timingKind: 'timed',
     hasWordTiming: false,
     hasTranslation: lines.some((l) => Boolean(l.translation)),
     hasRomanization: lines.some((l) => Boolean(l.romanization)),
@@ -249,6 +251,7 @@ export function parsePlainLyricsText(
   text: string,
   durationSec: number,
   source: ParsedLyrics['source'] = 'embedded',
+  subLines?: { translation?: string; romanization?: string },
 ): ParsedLyrics {
   const texts = String(text || '')
     .replace(/^\uFEFF/, '')
@@ -264,17 +267,36 @@ export function parsePlainLyricsText(
   const totalMs =
     Number.isFinite(durationSec) && durationSec > 0 ? Math.round(durationSec * 1000) : texts.length * 4000;
   const slotMs = texts.length > 0 ? totalMs / texts.length : 0;
+  // 翻譯／發音若也是靜態逐行且行數相同，按順序配到主行下
+  // （緊跟當前主歌詞）；行數不同就不配，寧缺勿錯位。
+  const plainSub = (raw?: string): string[] => {
+    const rows = String(raw || '')
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .map((r) => r.replace(/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/g, '').trim())
+      .filter((r) => r.length > 0 && !LRC_METADATA_RE.test(r));
+    return rows.length === texts.length ? rows : [];
+  };
+  const translations = plainSub(subLines?.translation);
+  const romanizations = plainSub(subLines?.romanization);
   const lines: LyricLine[] = texts.map((lineText, idx) => {
     const startMs = Math.round(idx * slotMs);
     const endMs = Math.round((idx + 1) * slotMs);
-    return { startMs, endMs: Math.max(startMs + 300, endMs), text: lineText };
+    return {
+      startMs,
+      endMs: Math.max(startMs + 300, endMs),
+      text: lineText,
+      translation: translations[idx] && translations[idx] !== lineText ? translations[idx] : undefined,
+      romanization: romanizations[idx] && romanizations[idx] !== lineText ? romanizations[idx] : undefined,
+    };
   });
 
   return {
     lines,
+    timingKind: 'static',
     hasWordTiming: false,
-    hasTranslation: false,
-    hasRomanization: false,
+    hasTranslation: lines.some((l) => Boolean(l.translation)),
+    hasRomanization: lines.some((l) => Boolean(l.romanization)),
     source,
   };
 }
@@ -364,6 +386,14 @@ async function fetchNeteaseFallbackLyrics(song: Song): Promise<ParsedLyrics | nu
     const trans = String(parsedLrc?.tlyric?.lyric || '').trim();
     const roma = String(parsedLrc?.romalrc?.lyric || '').trim();
     if (!orig) return null;
+    if (!hasLrcTimestamps(orig)) {
+      // 只有靜態歌詞：保留逐行文字，交給裝置端自動對時（1.0.41）
+      const plain = parsePlainLyricsText(orig, song.duration, 'netease', {
+        translation: trans,
+        romanization: roma,
+      });
+      return plain.lines.length > 0 ? plain : null;
+    }
     const parsed = parseLrcText(orig, trans, 'netease', roma);
     return parsed.lines.length > 0 ? parsed : null;
   } catch {
@@ -383,9 +413,15 @@ async function fetchLrclibFallbackLyrics(song: Song): Promise<ParsedLyrics | nul
     if (res.status !== 200) return null;
     const data = JSON.parse(res.body);
     const synced = String(data?.syncedLyrics || '').trim();
-    if (!synced) return null;
-    const parsed = parseLrcText(synced, undefined, 'lrclib');
-    return parsed.lines.length > 0 ? parsed : null;
+    if (synced) {
+      const parsed = parseLrcText(synced, undefined, 'lrclib');
+      if (parsed.lines.length > 0) return parsed;
+    }
+    // 只有靜態歌詞：保留逐行文字，交給裝置端自動對時（1.0.41）
+    const plainText = String(data?.plainLyrics || '').trim();
+    if (!plainText) return null;
+    const plain = parsePlainLyricsText(plainText, song.duration, 'lrclib');
+    return plain.lines.length > 0 ? plain : null;
   } catch {
     return null;
   }
@@ -452,7 +488,9 @@ export async function fetchLyricsForSong(
         const parsed =
           decoded.includes('<') && /\[\d+,\d+\]/.test(decoded)
             ? parseKrcText(decoded)
-            : parseLrcText(decoded, undefined, 'kugou-lrc');
+            : hasLrcTimestamps(decoded)
+              ? parseLrcText(decoded, undefined, 'kugou-lrc')
+              : parsePlainLyricsText(decoded, song.duration, 'kugou-lrc');
         if (parsed.lines.length > 0) {
           lyricsCache.set(cacheKey, parsed);
           return pluginRuntime.applyLyricFilters(parsed, song);

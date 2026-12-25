@@ -5,8 +5,8 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'u
 
 describe('1.0.24 標題融合/自拍/人聲滑桿', () => {
   it('版本 1.0.24', () => {
-    expect(read('package.json')).toContain('"version": "1.0.40"');
-    expect(read('android/app/build.gradle')).toContain('versionCode 41');
+    expect(read('package.json')).toContain('"version": "1.0.41"');
+    expect(read('android/app/build.gradle')).toContain('versionCode 42');
   });
   it('歌詞標題無背景、貼頂、與背景融合', () => {
     const s = read('src/components/NowPlayingSheet.vue');

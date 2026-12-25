@@ -19,6 +19,7 @@ import {
   stepLineAlphas,
   type CanvasLyricDocumentLayout,
 } from '@/utils/lyricCanvasEngine';
+import { alignedPrefixCount, formatAlignTimestamp } from '@/services/playback/lyricAutoAlign';
 
 const props = withDefaults(
   defineProps<{
@@ -59,6 +60,57 @@ const currentTrackOffsetKey = computed(() => {
   return s ? (s.hash ? s.hash.toLowerCase() : s.id) : '';
 });
 const lyricOffsetMs = computed(() => settings.getLyricOffset(currentTrackOffsetKey.value));
+
+// 1.0.41 靜態歌詞自動對時 UI 狀態（照效果圖）：對時中逐行列表＋
+// 波形掃描＋進度＋取消；完成後徽章「已自動對時・行級」、點行
+// 跳句（canvas 既有）、長按重新對時。
+const alignStatus = computed(() => player.autoAlignStatus);
+const alignTotal = computed(() => player.lyrics.lines.length);
+const alignDoneCount = computed(() =>
+  alignStatus.value === 'done'
+    ? alignTotal.value
+    : alignedPrefixCount(player.autoAlignStartsMs, player.currentTimeMs),
+);
+const alignCurrentIndex = computed(() =>
+  Math.max(0, Math.min(alignTotal.value - 1, alignDoneCount.value - 1)),
+);
+const alignProgressPct = computed(() =>
+  alignTotal.value > 0 ? Math.round((alignDoneCount.value / alignTotal.value) * 100) : 0,
+);
+const alignScanPct = computed(() => {
+  const dur = player.durationMs || (player.currentSong?.duration || 0) * 1000;
+  return dur > 0 ? Math.max(0, Math.min(100, (player.currentTimeMs / dur) * 100)) : 0;
+});
+const alignRowEls = new Map<number, HTMLElement>();
+function setAlignRowEl(index: number, el: unknown) {
+  if (el instanceof HTMLElement) alignRowEls.set(index, el);
+  else alignRowEls.delete(index);
+}
+watch(alignCurrentIndex, (idx) => {
+  if (alignStatus.value !== 'aligning' || !props.active) return;
+  alignRowEls.get(idx)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+});
+
+// 長按重新對時（僅已自動對時狀態）：650ms 不移動觸發，觸發後
+// 抑制隨後的點按跳句，避免長按完又跳走。
+let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+let longPressFiredAt = 0;
+function clearLongPress() {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer);
+    longPressTimer = null;
+  }
+}
+function onAlignPointerDown() {
+  if (alignStatus.value !== 'done') return;
+  clearLongPress();
+  longPressTimer = setTimeout(() => {
+    longPressTimer = null;
+    longPressFiredAt = Date.now();
+    echoSystem.haptic('selection');
+    player.restartAutoAlign();
+  }, 650);
+}
 
 function getRawShiftedTimeMs(): number {
   return Math.max(0, player.getInterpolatedTimeMs() + lyricOffsetMs.value);
@@ -310,6 +362,7 @@ function drawNow() {
           )
         : null,
     distanceBlur: props.theme === 'dark',
+    lineProgress: player.autoAlignStatus === 'done',
   });
 }
 
@@ -446,6 +499,7 @@ function tick(now: number) {
   const needsLiveKaraoke = player.isPlaying && curMode === 'karaoke' && activeHasWords;
   if (
     needsLiveKaraoke ||
+    (player.isPlaying && player.autoAlignStatus === 'done') ||
     lineChanged ||
     wasMoving ||
     springActive ||
@@ -663,6 +717,7 @@ let tapGuardUntilPerf = 0;
 let tapPulseTimer: ReturnType<typeof setTimeout> | null = null;
 
 function handlePointTap(clientY: number) {
+  if (Date.now() - longPressFiredAt < 800) return;
   const canvas = canvasRef.value;
   if (!canvas || !docLayout) {
     emit('tapBlank');
@@ -841,7 +896,16 @@ onUnmounted(() => {
 
 <template>
   <!-- Hardware 2D Canvas 120Hz Zero-Flicker Lyric Viewport -->
-  <div ref="viewportRef" class="krc-viewport" data-canvas-lyrics>
+  <div
+    ref="viewportRef"
+    class="krc-viewport"
+    data-canvas-lyrics
+    @pointerdown="onAlignPointerDown"
+    @pointermove="clearLongPress"
+    @pointerup="clearLongPress"
+    @pointercancel="clearLongPress"
+    @contextmenu.prevent
+  >
     <div v-if="player.lyricsLoading" class="krc-empty">
       <div class="krc-dots">
         <span /><span /><span />
@@ -876,6 +940,90 @@ onUnmounted(() => {
       @mouseleave="onCanvasMouseLeave"
       @click="onCanvasClick"
     />
+
+    <!-- 1.0.41 自動對時：靜態／取消徽章＋手動開始 -->
+    <div
+      v-if="(alignStatus === 'static' || alignStatus === 'cancelled') && alignTotal > 0"
+      class="krc-align-badge-row"
+      data-auto-align-static
+    >
+      <span class="krc-align-badge is-static">靜態歌詞・尚未對時</span>
+      <button type="button" class="krc-align-start-btn" @click.stop="player.startAutoAlign()">
+        開始自動對時
+      </button>
+    </div>
+
+    <!-- 1.0.41 自動對時完成徽章＋操作提示（長按重新對時） -->
+    <template v-if="alignStatus === 'done' && alignTotal > 0">
+      <div class="krc-align-badge-row" data-auto-align-done>
+        <span class="krc-align-badge is-done">已自動對時・行級</span>
+      </div>
+      <div class="krc-align-hint">點任一行跳到該句・長按重新對時</div>
+    </template>
+
+    <!-- 1.0.41 對時中面板：逐行時間戳／—、波形掃描、進度、可取消 -->
+    <div
+      v-if="alignStatus === 'aligning' && alignTotal > 0"
+      class="krc-align-panel"
+      data-auto-align-panel
+      @touchstart.stop
+      @touchmove.stop
+      @touchend.stop
+      @click.stop
+    >
+      <div class="krc-align-badge-row is-panel">
+        <span class="krc-align-badge is-static">靜態歌詞・尚未對時</span>
+      </div>
+      <div class="krc-align-list">
+        <div
+          v-for="(line, i) in player.lyrics.lines"
+          :key="i"
+          :ref="(el) => setAlignRowEl(i, el)"
+          class="krc-align-row"
+          :class="{
+            'is-current': i === alignCurrentIndex && alignDoneCount > 0,
+            'is-done': i < alignDoneCount,
+          }"
+        >
+          <span class="krc-align-row-main">
+            <span class="krc-align-row-text">{{ line.text }}</span>
+            <span
+              v-if="settings.showRomanization && line.romanization"
+              class="krc-align-row-sub"
+            >{{ line.romanization }}</span>
+            <span
+              v-if="settings.showTranslation && line.translation"
+              class="krc-align-row-sub"
+            >{{ line.translation }}</span>
+          </span>
+          <span class="krc-align-row-time tabular-nums">{{
+            i < alignDoneCount
+              ? formatAlignTimestamp(player.autoAlignStartsMs[i] ?? line.startMs)
+              : '—'
+          }}</span>
+        </div>
+      </div>
+      <div class="krc-align-wave" aria-hidden="true">
+        <span
+          v-for="(bar, i) in player.autoAlignWaveform"
+          :key="i"
+          class="krc-align-wave-bar"
+          :class="{ 'is-scanned': ((i + 0.5) / player.autoAlignWaveform.length) * 100 <= alignScanPct }"
+          :style="{ height: `${Math.max(10, Math.round(bar * 100))}%` }"
+        />
+        <span class="krc-align-scan" :style="{ left: `${alignScanPct}%` }" />
+      </div>
+      <div class="krc-align-progress-pill">
+        正在自動對時… 已對齊 {{ alignDoneCount }} / {{ alignTotal }} 行
+      </div>
+      <div class="krc-align-progress-track">
+        <div class="krc-align-progress-fill" :style="{ width: `${alignProgressPct}%` }" />
+      </div>
+      <p class="krc-align-note">依人聲起點逐行對齊，播到哪亮到哪・裝置端對時，不聯網</p>
+      <button type="button" class="krc-align-cancel-btn" @click.stop="player.cancelAutoAlign()">
+        取消對時
+      </button>
+    </div>
 
     <div v-if="pinchFontPx !== null" class="krc-pinch-indicator" data-lyric-pinch-indicator>
       {{ pinchFontPx }} px
@@ -990,6 +1138,183 @@ onUnmounted(() => {
 .krc-hover-seek-dot {
   font-size: 8.5px;
   opacity: 0.85;
+}
+
+/* 1.0.41 自動對時（照效果圖：深色融合底上青綠強調） */
+.krc-align-badge-row {
+  position: absolute;
+  top: 14px;
+  left: 20px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.krc-align-badge-row.is-panel {
+  position: static;
+  padding: 16px 20px 4px;
+}
+.krc-align-badge {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.krc-align-badge.is-done {
+  background: rgba(13, 148, 136, 0.92);
+  color: #fff;
+}
+.krc-align-start-btn {
+  pointer-events: auto;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(13, 148, 136, 0.92);
+  cursor: pointer;
+}
+.krc-align-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  z-index: 6;
+  text-align: center;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.62);
+  pointer-events: none;
+}
+.krc-align-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 24, 28, 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.krc-align-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 20px;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.krc-align-list::-webkit-scrollbar {
+  display: none;
+}
+.krc-align-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.krc-align-row.is-done {
+  color: rgba(255, 255, 255, 0.82);
+}
+.krc-align-row.is-current {
+  color: #fff;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.16);
+}
+.krc-align-row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.krc-align-row-sub {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.55);
+  margin-top: 2px;
+}
+.krc-align-row-time {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(153, 246, 228, 0.85);
+}
+.krc-align-wave {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 72px;
+  margin: 8px 20px 0;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.38);
+  overflow: hidden;
+}
+.krc-align-wave-bar {
+  flex: 1;
+  min-height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 184, 190, 0.55);
+}
+.krc-align-wave-bar.is-scanned {
+  background: #5eead4;
+}
+.krc-align-scan {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.92);
+}
+.krc-align-progress-pill {
+  align-self: flex-start;
+  margin: 16px 20px 0;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.95);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.krc-align-progress-track {
+  height: 6px;
+  margin: 14px 20px 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+.krc-align-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #5eead4;
+  transition: width 300ms ease;
+}
+.krc-align-note {
+  margin: 14px 20px 0;
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.krc-align-cancel-btn {
+  margin: 16px 20px 22px;
+  padding: 15px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 @keyframes krc-pulse {

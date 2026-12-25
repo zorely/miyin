@@ -527,6 +527,7 @@ export function parseTtmlLyrics(
 
   return {
     lines,
+    timingKind: allUntimed ? 'static' : 'timed',
     hasWordTiming: lines.some((l) => Boolean(l.words && l.words.length > 0)),
     hasTranslation: lines.some((l) => Boolean(l.translation)),
     hasRomanization: lines.some((l) => Boolean(l.romanization)),

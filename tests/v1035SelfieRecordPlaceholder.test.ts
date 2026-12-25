@@ -4,9 +4,9 @@ const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.36 錄製佔位圖修復', () => {
   const s = read('src/components/SelfieSingOverlay.vue');
   it('版號 1.0.36 / versionCode 40', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.40');
-    expect(read('android/app/build.gradle')).toContain('versionName "1.0.40"');
-    expect(read('android/app/build.gradle')).toContain('versionCode 41');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.41');
+    expect(read('android/app/build.gradle')).toContain('versionName "1.0.41"');
+    expect(read('android/app/build.gradle')).toContain('versionCode 42');
   });
   it('mime 存獨立變數，onstop 用它標 blob，recorder 在 onstop 內才清', () => {
     expect(s).toContain('let recordMimeType =');

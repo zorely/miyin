@@ -184,6 +184,12 @@ export interface LyricLine {
 
 export interface ParsedLyrics {
   lines: LyricLine[];
+  /**
+   * 時間軸來源（1.0.41）：'timed' 資源自帶逐行時間；'static' 只有
+   * 靜態歌詞（lines 的時間只是平均攤分、不是證據）；'auto-aligned'
+   * 靜態歌詞經裝置端行級自動對時。未標記者視為 'timed'（舊來源）。
+   */
+  timingKind?: 'timed' | 'static' | 'auto-aligned';
   hasWordTiming: boolean;
   hasTranslation: boolean;
   hasRomanization?: boolean;

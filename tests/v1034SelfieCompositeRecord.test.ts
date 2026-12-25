@@ -4,9 +4,9 @@ const read = (p: string) => readFileSync(p, 'utf8');
 describe('1.0.34 錄製合成封面歌詞背景＋拖歌詞跳句＋錄完停播', () => {
   const s = read('src/components/SelfieSingOverlay.vue');
   it('版號已升至 1.0.36 / versionCode 40（1.0.34 合成錄製保留）', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.40');
-    expect(read('android/app/build.gradle')).toContain('versionName "1.0.40"');
-    expect(read('android/app/build.gradle')).toContain('versionCode 41');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.41');
+    expect(read('android/app/build.gradle')).toContain('versionName "1.0.41"');
+    expect(read('android/app/build.gradle')).toContain('versionCode 42');
   });
   it('錄 canvas 合成幀＋麥克風，不再只錄相機原始串流', () => {
     expect(s).toContain('drawCompositeFrame(canvas)');

@@ -6,11 +6,11 @@ const read = (p: string) => readFileSync(p, 'utf8');
 
 describe('1.0.17 歌名右移／規格兩行／封面融合／右上隱藏／迷你展開', () => {
   it('version 1.0.19 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.40');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.41');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.40"');
-    expect(g).toContain('versionCode 41');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.40');
+    expect(g).toContain('versionName "1.0.41"');
+    expect(g).toContain('versionCode 42');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.41');
   });
 
   it('淡粉封面主色面積加權，不被小塊飽和紅染成深紅', () => {

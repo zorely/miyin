@@ -158,7 +158,7 @@ async function fetchJson(url: string, headers?: Record<string, string>): Promise
   const res = await nativeHttpRequest({
     method: 'GET',
     url,
-    headers: { Accept: 'application/json', 'User-Agent': 'Mein/1.0.40 (https://github.com/zorely/miyin)', ...headers },
+    headers: { Accept: 'application/json', 'User-Agent': 'Mein/1.0.41 (https://github.com/zorely/miyin)', ...headers },
     readTimeoutMs: 12000,
   });
   if (res.status < 200 || res.status >= 300) throw new Error(`http:${res.status}`);

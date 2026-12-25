@@ -22,6 +22,7 @@ export interface CanvasWrappedRow {
 export interface CanvasLyricLineLayout {
   index: number;
   startMs: number;
+  endMs: number;
   y: number;
   height: number;
   centerY: number;
@@ -321,6 +322,7 @@ export function layoutLyricLines(
     laidOut.push({
       index: i,
       startMs: line.startMs,
+      endMs: line.endMs,
       y: cursorY,
       height: totalLineHeight,
       centerY: cursorY + mainHeight * 0.5,
@@ -460,6 +462,11 @@ export interface CanvasRenderParams {
   colors?: CanvasLyricColors | null;
   /** Blur lines away from the active one (Apple Duo look, v2.5). */
   distanceBlur?: boolean;
+  /**
+   * 1.0.41 自動對時（行級、無逐字）當前行行內進度線：主行下方
+   * 一條細線依行起訖推進。只在無逐字時間時畫，不冒充逐字掃描。
+   */
+  lineProgress?: boolean;
 }
 
 function formatLyricTimestamp(ms: number): string {
@@ -648,6 +655,35 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
+
+    if (params.lineProgress && isActive && !line.hasWords && line.mainRows.length > 0) {
+      const span = Math.max(1, line.endMs - line.startMs);
+      const progress = Math.max(0, Math.min(1, (nowMs - line.startMs) / span));
+      const lastRow = line.mainRows[line.mainRows.length - 1];
+      const barX = lastRow.x;
+      const barW = Math.max(24, lastRow.width);
+      const barY = screenY + lastRow.y + metrics.mainLineHeight - 3;
+      ctx.save();
+      ctx.fillStyle = `rgba(${inkRgb}, 0.28)`;
+      drawRoundedRectPath(ctx, barX, barY, barW, 3, 1.5);
+      ctx.fill();
+      if (progress > 0) {
+        ctx.fillStyle = `rgba(${highlightRgb}, 0.95)`;
+        drawRoundedRectPath(ctx, barX, barY, Math.max(3, barW * progress), 3, 1.5);
+        ctx.fill();
+      }
+      // 效果圖：當前行右側顯示該句時間戳
+      const stamp = formatLyricTimestamp(line.startMs);
+      ctx.font = `600 13px ${SYSTEM_FONT_FAMILY}`;
+      const stampW = ctx.measureText(stamp).width;
+      ctx.fillStyle = `rgba(${highlightRgb}, 0.9)`;
+      ctx.fillText(
+        stamp,
+        Math.max(barX + barW + 10, viewportWidth - metrics.padX - stampW),
+        screenY + line.mainRows[0].y + 4,
+      );
+      ctx.restore();
+    }
 
     const mainHeightPx = Math.max(metrics.mainLineHeight, line.mainRows.length * metrics.mainLineHeight);
     let secondaryOffsetY = mainHeightPx;

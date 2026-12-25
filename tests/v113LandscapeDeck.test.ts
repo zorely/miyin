@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 const ls = readFileSync('src/components/LandscapeStudioStage.vue', 'utf8');
 describe('1.0.13 橫屏浮條縮小變薄一行＋自動隱藏', () => {
   it('版號 1.0.13 / versionCode 25', () => {
-    expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe('1.0.40');
+    expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe('1.0.41');
     const g = readFileSync('android/app/build.gradle', 'utf8');
-    expect(g).toContain('versionName "1.0.40"');
-    expect(g).toContain('versionCode 41');
+    expect(g).toContain('versionName "1.0.41"');
+    expect(g).toContain('versionCode 42');
   });
   it('浮條單行薄條', () => {
     const tail = ls.slice(ls.indexOf('1.0.13 橫屏浮條'));
