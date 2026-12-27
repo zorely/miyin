@@ -128,7 +128,7 @@ onUnmounted(() => {
       :style="{
         transform: `scaleY(${level.toFixed(3)})`,
         background: colors.gradient,
-        opacity: (0.35 + level * 0.65).toFixed(2),
+        opacity: (0.58 + level * 0.42).toFixed(2),
       }"
     />
   </div>

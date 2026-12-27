@@ -47,7 +47,7 @@ describe('1.0.39 immersive cover frame height', () => {
     expect(np).toContain('controls.offsetHeight + meta.offsetHeight');
     expect(np).toContain("'--np-cover-frame-height'");
     expect(np).toContain(':backdrop-height="immersiveFrameHeightPx"');
-    expect(np).toContain('data-np-cover-frame-fade');
+    expect(np).toContain('data-np-immersive-scrim'); // 1.0.43 淡出條併入全屏 scrim
     // 靜幀 tall／square／local 與槽位圖都受同一框高夾限
     expect(np).toContain(
       'height: min(calc(100vw * 4 / 3), var(--np-cover-frame-height, 100%))',
@@ -84,11 +84,11 @@ describe('1.0.39 immersive cover frame height', () => {
   });
 
   it('version 1.0.39 / versionCode 40 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.42');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.43');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.42"');
-    expect(gradle).toContain('versionCode 43');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.42');
-    expect(read('src/services/update/updateService.ts')).toContain("'1.0.42'");
+    expect(gradle).toContain('versionName "1.0.43"');
+    expect(gradle).toContain('versionCode 44');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.43');
+    expect(read('src/services/update/updateService.ts')).toContain("'1.0.43'");
   });
 });

@@ -2790,7 +2790,7 @@ onUnmounted(() => {
       v-if="ui.nowPlayingOpen && player.currentSong"
       class="np-overlay"
       :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape, 'is-motion-backdrop': motionBackdropReady, 'is-seamless-transition': seamlessTransitioning }"
-      :style="[overlayDragStyle, lyricPaletteStyle, immersiveFrameStyle, { '--np-cover-dominant-rgb': npDominantRgb, '--np-cover-deep-rgb': npDeepRgb, '--np-fusion-bg': npFusion.backgroundCss, '--np-fusion-scrim': npFusion.scrimCss, '--np-fusion-frame-fade': npFusion.frameFadeCss }]"
+      :style="[overlayDragStyle, lyricPaletteStyle, immersiveFrameStyle, { '--np-cover-dominant-rgb': npDominantRgb, '--np-cover-deep-rgb': npDeepRgb, '--np-fusion-bg': npFusion.backgroundCss, '--np-fusion-scrim': npFusion.scrimCss, '--np-fusion-ink': npFusion.ink, '--np-fusion-ink-secondary': npFusion.inkSecondary }]"
     >
       <!-- 靜態封面獨立墊底層（v2.8.4）：不依賴環形槽位量測／
            slotUrls，沉浸模式影片未就緒時一定顯示本地封面
@@ -2831,14 +2831,13 @@ onUnmounted(() => {
           <Icon :icon="iconMusic" class="w-24 h-24" />
         </div>
       </div>
-      <!-- 1.0.39 封面框底緣淡出：框底緣落在歌名列上方，淡出層把
-           銳利封面（靜幀／原生影片皆在 WebView 之下或同層）下緣
-           融進主色漸層，不留水平硬邊；只在沉浸封面直屏出現，
-           方形／橫屏／歌詞介面不套。 -->
+      <!-- 1.0.43 唯一全屏 scrim：與底色漸變同一色票、同一座標系
+           （overlay 全屏），封面下緣羽化＋scrim 長漸變融進 deep，
+           不再另疊框底淡出條（橫向色帶／硬邊根因）。 -->
       <div
         v-if="immersiveCover && ui.nowPlayingMode === 'cover' && !effectiveLandscape && !showTabletSplit"
-        class="np-cover-frame-fade"
-        data-np-cover-frame-fade
+        class="np-immersive-scrim"
+        data-np-immersive-scrim
         aria-hidden="true"
       />
       <FluidCoverBackground
@@ -3066,20 +3065,6 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Immersive scrim: blurred dark gradient over the lower half of
-               the fullscreen cover; meta/controls sit on top of it. It
-               forwards cover gestures so swipe / double-tap still work
-               from the lower half. -->
-          <div
-            v-if="immersiveCover && ui.nowPlayingMode === 'cover'"
-            class="np-immersive-scrim"
-            data-np-immersive-scrim
-            aria-hidden="true"
-            @touchstart.passive="onCoverTouchStart"
-            @touchmove.passive="onCoverTouchMove"
-            @touchend.passive="onCoverTouchEnd"
-            @touchcancel.passive="onCoverTouchCancel"
-          />
 
           <!-- 長按封面：動態封面診斷 sheet（下半部，不遮住封面主體） -->
           <div
@@ -3272,15 +3257,20 @@ onUnmounted(() => {
                   />
                   <TitleMarkerBadges :song="player.currentSong" />
                 </div>
-                <button
-                  type="button"
-                  class="mt-0.5 max-w-full inline-flex items-center gap-0.5 bg-transparent border-0 p-0 text-[17px] text-white/60 active:text-white transition-colors text-left"
-                  @click.stop="openCurrentArtist"
-                >
-                  <span class="truncate">{{ player.currentDisplayArtist }}</span>
-                </button>
-                <div v-if="metaBadgesVisible" class="mt-1.5 text-white/85" data-np-meta-badges>
-                  <AudioBadges :spec="currentBadgeSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
+                <div class="mt-0.5 flex items-center gap-2 max-w-full">
+                  <button
+                    type="button"
+                    class="min-w-0 inline-flex items-center gap-0.5 bg-transparent border-0 p-0 text-[17px] text-white/85 active:text-white transition-colors text-left"
+                    @click.stop="openCurrentArtist"
+                  >
+                    <span class="truncate">{{ player.currentDisplayArtist }}</span>
+                  </button>
+                  <!-- 1.0.43 iTunes 購買併入歌手列同行（只在 AAC 證據時
+                       顯示、不顯示購買人／日期），切歌不再多一行造成
+                       版面跳動；同屏只此一處。 -->
+                  <span v-if="metaBadgesVisible" class="shrink-0 text-white/90" data-np-meta-badges>
+                    <AudioBadges :spec="currentBadgeSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
+                  </span>
                 </div>
               </div>
               <div class="flex items-center gap-2 shrink-0 pt-1">
@@ -3618,7 +3608,7 @@ onUnmounted(() => {
             </div>
             <div
               class="flex items-center justify-between text-[12px] font-medium tabular-nums mt-2.5 transition-colors gap-2"
-              :class="scrubbing ? 'text-white' : 'text-white/58'"
+              :class="scrubbing ? 'text-white' : 'text-white/85'"
             >
               <span>{{ fmtTime(displayElapsedMs) }}</span>
               <div class="flex items-center justify-center gap-1.5 min-w-0">
@@ -4019,7 +4009,7 @@ onUnmounted(() => {
                 </div>
               </div>
 
-              <div v-if="metaBadgesVisible" class="text-white/85" data-np-tablet-badges>
+              <div class="text-white/90 h-[18px] flex items-center" :class="{ invisible: !metaBadgesVisible }" data-np-tablet-badges>
                 <AudioBadges :spec="currentBadgeSpec" :song="player.currentSong" hide-hi-res hide-atmos hide-markers />
               </div>
               <!-- 1.0.26 上面規格不顯示：規格只在下方進度列膠囊 -->
@@ -4046,7 +4036,7 @@ onUnmounted(() => {
                 </div>
                 <div
                   class="flex items-center justify-between text-[11px] font-medium tabular-nums mt-0.5 gap-2"
-                  :class="scrubbing ? 'text-white' : 'text-white/58'"
+                  :class="scrubbing ? 'text-white' : 'text-white/85'"
                 >
                   <span>{{ fmtTime(displayElapsedMs) }}</span>
                   <div class="flex items-center justify-center gap-1.5 min-w-0">
@@ -6453,5 +6443,129 @@ onUnmounted(() => {
    只藏控制／歌名／把手，底色與漸變與專輯頁連續。 */
 .np-overlay.is-seamless-transition .np-immersive-scrim {
   opacity: 1;
+}
+</style>
+
+<style>
+/* ===== 1.0.43 封面融合根治（真機三截圖）=====
+   根因：封面框、框底淡出條、全屏 scrim、底色漸變四層分開算，
+   座標系與停點不一致——淡出條下緣硬切成橫向色帶、scrim 高度
+   外溢 480px 使停點錯位（下半平坦紅再變灰褐）、tall 封面兩側
+   只剩過飽和模糊邊柱、主色未正規化（淺粉壓不深白字看不清、
+   深色主色壓成純黑）。
+   修：只留一套圖層——L0 正規化主色→deep 全屏底（coverFusion
+   對比迭代）、L1 模糊延伸只承托上半與兩側並向下淡出、L2 銳利
+   封面完整不裁＋四邊羽化、L3 唯一全屏 scrim（overlay 座標系）
+   長漸變融進 deep。歌名／歌手落在 scrim 下緣漸變上左對齊，
+   控制區下移填底、即時歌詞預留收斂，版面不跳。 */
+.np-overlay {
+  background: var(--np-fusion-bg, linear-gradient(180deg, #28469e 0%, #1a2d70 100%));
+  color: var(--np-fusion-ink, #ffffff);
+}
+.np-overlay.is-motion-backdrop {
+  background: transparent;
+}
+.np-static-poster {
+  z-index: 0;
+  background: var(--np-fusion-bg, linear-gradient(180deg, #28469e 0%, #1a2d70 100%));
+}
+.np-overlay > .np-immersive-scrim {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  bottom: auto;
+  z-index: 1;
+  pointer-events: none;
+  background: var(--np-fusion-scrim);
+  animation: none;
+}
+.np-rot-stage {
+  z-index: 2;
+}
+/* 延伸層只承托封面上半與兩側：降飽和接近封面本色，向下淡出
+   交給底色漸變，不再形成粉色邊柱或下半色塊。 */
+.np-static-poster-ext {
+  filter: blur(92px) saturate(115%) brightness(0.94);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 44%, transparent 76%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 44%, transparent 76%);
+}
+/* 銳利封面完整不裁，四邊羽化融進延伸層／底色：tall 兩側無硬
+   邊柱、square／landscape 下緣無橫向硬邊。 */
+.np-static-poster-art,
+.np-content.is-immersive .np-shared-artwork .art-layer {
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%),
+    linear-gradient(180deg, #000 0, #000 calc(100% - 140px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%),
+    linear-gradient(180deg, #000 0, #000 calc(100% - 140px), transparent 100%);
+  mask-composite: intersect;
+}
+/* 玻璃圓鈕（相機／話筒／三點／頂部鈕）：deep 色玻璃＋白邊，
+   淺色封面上邊界清楚、不再糊成粉圓或右側陰影色差。 */
+.np-overlay .np-glass-chip {
+  background: rgba(var(--np-cover-deep-rgb, 26, 43, 34), 0.38);
+  border: 0.5px solid rgba(255, 255, 255, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px rgba(0, 0, 0, 0.22);
+  color: #ffffff;
+}
+/* 歌名列落在 scrim 漸變上：白字＋投影，徽章跟歌名後；HR 金
+   提亮到 deep 上可讀。 */
+.np-content.is-immersive .np-meta-row {
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.5);
+}
+.np-meta-row .hr-badge.is-style-gold {
+  color: #f2cd72;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+/* 進度：軌道與填充在 deep 上高對比，填充保留封面色相。 */
+.scrub-track {
+  background: rgba(255, 255, 255, 0.32);
+}
+.scrub-fill {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.96),
+    rgba(var(--np-cover-dominant-rgb, 40, 70, 158), 1)
+  ) !important;
+}
+/* 規格／副歌膠囊：deep 玻璃底＋白邊白字，淺色封面也可讀。 */
+.np-capsule--gradient-glass {
+  background: rgba(var(--np-cover-deep-rgb, 26, 43, 34), 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+/* 控制區下移填底：收斂即時歌詞預留與各段間距，控制鍵與底部
+   圖示之間不再大片留白；高度固定、切歌不跳。 */
+.np-content.is-immersive .np-controls {
+  padding-top: 0;
+  padding-bottom: calc(var(--safe-bottom) + 6px);
+}
+.np-content.is-immersive .spectrum-bars {
+  margin-bottom: 4px;
+}
+.np-content.is-immersive .scrub-hit {
+  margin-top: 4px;
+}
+.np-content.is-immersive .np-transport {
+  margin: 10px 0 2px;
+}
+.np-content.is-immersive .np-live-lyric {
+  min-height: clamp(42px, 6dvh, 56px);
+  margin-top: 4px;
+  margin-bottom: 2px;
+}
+.np-content.is-immersive .np-footer-bar {
+  min-height: 36px;
+}
+.np-mode-btn,
+.np-tool-btn {
+  color: rgba(255, 255, 255, 0.88);
+}
+.np-mode-btn.is-on,
+.np-tool-btn.is-on {
+  color: #111111;
 }
 </style>

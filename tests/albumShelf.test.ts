@@ -100,8 +100,8 @@ describe('album shelf (唱片架) display mode', () => {
   it('second Miyin release bumps Android version for overwrite install', () => {
     const gradle = read('android/app/build.gradle');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(gradle).toContain('versionCode 43');
-    expect(gradle).toContain('versionName "1.0.42"');
+    expect(gradle).toContain('versionCode 44');
+    expect(gradle).toContain('versionName "1.0.43"');
   });
 });
 
@@ -109,7 +109,7 @@ describe('cover-dominant detail pages', () => {
   it('detail pages theme from the cover dominant colour with readable ink', () => {
     const theme = read('src/composables/useCoverTheme.ts');
     expect(theme).toContain('extractPaletteFromCoverUrl');
-    expect(theme).toContain('resolveAccentForeground');
+    expect(theme).toContain('fusion.ink'); // 1.0.43 正規化底色恆白墨對比達標
     expect(theme).toContain("'--detail-bg'");
     expect(theme).toContain("'--text-primary'");
     const palette = read('src/services/playback/coverPalette.ts');

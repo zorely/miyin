@@ -153,7 +153,7 @@ export function spectrumBarsColorsFromCover(
   }
   const sat = Math.min(0.85, Math.max(0.4, hsl.s));
   const top = hslToHex({ h: hsl.h, s: Math.min(0.6, sat * 0.75), l: 0.82 });
-  const bottom = hslToHex({ h: hsl.h, s: sat, l: 0.58 });
+  const bottom = hslToHex({ h: hsl.h, s: sat, l: 0.64 });
   return {
     gradient: `linear-gradient(180deg, ${top} 0%, ${bottom} 100%)`,
     solid: bottom,

@@ -351,14 +351,14 @@ describe('1.0.40 介面整合與版本', () => {
     expect(panel).not.toContain('購買日期');
   });
 
-  it('version 1.0.40 / versionCode 43 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.42');
+  it('version 1.0.40 / versionCode 44 everywhere', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.43');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.42"');
-    expect(gradle).toContain('versionCode 43');
+    expect(gradle).toContain('versionName "1.0.43"');
+    expect(gradle).toContain('versionCode 44');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.42');
-    expect(read('src/services/update/updateService.ts')).toContain("'1.0.42'");
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.43');
+    expect(read('src/services/update/updateService.ts')).toContain("'1.0.43'");
   });
 });
 
@@ -384,7 +384,7 @@ describe('1.0.40 封面主色全屏融合（專輯／播放同底色）', () => 
     expect(alphas[0]).toBe(0);
     expect(alphas[alphas.length - 1]).toBe(1);
     for (let i = 1; i < alphas.length; i += 1) {
-      expect(alphas[i]).toBeGreaterThan(alphas[i - 1]);
+      expect(alphas[i]).toBeGreaterThanOrEqual(alphas[i - 1]); // 1.0.43 頂部雙 0 停點
     }
     const fusion = coverFusionColors('#3456be');
     expect(fusion.scrimCss).toContain(`rgba(${fusion.deepRgb}, 1) 100%`);

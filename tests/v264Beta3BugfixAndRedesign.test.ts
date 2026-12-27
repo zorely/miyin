@@ -109,7 +109,7 @@ describe('v2.6.4-beta.3 Bugfixes, Audio Minimalism, Panoramic CoverFlow & Global
 
     const app = readRepo('src/App.vue');
     expect(app).toContain('data-app-toast-pill');
-    expect(app).toContain('top-[calc(var(--safe-top)+12px)]');
+    expect(app).toContain('top-[calc(var(--safe-top)+54px)]');
     expect(app).not.toContain('bottom-[calc(var(--safe-bottom)+92px)]');
   });
 

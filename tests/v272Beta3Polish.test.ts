@@ -76,7 +76,7 @@ describe('MELUNE v2.7.2-beta.3 UX Refinement, Audio Split & /fm Page', () => {
     expect(engine).not.toContain("row.zone || '官方榜'");
 
     const appVue = read('src/App.vue');
-    expect(appVue).toContain('top-[calc(var(--safe-top)+12px)]');
+    expect(appVue).toContain('top-[calc(var(--safe-top)+54px)]');
     expect(appVue).not.toContain('bottom-[calc(var(--safe-bottom)+92px)]');
 
     const homeVue = read('src/views/HomeView.vue');
@@ -99,11 +99,11 @@ describe('MELUNE v2.7.2-beta.3 UX Refinement, Audio Split & /fm Page', () => {
 
   it('aligns v2.7.2-beta.3 (versionCode 68) across package.json, build.gradle, updateService & CHANGELOG.md', () => {
     const pkg = JSON.parse(read('package.json')) as { version: string };
-    expect(pkg.version).toBe('1.0.42');
-    expect(FALLBACK_APP_VERSION).toBe('1.0.42');
+    expect(pkg.version).toBe('1.0.43');
+    expect(FALLBACK_APP_VERSION).toBe('1.0.43');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 43');
-    expect(gradle).toContain('versionName "1.0.42"');
+    expect(gradle).toContain('versionCode 44');
+    expect(gradle).toContain('versionName "1.0.43"');
 
     const notes = extractVersionChangelog(read('CHANGELOG.md'), '1.0.8');
     expect(notes).toContain('迷音 Mein 1.0.8');

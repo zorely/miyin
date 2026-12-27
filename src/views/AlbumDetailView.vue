@@ -160,9 +160,10 @@ const creditRows = computed(() => {
 });
 const { themeStyle, palette: coverPalette } = useCoverTheme(displayCover);
 // 1.0.40 融合深色：與播放頁同一推導，專輯底部與播放底部同底色。
-const albumFusionDeep = computed(
-  () => coverFusionColors(coverPalette.value?.dominant || coverPalette.value?.fluidColors?.[0]).deep,
+const albumFusion = computed(() =>
+  coverFusionColors(coverPalette.value?.dominant || coverPalette.value?.fluidColors?.[0]),
 );
+const albumFusionDeep = computed(() => albumFusion.value.deep);
 const displayArtistId = computed(() => album.value?.artistId || fallbackArtistId.value || '');
 
 // Motion-cover album header (v2.6.2, Apple Music behaviour): when a
@@ -446,7 +447,7 @@ watch(albumId, () => void loadAlbum());
     <div
       class="flex-1 am-scroll pb-48 relative z-[1] album-scroll"
       data-album-scroll
-      :style="{ '--album-cover-dominant': coverPalette?.dominant || coverPalette?.fluidColors?.[0] || '#1a2b22', '--album-cover-deep': albumFusionDeep }"
+      :style="{ '--album-cover-dominant': albumFusion.base, '--album-cover-deep': albumFusionDeep }"
       @scroll.passive="onScroll"
     >
       <!-- Apple Music Desktop Left-Cover Hero -->
@@ -991,7 +992,7 @@ watch(albumId, () => void loadAlbum());
    內容區加深色漸層壓住過飽和流體底色。 */
 .album-motion-poster-ext {
   object-fit: cover;
-  filter: blur(56px) saturate(150%) brightness(0.88);
+  filter: blur(56px) saturate(115%) brightness(0.94);
   transform: scale(1.25);
 }
 .album-motion-header.is-motion-ready .album-motion-poster-ext {
@@ -1050,5 +1051,13 @@ watch(albumId, () => void loadAlbum());
 .album-add-btn { width: 44px; height: 44px; justify-self: center; }
 @media (orientation: landscape) and (max-height: 600px) {
   .album-pill-row { max-width: 100%; }
+}
+</style>
+
+<style>
+/* 1.0.43：捲動區預留頂欄高度，Ame 面板／地區膠囊捲動定位
+   不被 absolute 頂欄壓住；封面 header 仍全幅貼頂。 */
+.album-scroll {
+  scroll-padding-top: calc(var(--safe-top, 0px) + 56px);
 }
 </style>

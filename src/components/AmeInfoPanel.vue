@@ -75,7 +75,7 @@ const ui = useUiStore();
 const open = ref(props.defaultOpen);
 
 const isAlbum = computed(() => props.mode === 'album');
-// 1.0.42 單曲模式同專輯顯示全套（資訊表／地區／封面）；歌單維持精簡
+// 1.0.43 單曲模式同專輯顯示全套（資訊表／地區／封面）；歌單維持精簡
 const showFull = computed(() => props.mode !== 'playlist');
 const albumName = computed(() => props.songs[0]?.album || props.title);
 const artistName = computed(() => props.artist || props.songs[0]?.artist || '');
@@ -160,7 +160,7 @@ async function fetchJson(url: string, headers?: Record<string, string>): Promise
   const res = await nativeHttpRequest({
     method: 'GET',
     url,
-    headers: { Accept: 'application/json', 'User-Agent': 'Mein/1.0.42 (https://github.com/zorely/miyin)', ...headers },
+    headers: { Accept: 'application/json', 'User-Agent': 'Mein/1.0.43 (https://github.com/zorely/miyin)', ...headers },
     readTimeoutMs: 12000,
   });
   if (res.status < 200 || res.status >= 300) throw new Error(`http:${res.status}`);
@@ -245,7 +245,9 @@ async function playByRegion() {
 const coverUrl = ref('');
 const coverSearching = ref(false);
 const coverMessage = ref('');
-const coverEntry = computed(() => artworkEntryState(coverUrl.value || props.itunesAlbum?.artworkUrl));
+// 1.0.43：只在使用者按搜尋、真的取得連結後才顯示結果；
+// 不以 iTunes artwork 預填（未搜尋就露空白圖框＋裸長 URL 的根因）。
+const coverEntry = computed(() => artworkEntryState(coverUrl.value));
 
 async function searchHiResCover() {
   if (coverSearching.value) return;
@@ -285,7 +287,7 @@ async function copyCoverUrl() {
     await navigator.clipboard.writeText(coverEntry.value.url);
     ui.showToast('已複製高解析封面連結');
   } catch {
-    ui.showToast('複製失敗，請長按連結複製', 3200);
+    ui.showToast('複製失敗，請再試一次', 3200);
   }
 }
 </script>
@@ -358,7 +360,7 @@ async function copyCoverUrl() {
             @click="checkAlbumInfo"
           >{{ infoChecking ? '查詢中…' : '查詢公開資料' }}</button>
         </div>
-        <div class="ame-card">
+        <div v-if="infoRows.length" class="ame-card">
           <div
             v-for="row in infoRows"
             :key="row.key"
@@ -426,11 +428,18 @@ async function copyCoverUrl() {
           @click="searchHiResCover"
         >{{ coverSearching ? '搜尋中…' : '搜尋高解析封面' }}</button>
         <div v-if="coverEntry.available" class="ame-cover-result" data-ame-cover-result>
-          <img :src="coverEntry.url" :alt="`${title} 高解析封面`" referrerpolicy="no-referrer" />
-          <p class="ame-cover-url">{{ coverEntry.url }}</p>
-          <button type="button" class="ame-chip-btn am-tap" data-ame-copy-cover @click="copyCoverUrl">
-            複製高解析封面連結
-          </button>
+          <img
+            :src="coverEntry.url"
+            :alt="`${title} 高解析封面`"
+            referrerpolicy="no-referrer"
+            @error="coverUrl = ''; coverMessage = '高解析封面載入失敗，連結未顯示'"
+          />
+          <div class="ame-cover-actions">
+            <span class="ame-cover-label">高解析封面已取得</span>
+            <button type="button" class="ame-chip-btn am-tap" data-ame-copy-cover @click="copyCoverUrl">
+              複製連結
+            </button>
+          </div>
         </div>
         <p v-else class="ame-detail">{{ coverMessage || coverEntry.message }}</p>
       </div>
@@ -442,6 +451,12 @@ async function copyCoverUrl() {
 .ame-panel {
   padding: 8px 20px 4px;
   color: var(--text-primary);
+  /* 1.0.43：捲動定位避開 absolute 頂欄（safe-top＋頂欄高），
+     地區膠囊不再被頂欄壓住只露下半。 */
+  scroll-margin-top: calc(var(--safe-top, 0px) + 56px);
+}
+.ame-block {
+  scroll-margin-top: calc(var(--safe-top, 0px) + 56px);
 }
 .ame-panel-head {
   display: flex;
@@ -613,13 +628,22 @@ async function copyCoverUrl() {
 }
 .ame-cover-result img {
   width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
   border-radius: 16px;
   display: block;
+  background: var(--bg-subtle, rgba(127, 127, 127, 0.16));
 }
-.ame-cover-url {
-  margin: 8px 0;
-  font-size: 12px;
+.ame-cover-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+}
+.ame-cover-label {
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--text-secondary);
-  overflow-wrap: anywhere;
 }
 </style>
