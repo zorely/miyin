@@ -55,6 +55,14 @@ import {
 } from '@/services/playback/hiResBadge';
 import { isLocalSong } from '@/services/playback/localOfflineGuard';
 import {
+  availableLandscapeModes,
+  clampLandscapeMode,
+  coloredVinylColors,
+  LANDSCAPE_MODE_LABELS,
+  nextLandscapeMode,
+  type LandscapeModeId,
+} from '@/utils/landscapeModes';
+import {
   animatedArtworkVersion,
   ensureAnimatedArtworkLoaded,
   motionCoverPairForSong,
@@ -70,7 +78,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  (e: 'mode-change', mode: 'studio' | 'mosaic' | 'coverflow'): void;
+  (e: 'mode-change', mode: LandscapeModeId): void;
   (e: 'opaque-change', opaque: boolean): void;
   (e: 'spec-tap'): void;
 }>();
@@ -91,7 +99,7 @@ const duoLyricFontPx = computed(() =>
       : settings.lyricFontSizePx,
 );
 
-type LandscapeMode = 'studio' | 'mosaic' | 'coverflow';
+type LandscapeMode = LandscapeModeId;
 
 const registeredStages = computed(() => plugins.effectiveLandscapeStages);
 const activePluginStudioStage = computed(() =>
@@ -105,46 +113,42 @@ const activePluginCoverFlowStage = computed(() =>
 );
 
 const availableModes = computed<Array<{ id: LandscapeMode; icon: any; label: string; opaque: boolean }>>(() => {
-  const list: Array<{ id: LandscapeMode; icon: any; label: string; opaque: boolean }> = [];
+  // 1.0.44 全部實際形式都出來：studio/mosaic/coverflow 依插件
+  // 註冊（停用不出現、不做假入口），vinyl 彩膠為本版內建形式。
+  const registeredIds: string[] = [];
   for (const stage of registeredStages.value) {
-    if (stage.id === 'studio' || stage.engine === 'landscape-studio') {
-      if (!list.some((item) => item.id === 'studio')) {
-        list.push({
-          id: 'studio',
-          icon: iconLayoutColumns,
-          label: stage.shortLabel || stage.label || t('np.landscapeStudio'),
-          opaque: Boolean(stage.opaque),
-        });
-      }
-    } else if (stage.id === 'mosaic' || stage.engine === 'folia-canvas-mosaic') {
-      if (!list.some((item) => item.id === 'mosaic')) {
-        list.push({
-          id: 'mosaic',
-          icon: iconLayoutGrid,
-          label: stage.shortLabel || stage.label || t('np.landscapeMosaic'),
-          opaque: stage.opaque !== false,
-        });
-      }
-    } else if (stage.id === 'coverflow' || stage.engine === 'coverflow-3d') {
-      if (!list.some((item) => item.id === 'coverflow')) {
-        list.push({
-          id: 'coverflow',
-          icon: iconCarouselHorizontal,
-          label: stage.shortLabel || stage.label || t('np.landscapeCoverFlow'),
-          opaque: Boolean(stage.opaque),
-        });
-      }
-    }
+    if (stage.id === 'studio' || stage.engine === 'landscape-studio') registeredIds.push('studio');
+    else if (stage.id === 'mosaic' || stage.engine === 'folia-canvas-mosaic') registeredIds.push('mosaic');
+    else if (stage.id === 'coverflow' || stage.engine === 'coverflow-3d') registeredIds.push('coverflow');
   }
-  return list;
+  const icons: Record<LandscapeMode, any> = {
+    studio: iconLayoutColumns,
+    mosaic: iconLayoutGrid,
+    coverflow: iconCarouselHorizontal,
+    vinyl: iconDisc,
+  };
+  return availableLandscapeModes(registeredIds).map((id) => {
+    const stage = registeredStages.value.find(
+      (st) =>
+        st.id === id ||
+        (id === 'studio' && st.engine === 'landscape-studio') ||
+        (id === 'mosaic' && st.engine === 'folia-canvas-mosaic') ||
+        (id === 'coverflow' && st.engine === 'coverflow-3d'),
+    );
+    return {
+      id,
+      icon: icons[id],
+      label: LANDSCAPE_MODE_LABELS[id],
+      opaque: id === 'mosaic' ? stage?.opaque !== false : Boolean(stage?.opaque),
+    };
+  });
 });
 
 function clampAvailableMode(candidate: unknown): LandscapeMode {
-  const list = availableModes.value;
-  if (list.some((item) => item.id === candidate)) {
-    return candidate as LandscapeMode;
-  }
-  return list[0]?.id || 'studio';
+  return clampLandscapeMode(
+    candidate,
+    availableModes.value.map((item) => item.id),
+  );
 }
 
 function resolvePreferredMode(): LandscapeMode {
@@ -165,14 +169,14 @@ function syncRequestedOrDefaultStage() {
     mode.value = req;
     userOverrodeModeInSession = true;
     ui.requestedLandscapeStage = null;
-    revealHud(req === 'studio');
+    revealHud(req === 'studio' || req === 'vinyl');
     return;
   }
   if (!userOverrodeModeInSession) {
     const preferred = clampAvailableMode(settings.landscapeDefaultMode);
     if (preferred !== mode.value) {
       mode.value = preferred;
-      revealHud(preferred === 'studio');
+      revealHud(preferred === 'studio' || preferred === 'vinyl');
     }
   }
 }
@@ -274,18 +278,31 @@ function toggleHud() {
 
 const nextModeMeta = computed(() => {
   const list = availableModes.value;
-  const idx = list.findIndex((item) => item.id === mode.value);
-  const next = list[(idx + 1) % list.length] || list[0];
+  const nextId = nextLandscapeMode(
+    mode.value,
+    list.map((item) => item.id),
+  );
+  const next = list.find((item) => item.id === nextId) || list[0];
   return { next: next.id, icon: next.icon, label: next.label };
 });
 
 function toggleMode() {
+  selectMode(nextModeMeta.value.next);
+}
+
+/**
+ * 1.0.44 橫屏內互相切換全部形式：只改 mode，不重載歌曲、
+ * 不跳進度（player 狀態完全不動）；浮條在 Duo/彩膠共用
+ * 版面內，矩陣/3D 用各自控制列，入口膠囊恆在 HUD 最上層。
+ */
+function selectMode(next: LandscapeMode) {
+  if (!availableModes.value.some((item) => item.id === next)) return;
   echoSystem.haptic('selection');
-  const next = nextModeMeta.value.next;
   userOverrodeModeInSession = true;
   mode.value = next;
   showOffsetBar.value = false;
-  revealHud(next === 'studio');
+  lsMenuOpen.value = false;
+  revealHud(next === 'studio' || next === 'vinyl');
 }
 
 function toggleArtStyle() {
@@ -615,6 +632,17 @@ const lsCoverFusionStyle = computed(() => {
   if (!url) return undefined;
   return { '--ls-cover-url': `url("${url.replace(/"/g, '%22')}")` } as Record<string, string>;
 });
+// 1.0.44 彩膠：顏色由封面主色生成（同色系漸變／紋路），
+// 封面放中心標籤，播放轉動、暫停停，唱針落針／抬起。
+const vinylStyle = computed(() => {
+  const c = coloredVinylColors(player.palette.dominant || player.palette.fluidColors[0]);
+  return {
+    '--ls-vinyl-base': c.base,
+    '--ls-vinyl-deep': c.deep,
+    '--ls-vinyl-light': c.light,
+    '--ls-vinyl-label': c.label,
+  } as Record<string, string>;
+});
 const currentSpecLabel = computed(() => formatSpecLabel(player.displayAudioSpec));
 // 1.0.17 規格膠囊兩行：上「24Bit 48kHz」下「ALAC」（使用者定版），
 // 數字與單位不留空格；AAC 等同理（256kbps 44.1kHz / AAC）。
@@ -708,7 +736,7 @@ onUnmounted(() => {
       :class="{ 'is-hidden': !hudVisible }"
       @click.stop
     >
-      <template v-if="mode === 'studio'">
+      <template v-if="mode === 'studio' || mode === 'vinyl'">
         <!-- 1.0.16 詞軸：點開後內容就在詞軸下方展開（錨定按鈕），
              不再渲染到右欄頂部被工具列遮擋重疊。 -->
         <div v-if="rightPane === 'lyrics'" class="ls-offset-anchor">
@@ -786,7 +814,29 @@ onUnmounted(() => {
         </button>
       </template>
 
-      <!-- 1.0.19 右上切換按鈕取消（封面矩陣模式切換移除） -->
+      <!-- 1.0.44 橫屏形式入口全部出來：Duo／封面矩陣／3D 封面牆／
+           彩膠膠囊可見可點互相切換（1.0.19 移除入口後橫屏內
+           切不了 3D 的根因修復）；HUD 自動隱藏時點按舞台喚出。 -->
+      <nav
+        v-if="availableModes.length > 1"
+        class="ls-mode-switch"
+        data-landscape-mode-switch
+        aria-label="橫屏形式"
+      >
+        <button
+          v-for="item in availableModes"
+          :key="item.id"
+          type="button"
+          class="ls-chip-pill am-tap"
+          :class="{ 'is-on': mode === item.id }"
+          :aria-pressed="mode === item.id"
+          :data-landscape-mode-btn="item.id"
+          @click="selectMode(item.id)"
+        >
+          <Icon :icon="item.icon" class="w-3.5 h-3.5 shrink-0" />
+          <span>{{ item.label }}</span>
+        </button>
+      </nav>
 
       <button
         type="button"
@@ -801,7 +851,7 @@ onUnmounted(() => {
     </div>
 
     <!-- ==================== NON-BLOCKING STAGE BODY (Instant switch; zero out-in lock!) ==================== -->
-    <div v-if="mode === 'studio' && activePluginStudioStage" class="ls-split-grid ls-stage-layer" :class="{ 'has-spectrum': settings.spectrumBarsEnabled }" data-landscape-split>
+    <div v-if="mode === 'vinyl' || (mode === 'studio' && activePluginStudioStage)" class="ls-split-grid ls-stage-layer" :class="{ 'has-spectrum': settings.spectrumBarsEnabled, 'is-vinyl-mode': mode === 'vinyl' }" data-landscape-split>
         <!-- Left Column (42%): Crisp Cover OR Compact Spinning Vinyl + Height-Safe Deck (<= 94px) -->
         <div class="ls-left-col">
           <div
@@ -813,9 +863,46 @@ onUnmounted(() => {
           >
             <div ref="artworkHolderRef" class="ls-art-holder">
               <Transition name="ls-art-swap" mode="out-in">
+                <!-- 1.0.44 彩膠：主色膠片＋中心封面標籤＋唱針 -->
+                <div
+                  v-if="mode === 'vinyl'"
+                  key="art-vinyl-color"
+                  class="ls-vinyl-stage"
+                  :style="vinylStyle"
+                  data-landscape-vinyl
+                >
+                  <div class="ls-vinyl-disc" :class="{ 'is-paused': !player.isPlaying }" data-vinyl-disc>
+                    <div class="ls-vinyl-grooves" />
+                    <div class="ls-vinyl-sheen" />
+                    <div class="ls-vinyl-label">
+                      <img
+                        v-if="displayedCoverUrl"
+                        :src="displayedCoverUrl"
+                        decoding="async"
+                        :alt="player.currentDisplayTitle"
+                        class="w-full h-full object-cover"
+                      />
+                      <div v-else class="w-full h-full flex items-center justify-center bg-white/10 text-white/40">
+                        <Icon :icon="iconMusic" class="w-8 h-8" />
+                      </div>
+                      <div class="ls-disc-spindle" />
+                    </div>
+                  </div>
+                  <div
+                    class="ls-vinyl-arm"
+                    :class="{ 'is-playing': player.isPlaying }"
+                    data-vinyl-tonearm
+                    aria-hidden="true"
+                  >
+                    <div class="ls-vinyl-arm-pivot" />
+                    <div class="ls-vinyl-arm-rod" />
+                    <div class="ls-vinyl-arm-head" />
+                  </div>
+                </div>
+
                 <!-- Sub-style A: Apple Music / StandBy Crisp Rounded Cover -->
                 <div
-                  v-if="artStyle === 'cover'"
+                  v-else-if="artStyle === 'cover'"
                   key="art-cover"
                   class="ls-cover-card"
                 >
@@ -869,7 +956,8 @@ onUnmounted(() => {
               </Transition>
             </div>
 
-            <!-- 1.0.19 左上切換按鈕取消（封面/黑膠切換移除） -->
+            <!-- 1.0.44 彩膠改為橫屏形式之一（入口在右上 HUD），
+                 不再用左上封面／黑膠小切換。 -->
           </div>
 
         </div>
@@ -920,7 +1008,7 @@ onUnmounted(() => {
           <Transition name="ls-pane-fade" mode="out-in">
             <div v-if="rightPane === 'lyrics'" key="ls-lyrics" class="ls-lyrics-pane flex-1 min-h-0">
               <KrcLyricsView
-                :active="active && mode === 'studio' && rightPane === 'lyrics'"
+                :active="active && (mode === 'studio' || mode === 'vinyl') && rightPane === 'lyrics'"
                 :centered="true"
                 :font-size-px="duoLyricFontPx"
                 @user-scroll="revealHud(true)"
@@ -1015,7 +1103,7 @@ onUnmounted(() => {
             </div>
             <SpectrumBars
               v-if="settings.spectrumBarsEnabled"
-              :active="active && mode === 'studio'"
+              :active="active && (mode === 'studio' || mode === 'vinyl')"
               :max-height-px="32"
             />
 
@@ -1107,7 +1195,6 @@ onUnmounted(() => {
         v-else-if="mode === 'mosaic' && activePluginMosaicStage"
         class="w-full h-full ls-stage-layer"
         data-landscape-mosaic
-        @click.stop
       >
         <FoliaCanvasMosaicStage
           :active="active && mode === 'mosaic'"
@@ -1121,7 +1208,6 @@ onUnmounted(() => {
         v-else-if="mode === 'coverflow' && activePluginCoverFlowStage"
         class="w-full h-full ls-stage-layer"
         data-landscape-coverflow
-        @click.stop
       >
         <CoverFlowStage
           :active="active && mode === 'coverflow'"
@@ -2146,4 +2232,142 @@ onUnmounted(() => {
    浮條中性漸變玻璃底、無金邊，縮短變薄（46px）暫停鍵無背景圓圈維持。 */
 .ls-root .ls-compact-deck { z-index: 80; isolation: isolate; width: min(700px, 80vw); background: linear-gradient(135deg, rgba(34,38,50,0.86), rgba(18,20,28,0.80)); border: 1px solid rgba(255,255,255,0.22); backdrop-filter: blur(22px) saturate(1.35); -webkit-backdrop-filter: blur(22px) saturate(1.35); }
 @media (max-width: 899px) { .ls-root .ls-compact-deck { width: min(600px, calc(100vw - 48px)); } }
+</style>
+
+<style scoped>
+/* ===== 1.0.44 橫屏形式入口＋彩膠 ===== */
+.ls-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ls-mode-switch .ls-chip-pill.is-on {
+  background: rgba(255, 255, 255, 0.94);
+  color: #111116;
+}
+/* 彩膠舞台：左欄內置中，尺寸跟封面卡同框，不遮浮條／歌詞 */
+.ls-vinyl-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ls-vinyl-disc {
+  position: relative;
+  width: min(100%, 92dvh);
+  aspect-ratio: 1;
+  max-height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 32% 28%, var(--ls-vinyl-light) 0%, var(--ls-vinyl-base) 46%, var(--ls-vinyl-deep) 100%);
+  box-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 0 42px color-mix(in srgb, var(--ls-vinyl-base) 55%, transparent);
+  animation: melune-vinyl-spin 14s linear infinite;
+  will-change: transform;
+}
+.ls-vinyl-disc.is-paused {
+  animation-play-state: paused;
+}
+.ls-vinyl-grooves {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(
+      circle at center,
+      transparent 0px,
+      transparent 2px,
+      color-mix(in srgb, var(--ls-vinyl-deep) 72%, transparent) 2.5px,
+      transparent 4px
+    );
+}
+.ls-vinyl-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 210deg,
+    transparent 0deg,
+    rgba(255, 255, 255, 0.22) 28deg,
+    transparent 72deg,
+    transparent 180deg,
+    rgba(255, 255, 255, 0.14) 214deg,
+    transparent 258deg
+  );
+}
+.ls-vinyl-label {
+  position: relative;
+  z-index: 2;
+  width: 42%;
+  height: 42%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--ls-vinyl-label);
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ls-vinyl-deep) 65%, transparent);
+}
+/* 唱針：右上支點，播放落針、暫停抬起 */
+.ls-vinyl-arm {
+  position: absolute;
+  top: 2%;
+  right: 4%;
+  width: 46%;
+  height: 46%;
+  z-index: 5;
+  pointer-events: none;
+  transform-origin: 88% 12%;
+  transform: rotate(-18deg);
+  transition: transform 620ms var(--spring-ease, ease);
+}
+.ls-vinyl-arm.is-playing {
+  transform: rotate(0deg);
+}
+.ls-vinyl-arm-pivot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f4f4f6, #9a9aa4 62%, #55555f);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+.ls-vinyl-arm-rod {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  width: 5px;
+  height: 62%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d8d8de, #8b8b96);
+  transform-origin: top center;
+  transform: rotate(38deg);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.ls-vinyl-arm-head {
+  position: absolute;
+  left: 46%;
+  top: 54%;
+  width: 26px;
+  height: 15px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #2c2c33, #111116);
+  border: 0.5px solid rgba(255, 255, 255, 0.35);
+  transform: rotate(38deg);
+}
+@media (max-width: 900px) {
+  .ls-mode-switch .ls-chip-pill {
+    padding: 0 7px;
+    font-size: 10px;
+  }
+}
 </style>

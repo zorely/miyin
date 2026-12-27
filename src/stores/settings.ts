@@ -111,7 +111,7 @@ export type UpdateMirrorMode = 'auto' | 'direct';
 export type UpdateChannel = 'stable' | 'beta';
 export type DesktopLyricsColorPreset = 'dynamic' | 'white' | 'gold' | 'cyan';
 export type DesktopLyricsStyle = 'glass' | 'clean';
-export type LandscapeStageMode = 'studio' | 'mosaic' | 'coverflow';
+export type LandscapeStageMode = 'studio' | 'mosaic' | 'coverflow' | 'vinyl';
 export type AudioCacheLimitMb = 500 | 1024 | 2048 | 4096 | 0;
 
 export type SpatialEffectSource = 'artist' | 'headphone' | 'market' | 'local' | '';
@@ -550,7 +550,7 @@ export function sanitizeDefaultPlaylistSort(raw: unknown): PlaylistSortMode {
 }
 
 function sanitizeLandscapeMode(raw: unknown): LandscapeStageMode {
-  if (raw === 'mosaic' || raw === 'coverflow' || raw === 'studio') return raw;
+  if (raw === 'mosaic' || raw === 'coverflow' || raw === 'studio' || raw === 'vinyl') return raw;
   return DEFAULTS.landscapeDefaultMode;
 }
 

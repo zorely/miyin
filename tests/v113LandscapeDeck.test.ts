@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 const ls = readFileSync('src/components/LandscapeStudioStage.vue', 'utf8');
 describe('1.0.13 橫屏浮條縮小變薄一行＋自動隱藏', () => {
   it('版號 1.0.13 / versionCode 25', () => {
-    expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe('1.0.43');
+    expect(JSON.parse(readFileSync('package.json', 'utf8')).version).toBe('1.0.44');
     const g = readFileSync('android/app/build.gradle', 'utf8');
-    expect(g).toContain('versionName "1.0.43"');
-    expect(g).toContain('versionCode 44');
+    expect(g).toContain('versionName "1.0.44"');
+    expect(g).toContain('versionCode 45');
   });
   it('浮條單行薄條', () => {
     const tail = ls.slice(ls.indexOf('1.0.13 橫屏浮條'));
@@ -16,7 +16,7 @@ describe('1.0.13 橫屏浮條縮小變薄一行＋自動隱藏', () => {
   });
   it('浮條/左上切換/右上同步自動隱藏，點按喚出', () => {
     expect(ls).toContain(`class="ls-compact-deck" :class="{ 'is-hidden': !hudVisible }"`);
-    expect(ls).not.toContain('data-landscape-art-style-btn'); // 1.0.19 左上切換按鈕取消
+    expect(ls).not.toContain('data-landscape-art-style-btn'); // 左上小切換不回來（彩膠走形式入口）
     expect(ls).toContain('.ls-compact-deck.is-hidden');
     expect(ls).toContain('.ls-art-style-btn.is-hidden');
     expect(ls).toContain('@click="onRootTap"');

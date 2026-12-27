@@ -91,6 +91,12 @@ import { motionCoverNative } from '@/native/echoSystem';
 import MotionCover from './MotionCover.vue';
 import { isSameMotionSrc, seamlessExpandKeyframes } from '@/utils/seamlessCover';
 import { immersiveCoverFrameHeight } from '@/utils/immersiveCoverFrame';
+import {
+  coverFrameRect,
+  coverLayerVisibility,
+  isReadyForCurrentSrc,
+  type CoverFrameVariant,
+} from '@/utils/coverFrameGeometry';
 import SpectrumBars from './SpectrumBars.vue';
 import { SPECTRUM_BARS_HEIGHT_PX } from '@/utils/spectrumBars';
 import MotionCoverDiagnostics from './MotionCoverDiagnostics.vue';
@@ -429,10 +435,26 @@ function onPlayClick() {
 // Ready only after the native first frame, so the static cover + fluid
 // background stay up as the poster until video is really showing.
 const motionBackdropReady = ref(false);
+// 1.0.44 就緒旗標綁來源：切歌舊影片層先撤（readySrc 清空、
+// 靜幀先上），新影片首幀來源對得上目前歌曲才換層，舊層
+// 不得在新靜幀之上殘留形成雙層。
+const motionBackdropReadySrc = ref('');
 // 平板分欄：原生影片在 WebView 之後，靜態封面不退場就會一直
 // 蓋住影片（封面不會動）。首幀就緒後靜幀淡出，錯誤/切歌退回。
 const tabletMotionReady = ref(false);
 watch(motionCoverSrc, () => { tabletMotionReady.value = false; });
+// 1.0.44 切歌先撤舊層後上新層：歌曲一換立即撤影片就緒
+// （靜幀先上蓋住原生舊幀），新影片首幀到才換層；同來源
+// 重用（同專輯連播）也先撤，避免舊幀殘留與新靜幀雙層。
+watch(
+  () => player.currentSong?.id,
+  () => {
+    motionBackdropReady.value = false;
+    motionBackdropReadySrc.value = '';
+    motionCenterReady.value = false;
+    motionBackdropHeartbeatAt = 0;
+  },
+);
 const motionCenterReady = ref(false);
 const motionBackdropWantedRaw = computed(
   () =>
@@ -477,8 +499,12 @@ const motionBackdropVariant = computed<'tall' | 'square' | 'local'>(() => {
   if (!pair.fromCache) return 'local';
   return pair.tall && pair.tall !== pair.square ? 'tall' : 'square';
 });
+// 1.0.44 variant 只看原始需求，不看轉場中的 wanted：無縫展開
+// 期間 wanted 被關掉，舊版三層在不同時刻翻 variant 幾何
+// 不同步（雙層錯位根因）。轉場只切 backdrop/overlay 模式，
+// 封面框矩形全程不變，結束強制同框。
 const motionBackdropSquare = computed(
-  () => motionBackdropWanted.value && motionBackdropVariant.value === 'square',
+  () => motionBackdropWantedRaw.value && motionBackdropVariant.value === 'square',
 );
 // 方形版完整顯示時上下留白比例：模糊延伸層只露在留白區，
 // 中間方形影片區透出原生影片，不被模糊靜態封面蓋住。
@@ -502,10 +528,40 @@ const spectrumReserveStyle = computed(() => {
 // 維持全框 aspect-fit＋模糊延伸，不裁主體。
 const motionCoverIsTall = computed(
   () =>
-    motionBackdropWanted.value &&
+    motionBackdropWantedRaw.value &&
     motionCoverPair.value.fromCache &&
     Boolean(motionCoverPair.value.tall) &&
     motionCoverCenterSrc.value === motionCoverPair.value.tall,
+);
+// 1.0.44 單一封面框：靜幀／槽位圖／原生影片共用同一矩形
+// （coverFrameGeometry），經 CSS 變數注入 overlay，原生
+// payload 送同一矩形，不再三層各算各的。
+const coverFrameVariant = computed<CoverFrameVariant>(() =>
+  motionCoverIsTall.value ? 'tall' : motionBackdropSquare.value ? 'square' : 'full',
+);
+const coverFrame = computed(() =>
+  coverFrameRect({
+    viewportWidth: viewportWidth.value,
+    viewportHeight: viewportHeight.value,
+    frameHeight: immersiveFrameHeightPx.value,
+    variant: coverFrameVariant.value,
+  }),
+);
+const motionBackdropReadyVisible = computed(
+  () =>
+    motionBackdropReady.value &&
+    isReadyForCurrentSrc(
+      motionBackdropReadySrc.value,
+      motionCoverCenterSrc.value,
+      isSameMotionSrc,
+    ),
+);
+const coverLayers = computed(() =>
+  coverLayerVisibility({
+    immersive: immersiveCover.value && ui.nowPlayingMode === 'cover',
+    hasPoster: Boolean(posterCoverUrl.value && !posterExhausted.value),
+    videoReadyForCurrent: motionBackdropReadyVisible.value,
+  }),
 );
 
 let motionBackdropHeartbeatAt = 0;
@@ -515,10 +571,12 @@ watch([motionCoverCenterSrc, motionBackdropWantedRaw, () => ui.nowPlayingOpen], 
   // 不重設，避免展開瞬間靜態封面閃現蓋住影片。
   if (!(ui.nowPlayingOpen && seamlessMatch.value && ui.seamlessCover?.ready)) {
     motionBackdropReady.value = false;
+    motionBackdropReadySrc.value = '';
     motionCenterReady.value = false;
     motionBackdropHeartbeatAt = 0;
   } else {
     motionBackdropReady.value = true;
+    motionBackdropReadySrc.value = motionCoverCenterSrc.value;
     motionCenterReady.value = true;
     motionBackdropHeartbeatAt = Date.now();
   }
@@ -533,22 +591,28 @@ watch([motionCoverCenterSrc, motionBackdropWantedRaw, () => ui.nowPlayingOpen], 
 // 只剩調色盤漸層的棕色空白，靜態與動態封面同時不見。
 let motionBackdropWatchdog: ReturnType<typeof setInterval> | null = null;
 
-function onMotionBackdropReady() {
-  if (!motionBackdropWanted.value) return;
+function onMotionBackdropReady(src?: string) {
+  // 轉場期間影片走 overlay anchor 同框顯示，就緒照樣登記；
+  // 來源不是目前歌曲的（切歌舊層遲到首幀）直接忽略。
+  if (src && !isSameMotionSrc(src, motionCoverCenterSrc.value)) return;
+  if (!motionBackdropWantedRaw.value) return;
   motionBackdropHeartbeatAt = Date.now();
   motionBackdropReady.value = true;
+  motionBackdropReadySrc.value = motionCoverCenterSrc.value;
 }
 
 function onMotionBackdropError() {
   motionBackdropHeartbeatAt = 0;
   motionBackdropReady.value = false;
+  motionBackdropReadySrc.value = '';
 }
 
 // 方形框影片就緒後靜態層退場：影片長寬比與方形框不同時，
 // 兩側只剩背景色，不再露出靜態封面形成重複邊柱（同框同尺寸）。
-function onMotionCenterReady() {
+function onMotionCenterReady(src?: string) {
+  if (src && !isSameMotionSrc(src, motionCoverCenterSrc.value)) return;
   motionCenterReady.value = true;
-  onMotionBackdropReady();
+  onMotionBackdropReady(src);
 }
 function onMotionCenterError() {
   motionCenterReady.value = false;
@@ -573,6 +637,7 @@ watch(motionBackdropWantedRaw, (wanted) => {
       isMotionBackdropHeartbeatStale(motionBackdropHeartbeatAt, Date.now())
     ) {
       motionBackdropReady.value = false;
+      motionBackdropReadySrc.value = '';
     }
   }, 350);
 });
@@ -621,8 +686,24 @@ function npExpandKeyframes(el: HTMLElement, reverse: boolean): Keyframe[] | null
   void el;
   return reverse ? [to, from] : [from, to];
 }
+// 1.0.44 轉場收尾保證：finish／cancel／逾時三路都結算，
+// seamlessTransitioning 不得卡死——卡死時 backdrop 永遠不切回、
+// 影片停在 overlay 圓角矩形與靜幀雙層錯位（根因之一）。
+let npTransitionToken = 0;
+function settleNpTransition(token: number, finish: () => void) {
+  if (token !== npTransitionToken) return;
+  npTransitionToken += 1;
+  seamlessTransitioning.value = false;
+  finish();
+  // 轉場結束強制同框：重測封面框，三層回到同一矩形
+  scheduleMeasureArtworkSlots();
+}
+function armNpTransitionSettle(token: number, finish: () => void, ms: number) {
+  setTimeout(() => settleNpTransition(token, finish), ms);
+}
 function onNpEnter(el: Element, done: () => void) {
   const node = el as HTMLElement;
+  const token = ++npTransitionToken;
   if (seamlessMatch.value) seamlessTransitioning.value = true;
   const frames = npExpandKeyframes(node, false);
   node.style.transformOrigin = '0 0';
@@ -633,17 +714,18 @@ function onNpEnter(el: Element, done: () => void) {
     ],
     { duration: 460, easing: 'cubic-bezier(0.2, 0.06, 0, 1)', fill: 'both' },
   );
-  anim.onfinish = () => {
+  const finish = () => {
     anim.cancel();
     node.style.transformOrigin = '';
-    seamlessTransitioning.value = false;
     done();
-    // 1.0.17 展開動畫結束後重測一次，封面框以最終佈局為準
-    scheduleMeasureArtworkSlots();
   };
+  anim.onfinish = () => settleNpTransition(token, finish);
+  anim.oncancel = () => settleNpTransition(token, finish);
+  armNpTransitionSettle(token, finish, 720);
 }
 function onNpLeave(el: Element, done: () => void) {
   const node = el as HTMLElement;
+  const token = ++npTransitionToken;
   if (seamlessMatch.value) seamlessTransitioning.value = true;
   const frames = npExpandKeyframes(node, true);
   node.style.transformOrigin = '0 0';
@@ -654,13 +736,13 @@ function onNpLeave(el: Element, done: () => void) {
     ],
     { duration: 380, easing: 'cubic-bezier(0.2, 0.06, 0, 1)', fill: 'both' },
   );
-  anim.onfinish = () => {
-    seamlessTransitioning.value = false;
-    done();
-  };
+  const finish = () => done();
+  anim.onfinish = () => settleNpTransition(token, finish);
+  anim.oncancel = () => settleNpTransition(token, finish);
+  armNpTransitionSettle(token, finish, 640);
 }
 
-watch(motionBackdropReady, (ready) => {
+watch(motionBackdropReadyVisible, (ready) => {
   if (typeof document !== 'undefined') {
     document.documentElement.classList.toggle('np-motion-backdrop', ready);
   }
@@ -715,7 +797,7 @@ onMounted(() => {
 });
 
 // Track active landscape sub-mode / opacity so opaque plugin stages pause hidden FluidCoverBackground (saves GPU!)
-const activeLandscapeMode = ref<'studio' | 'mosaic' | 'coverflow'>('studio');
+const activeLandscapeMode = ref<'studio' | 'mosaic' | 'coverflow' | 'vinyl'>('studio');
 const activeLandscapeOpaque = ref(false);
 
 // Shared Chorus Climax marker unified from player store (KuGou climax -> native acoustic -> lyric/golden fallback)
@@ -820,7 +902,7 @@ function onPosterCoverError() {
 }
 
 // Tablet & unfolded foldable horizontal dual-column NowPlaying (Apple Music iPadOS layout)
-const { isTabletLandscapeSplit, isLandscapeViewport } = useResponsiveViewport();
+const { isTabletLandscapeSplit, isLandscapeViewport, width: viewportWidth, height: viewportHeight } = useResponsiveViewport();
 const tabletRightTab = ref<'lyrics' | 'queue'>('lyrics');
 
 function onTabletCoverTap() {
@@ -1517,11 +1599,18 @@ function measureImmersiveFrame() {
     immersiveFrameHeightPx.value = next;
   }
 }
-const immersiveFrameStyle = computed(() =>
-  immersiveFrameHeightPx.value > 0
-    ? ({ '--np-cover-frame-height': `${immersiveFrameHeightPx.value}px` } as Record<string, string>)
-    : undefined,
-);
+const immersiveFrameStyle = computed(() => {
+  // 1.0.44 單一幾何來源：框矩形變數注入 overlay，靜幀／
+  // 槽位圖／影片 anchor 全部吃同一組 left/top/width/height。
+  const f = coverFrame.value;
+  return {
+    '--np-cover-frame-height': `${immersiveFrameHeightPx.value > 0 ? immersiveFrameHeightPx.value : f.height}px`,
+    '--np-cover-frame-left': `${f.left.toFixed(2)}px`,
+    '--np-cover-frame-top': `${f.top.toFixed(2)}px`,
+    '--np-cover-frame-width': `${f.width.toFixed(2)}px`,
+    '--np-cover-frame-rect-height': `${f.height.toFixed(2)}px`,
+  } as Record<string, string>;
+});
 
 const stageRect = ref<BoxRect | null>(null);
 const coverSlotRect = ref<BoxRect | null>(null);
@@ -1917,7 +2006,25 @@ function measureArtworkSlots() {
     // and the static cover shows until the native clip notch grows to
     // cover the controls region; the WebView <video> path plays under
     // the scrim as-is.
-    nextCover = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    // 1.0.44 槽位框以 overlay 為原點：舞台 host 本身在把手列
+    // 下方，舊版 top:0 是 host 座標，槽位圖／影片 anchor 整體
+    // 下移 host 偏移，與貼頂靜幀錯位。扣掉 host 在 overlay 內
+    // 的 offset（offset 鏈不受展開 transform 影響）。
+    let hostLeft = 0;
+    let hostTop = 0;
+    let node: HTMLElement | null = host;
+    const overlayEl = host.closest('.np-overlay') as HTMLElement | null;
+    while (node && node !== overlayEl) {
+      hostLeft += node.offsetLeft;
+      hostTop += node.offsetTop;
+      node = node.offsetParent as HTMLElement | null;
+    }
+    nextCover = {
+      left: -hostLeft,
+      top: -hostTop,
+      width: window.innerWidth,
+      height: window.innerHeight,
+    };
   } else {
     const boundsEl = wrap || cover!;
     const br = layoutRectInHost(boundsEl, host);
@@ -2789,7 +2896,7 @@ onUnmounted(() => {
     <div
       v-if="ui.nowPlayingOpen && player.currentSong"
       class="np-overlay"
-      :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape, 'is-motion-backdrop': motionBackdropReady, 'is-seamless-transition': seamlessTransitioning }"
+      :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape, 'is-motion-backdrop': motionBackdropReadyVisible, 'is-seamless-transition': seamlessTransitioning }"
       :style="[overlayDragStyle, lyricPaletteStyle, immersiveFrameStyle, { '--np-cover-dominant-rgb': npDominantRgb, '--np-cover-deep-rgb': npDeepRgb, '--np-fusion-bg': npFusion.backgroundCss, '--np-fusion-scrim': npFusion.scrimCss, '--np-fusion-ink': npFusion.ink, '--np-fusion-ink-secondary': npFusion.inkSecondary }]"
     >
       <!-- 靜態封面獨立墊底層（v2.8.4）：不依賴環形槽位量測／
@@ -2799,7 +2906,7 @@ onUnmounted(() => {
       <div
         v-if="immersiveCover && ui.nowPlayingMode === 'cover' && !effectiveLandscape && !showTabletSplit"
         class="np-static-poster"
-        :class="{ 'is-video-ready': motionBackdropReady, 'is-square-variant': motionBackdropSquare, 'is-tall-variant': motionCoverIsTall }"
+        :class="{ 'is-video-ready': motionBackdropReadyVisible, 'is-square-variant': motionBackdropSquare, 'is-tall-variant': motionCoverIsTall }" :data-cover-frame-variant="coverFrameVariant" :data-cover-layer="coverLayers.video ? 'video' : coverLayers.poster ? 'poster' : 'ring'"
         data-np-static-poster
         aria-hidden="true"
       >
@@ -2841,10 +2948,10 @@ onUnmounted(() => {
         aria-hidden="true"
       />
       <FluidCoverBackground
-        v-if="settings.lyricBackgroundMode !== 'off' && !motionBackdropReady && !(immersiveCover && ui.nowPlayingMode === 'cover' && posterCoverUrl)"
+        v-if="settings.lyricBackgroundMode !== 'off' && !motionBackdropReadyVisible && !(immersiveCover && ui.nowPlayingMode === 'cover' && posterCoverUrl)"
         :active="fluidBgActive && !(effectiveLandscape && activeLandscapeOpaque)"
         :colors="player.palette.fluidColors"
-        :static-mode="effectiveLandscape && activeLandscapeMode !== 'studio'"
+        :static-mode="effectiveLandscape && activeLandscapeMode !== 'studio' && activeLandscapeMode !== 'vinyl'"
         :theme="fluidTheme"
         :animated="settings.fluidDynamicEnabled && settings.lyricBackgroundMode === 'flow'"
         data-np-fluid-bg
@@ -2930,9 +3037,9 @@ onUnmounted(() => {
             'is-immersive': immersiveCover,
             'is-lyrics-mode': ui.nowPlayingMode === 'lyrics',
             'is-lyrics-hud-visible': ui.nowPlayingMode === 'lyrics' && !isLyricsImmersive,
-            'is-motion-backdrop': motionBackdropReady,
+            'is-motion-backdrop': motionBackdropReadyVisible,
             'is-motion-backdrop-square': motionBackdropSquare,
-            'is-motion-backdrop-tall': motionBackdropReady && motionCoverIsTall,
+            'is-motion-backdrop-tall': motionBackdropReadyVisible && motionCoverIsTall,
             'is-hud-hidden': immersiveHudHidden,
             'has-spectrum': settings.spectrumBarsEnabled,
             'has-static-poster': immersiveCover && ui.nowPlayingMode === 'cover' && !!posterCoverUrl && !posterExhausted,
@@ -3042,6 +3149,8 @@ onUnmounted(() => {
                 label="np-cover"
                 :backdrop="motionBackdropWanted"
                 :backdrop-height="immersiveFrameHeightPx"
+                :backdrop-rect="coverFrame"
+                :cover-frame="immersiveCover"
                 :backdrop-colors="[npFusion.base, npFusion.deep]"
                 :tall-frame="motionCoverIsTall"
                 :start-time="seamlessMatch ? ui.seamlessCover?.videoTime || 0 : 0"
@@ -6567,5 +6676,45 @@ onUnmounted(() => {
 .np-mode-btn.is-on,
 .np-tool-btn.is-on {
   color: #111111;
+}
+</style>
+
+<style>
+/* ===== 1.0.44 直屏封面單層同框（雙層錯位根治）=====
+   靜幀／槽位圖／影片 anchor 三層共用 overlay 注入的同一
+   封面框變數（coverFrameGeometry 單一來源）：同 left/top/
+   width/height、同 object-position，任一 variant（tall/
+   square/full）都不再各算各的。影片就緒撤靜幀只剩同框
+   交叉淡出；沉浸有靜幀時槽位圖永遠退場，只一層可見。 */
+.np-static-poster-art,
+.np-content.is-immersive .np-shared-artwork .art-layer {
+  top: var(--np-cover-frame-top, 0px);
+  left: var(--np-cover-frame-left, 0px);
+  right: auto;
+  bottom: auto;
+  width: var(--np-cover-frame-width, 100vw);
+  height: var(--np-cover-frame-rect-height, 100%);
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
+  transform: none;
+}
+.np-static-poster.is-tall-variant .np-static-poster-art,
+.np-content.is-immersive .np-shared-artwork .art-layer {
+  object-fit: cover;
+  object-position: center top;
+}
+.np-static-poster.is-square-variant .np-static-poster-art,
+.np-static-poster:not(.is-tall-variant):not(.is-square-variant) .np-static-poster-art {
+  object-fit: contain;
+  object-position: center center;
+}
+.np-content.is-immersive.has-static-poster .np-shared-artwork .art-layer {
+  opacity: 0;
+  visibility: hidden;
+}
+.np-content.is-motion-backdrop .np-shared-artwork .art-layer {
+  opacity: 0;
+  visibility: hidden;
 }
 </style>

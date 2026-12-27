@@ -26,7 +26,7 @@ describe('MELUNE v2.8.1-rc.1 Flagship Stabilization & 3-Platform Self-Consistenc
     const nowPlaying = readText('src/components/NowPlayingSheet.vue');
     expect(nowPlaying).toContain('justify-content: center;\n  gap: 16px;');
     expect(nowPlaying).toContain('align-items: center;');
-    expect(nowPlaying).toContain(':static-mode="effectiveLandscape && activeLandscapeMode !== \'studio\'"');
+    expect(nowPlaying).toContain(':static-mode="effectiveLandscape && activeLandscapeMode !== \'studio\' && activeLandscapeMode !== \'vinyl\'"');
     expect(nowPlaying).not.toContain(':static-mode="renderedLandscape || isTabletLandscapeSplit"');
 
     const home = readText('src/views/HomeView.vue');

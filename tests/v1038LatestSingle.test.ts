@@ -236,10 +236,10 @@ describe('1.0.39 補齊候選匹配（0% 不預選）', () => {
   });
 
   it('版本 1.0.39 / versionCode 40', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.43');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.44');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 44');
-    expect(gradle).toContain('versionName "1.0.43"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.43');
+    expect(gradle).toContain('versionCode 45');
+    expect(gradle).toContain('versionName "1.0.44"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.44');
   });
 });

@@ -93,6 +93,14 @@ const props = withDefaults(
      * 原生容器高跟此值走，不再強制全屏把影片壓到歌名／頻譜上。
      */
     backdropHeight?: number;
+    /**
+     * 1.0.44 單一封面框矩形（CSS px，overlay 座標）：backdrop
+     * 原生容器直接用此矩形，與靜幀／槽位圖同框，不再全寬×
+     * 框高後 aspect-fit 置中造成與靜幀垂直錯位。
+     */
+    backdropRect?: { left: number; top: number; width: number; height: number } | null;
+    /** 1.0.44 anchor 吃 overlay 封面框變數，與靜幀同矩形。 */
+    coverFrame?: boolean;
   }>(),
   {
     src: '',
@@ -108,6 +116,8 @@ const props = withDefaults(
     holdClaim: false,
     startTime: 0,
     backdropHeight: 0,
+    backdropRect: null,
+    coverFrame: false,
   },
 );
 
@@ -396,15 +406,18 @@ function measureAndSync(): boolean {
   const payload: MotionCoverShowOptions = {
     owner,
     src: nativeSrc.value,
-    x: props.backdrop ? 0 : rect.left,
-    y: props.backdrop ? 0 : rect.top,
-    width: props.backdrop ? window.innerWidth : rect.width,
-    // 1.0.39：backdrop 框高由呼叫端量測決定（歌名列頂緣上方），
-    // 未量到（0）才退回全屏；寬度仍全寬，原生再以 decor 全寬補齊。
+    // 1.0.44 backdrop 容器 = 單一封面框矩形（與靜幀同框）；
+    // 無矩形時退回 1.0.39 全寬×框高。
+    x: props.backdrop ? (props.backdropRect?.left ?? 0) : rect.left,
+    y: props.backdrop ? (props.backdropRect?.top ?? 0) : rect.top,
+    width: props.backdrop
+      ? (props.backdropRect?.width ?? window.innerWidth)
+      : rect.width,
     height: props.backdrop
-      ? props.backdropHeight > 0
-        ? Math.min(props.backdropHeight, window.innerHeight)
-        : window.innerHeight
+      ? (props.backdropRect?.height ??
+        (props.backdropHeight > 0
+          ? Math.min(props.backdropHeight, window.innerHeight)
+          : window.innerHeight))
       : rect.height,
     cornerRadius: props.backdrop ? 0 : cornerRadius,
     alpha,
@@ -508,7 +521,7 @@ watch(nativeVisible, () => {
   startLoop();
 }, { flush: 'post' });
 watch(
-  () => [props.src, props.active, props.backdrop, props.backdropColors?.join(','), props.priority, props.claim, props.holdClaim],
+  () => [props.src, props.active, props.backdrop, props.backdropColors?.join(','), props.priority, props.claim, props.holdClaim, props.backdropRect?.left, props.backdropRect?.top, props.backdropRect?.width, props.backdropRect?.height],
   (next, prev) => {
     // Returning to this surface (sheet reopened, rotation back,
     // lyrics -> cover) retries a previously failed source at once
@@ -588,7 +601,7 @@ onBeforeUnmount(() => {
     v-if="useNative && nativeVisible"
     ref="rootRef"
     class="motion-cover-anchor"
-    :class="{ 'is-tall-frame': tallFrame }"
+    :class="{ 'is-tall-frame': tallFrame, 'is-cover-frame': coverFrame }"
     data-motion-cover
     aria-hidden="true"
   />
@@ -598,7 +611,7 @@ onBeforeUnmount(() => {
     ref="videoRef"
     :src="resolvedSrc"
     class="motion-cover-video"
-    :class="{ 'is-tall-frame': tallFrame }"
+    :class="{ 'is-tall-frame': tallFrame, 'is-cover-frame': coverFrame }"
     data-motion-cover
     loop
     muted
@@ -642,6 +655,25 @@ onBeforeUnmount(() => {
   transform: translateX(-50%);
 }
 .motion-cover-video.is-tall-frame {
+  object-fit: cover;
+  object-position: center top;
+}
+
+/* 1.0.44 單一封面框：anchor／影片與靜幀共用 overlay 注入的
+   同一矩形變數，轉場 overlay 模式與 backdrop 模式同框，
+   結束切換不跳位、不雙層。 */
+.motion-cover-anchor.is-cover-frame,
+.motion-cover-video.is-cover-frame {
+  inset: auto;
+  top: var(--np-cover-frame-top, 0px);
+  left: var(--np-cover-frame-left, 0px);
+  width: var(--np-cover-frame-width, 100%);
+  height: var(--np-cover-frame-rect-height, 100%);
+  max-width: none;
+  aspect-ratio: auto;
+  transform: none;
+}
+.motion-cover-video.is-cover-frame {
   object-fit: cover;
   object-position: center top;
 }

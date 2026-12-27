@@ -47,7 +47,7 @@ describe('1.0.39 immersive cover frame height', () => {
     expect(np).toContain('controls.offsetHeight + meta.offsetHeight');
     expect(np).toContain("'--np-cover-frame-height'");
     expect(np).toContain(':backdrop-height="immersiveFrameHeightPx"');
-    expect(np).toContain('data-np-immersive-scrim'); // 1.0.43 淡出條併入全屏 scrim
+    expect(np).toContain('data-np-immersive-scrim'); // 1.0.44 淡出條併入全屏 scrim
     // 靜幀 tall／square／local 與槽位圖都受同一框高夾限
     expect(np).toContain(
       'height: min(calc(100vw * 4 / 3), var(--np-cover-frame-height, 100%))',
@@ -57,14 +57,15 @@ describe('1.0.39 immersive cover frame height', () => {
     expect(np).toContain("if (!immersiveCover.value || ui.nowPlayingMode !== 'cover') return;");
   });
 
-  it('native backdrop container height follows the measured frame, width stays full', () => {
+  it('native backdrop container follows the single cover frame rect (1.0.44)', () => {
     const motion = read('src/components/MotionCover.vue');
     expect(motion).toContain('backdropHeight');
     expect(motion).toContain('Math.min(props.backdropHeight, window.innerHeight)');
     const plugin = read(
       'android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCoverPlugin.kt',
     );
-    expect(plugin).toContain('widthPx = maxOf(widthPx, decor.width)');
+    expect(plugin).toContain('不得再強制 decor 全寬');
+    expect(plugin).not.toContain('widthPx = maxOf(widthPx, decor.width)');
     expect(plugin).toContain('heightPx = minOf(heightPx, decor.height)');
     expect(plugin).not.toContain('heightPx = maxOf(heightPx, decor.height)');
   });
@@ -84,11 +85,11 @@ describe('1.0.39 immersive cover frame height', () => {
   });
 
   it('version 1.0.39 / versionCode 40 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.43');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.44');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.43"');
-    expect(gradle).toContain('versionCode 44');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.43');
-    expect(read('src/services/update/updateService.ts')).toContain("'1.0.43'");
+    expect(gradle).toContain('versionName "1.0.44"');
+    expect(gradle).toContain('versionCode 45');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.44');
+    expect(read('src/services/update/updateService.ts')).toContain("'1.0.44'");
   });
 });

@@ -86,7 +86,7 @@ describe('v2.6.1 wiring', () => {
     const mc = read('src/components/MotionCover.vue');
     // Backdrop sends the full viewport rect; periodic re-assert recovers
     // the shared native overlay from other owners; resize re-measures.
-    expect(mc).toContain('width: props.backdrop ? window.innerWidth : rect.width');
+    expect(mc).toContain('props.backdropRect?.width ?? window.innerWidth');
     expect(mc).toContain('now - lastSentAt > 500');
     expect(mc).toContain("window.addEventListener('orientationchange', onViewportResize)");
     expect(mc).toContain('object-fit: contain'); // v2.6.3 aspect-fit

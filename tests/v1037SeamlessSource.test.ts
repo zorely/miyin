@@ -249,13 +249,13 @@ describe('1.0.39 artist latest single click (SNOWMAN path)', () => {
 
 describe('1.0.39 version', () => {
   it('version 1.0.39 / versionCode 40 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.43');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.44');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 44');
-    expect(gradle).toContain('versionName "1.0.43"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.43');
+    expect(gradle).toContain('versionCode 45');
+    expect(gradle).toContain('versionName "1.0.44"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.44');
     expect(read('src/services/update/updateService.ts')).toContain(
-      "FALLBACK_APP_VERSION = '1.0.43'",
+      "FALLBACK_APP_VERSION = '1.0.44'",
     );
   });
 });

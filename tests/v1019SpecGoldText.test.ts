@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
-describe('規格漸變玻璃色（1.0.26 無黃/金）／右上切換按鈕取消', () => {
+describe('規格漸變玻璃色（1.0.26 無黃/金）／橫屏形式入口', () => {
   it('version 1.0.19 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.43');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.44');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.43"');
-    expect(g).toContain('versionCode 44');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.43');
+    expect(g).toContain('versionName "1.0.44"');
+    expect(g).toContain('versionCode 45');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.44');
   });
   it('橫屏規格漸變玻璃，24Bit 48kHz 上 ALAC 下', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
@@ -34,15 +34,14 @@ describe('規格漸變玻璃色（1.0.26 無黃/金）／右上切換按鈕取�
     expect(block).not.toContain('240, 201, 106');
     expect(np).toContain('data-np-chorus-pill');
   });
-  it('右上切換按鈕取消', () => {
+  it('1.0.44 右上形式入口全部出來（Duo/矩陣/3D/彩膠）', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
-    expect(ls).not.toContain('data-landscape-mode-switch');
-    expect(ls).toContain('右上切換按鈕取消');
+    expect(ls).toContain('data-landscape-mode-switch');
     expect(ls).toContain('data-exit-landscape-btn');
   });
-  it('左上切換按鈕取消', () => {
+  it('左上小切換不回來，彩膠走形式入口', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
     expect(ls).not.toContain('data-landscape-art-style-btn');
-    expect(ls).toContain('左上切換按鈕取消');
+    expect(ls).toContain('彩膠改為橫屏形式之一');
   });
 });

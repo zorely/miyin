@@ -718,7 +718,13 @@ class MotionCoverPlugin : Plugin() {
         // 歌名／頻譜。JS 未量到時送全屏高，行為與舊版相同。
         if (backdrop) {
             val decor = act.window.decorView
-            if (decor.width > 0) widthPx = maxOf(widthPx, decor.width)
+            // 1.0.44 單一封面框：JS 送的是與靜幀同框的矩形
+            // （tall/square 收窄置中），不得再強制 decor 全寬，
+            // 否則影片與靜幀寬度不同、雙層錯位。只有全寬框
+            // （x=0 且寬近 decor）才補齊 decor 寬防右緣黑邊。
+            if (decor.width > 0 && xCss <= 0.5 && widthPx >= decor.width - (2 * scale).toInt()) {
+                widthPx = decor.width
+            }
             if (decor.height > 0) heightPx = minOf(heightPx, decor.height)
         }
         containerWidthPx = widthPx
@@ -727,8 +733,10 @@ class MotionCoverPlugin : Plugin() {
             ?: FrameLayout.LayoutParams(widthPx, heightPx)
         params.width = widthPx
         params.height = heightPx
-        params.leftMargin = if (backdrop) 0 else webViewLocation[0] + (xCss * scale).roundToInt()
-        params.topMargin = if (backdrop) 0 else webViewLocation[1] + (yCss * scale).roundToInt()
+        // 1.0.44 backdrop 也用 JS 封面框矩形的 left/top（置中
+        // 收窄框不再貼左），與靜幀同框。
+        params.leftMargin = webViewLocation[0] + (xCss * scale).roundToInt()
+        params.topMargin = webViewLocation[1] + (yCss * scale).roundToInt()
         overlayView.layoutParams = params
         overlayView.alpha = alpha.toFloat().coerceIn(0f, 1f)
         overlayView.setClip(

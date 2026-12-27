@@ -29,7 +29,7 @@ export const useUiStore = defineStore('ui', () => {
   /** NowPlayingSheet 同步的實際橫屏舞台狀態（含物理旋轉自動 Duo），供返回鍵判斷。 */
   const nowPlayingLandscapeEffective = ref(false);
   /** Optional one-shot landscape stage override requested when launching preview from a plugin. */
-  const requestedLandscapeStage = ref<'studio' | 'mosaic' | 'coverflow' | null>(null);
+  const requestedLandscapeStage = ref<'studio' | 'mosaic' | 'coverflow' | 'vinyl' | null>(null);
   /** Plugin-unlocked full-screen portrait infinite cover mosaic wall (`melune-folia`). */
   const portraitCoverWallOpen = ref(false);
   const portraitCoverWallTab = ref<'playlists' | 'albums' | 'artists' | 'queue'>('albums');
@@ -156,7 +156,7 @@ export const useUiStore = defineStore('ui', () => {
     }
   }
 
-  function openNowPlayingLandscape(stageId?: 'studio' | 'mosaic' | 'coverflow') {
+  function openNowPlayingLandscape(stageId?: 'studio' | 'mosaic' | 'coverflow' | 'vinyl') {
     portraitCoverWallOpen.value = false;
     requestedLandscapeStage.value = stageId ?? null;
     nowPlayingMode.value = 'cover';

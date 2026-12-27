@@ -41,7 +41,7 @@ describe('迴歸 1：靜態封面墊底門控（心跳＋錯誤退回）', () =>
     // 舊版一次性就緒寫法不得回來。
     expect(np).not.toContain('@ready="motionBackdropReady = motionBackdropWanted"');
     // 靜態墊底三件套仍以就緒旗標為門：未就緒時流體背景與靜態封面都在。
-    expect(np).toContain('!motionBackdropReady &&');
+    expect(np).toContain('!motionBackdropReadyVisible &&');
     expect(np).toContain("'is-motion-backdrop': motionBackdropReady");
   });
 
@@ -94,7 +94,7 @@ describe('迴歸 2：tall 影片下方延伸無空帶', () => {
 
   it('CSS 與版面公式一致：鏡像延伸到底緣、tall 模糊層只在框下淡入', () => {
     const np = read('src/components/NowPlayingSheet.vue');
-    expect(np).toContain("'is-motion-backdrop-tall': motionBackdropReady && motionCoverIsTall");
+    expect(np).toContain("'is-motion-backdrop-tall': motionBackdropReadyVisible && motionCoverIsTall");
     // 模糊延伸/鏡像層已移除（邊柱與硬邊根治），只剩同框靜幀+漸層。
     expect(np).not.toContain('art-blur-fill');
     expect(np).not.toContain('art-mirror');

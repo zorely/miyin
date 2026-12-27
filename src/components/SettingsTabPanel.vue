@@ -321,6 +321,8 @@ const landscapeDefaultModeOptions = computed<Array<{ id: LandscapeStageMode; lab
       }
     }
   }
+  // 1.0.44 彩膠為內建橫屏形式，可設為預設；標籤用繁體正體
+  if (list.length) list.push({ id: 'vinyl', label: t('np.landscapeVinyl') });
   return list;
 });
 
