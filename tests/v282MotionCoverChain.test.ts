@@ -153,8 +153,9 @@ describe('v2.8.2 動態封面鏈接線', () => {
       'android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCoverPlugin.kt',
     );
     expect(plugin).toContain('backdropTallLayout');
-    // 1.0.45 backdrop 影片以框矩形 margin 定位（TOP|LEFT＋margin）。
-    expect(plugin).toContain('Gravity.TOP or Gravity.LEFT');
+    // 1.0.46 方案 C：影片 overlay 維持封面框，tall 貼框頂置中。
+    expect(plugin).toContain('Gravity.TOP or Gravity.CENTER_HORIZONTAL');
+    expect(plugin).toContain('backdropGradientView');
     expect(plugin).not.toContain('aspectFillLayout');
     const cover = read(
       'android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCover.kt',

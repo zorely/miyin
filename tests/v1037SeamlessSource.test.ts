@@ -100,8 +100,9 @@ describe('1.0.39 seamless expand helpers', () => {
     const kt = read('android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCoverPlugin.kt');
     expect(kt).toContain('retainedSurfaceTexture = surface');
     expect(kt).toContain('return false');
-    // 右邊黑邊：backdrop 用 decor 全寬鋪滿
-    expect(kt).toContain('decor.width');
+    // 右邊黑邊：1.0.46 方案 C 漸層獨立全屏層 MATCH_PARENT 鋪滿
+    expect(kt).toContain('backdropGradientView');
+    expect(kt).toContain('MATCH_PARENT');
     expect(np).toContain('width: 100vw');
     // 雙封面錯位：靜幀與影片同框對齊、延伸層強模糊
     expect(np).toContain('is-tall-variant');
@@ -249,13 +250,13 @@ describe('1.0.39 artist latest single click (SNOWMAN path)', () => {
 
 describe('1.0.39 version', () => {
   it('version 1.0.39 / versionCode 40 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.45');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.46');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 46');
-    expect(gradle).toContain('versionName "1.0.45"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.45');
+    expect(gradle).toContain('versionCode 47');
+    expect(gradle).toContain('versionName "1.0.46"');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.46');
     expect(read('src/services/update/updateService.ts')).toContain(
-      "FALLBACK_APP_VERSION = '1.0.45'",
+      "FALLBACK_APP_VERSION = '1.0.46'",
     );
   });
 });

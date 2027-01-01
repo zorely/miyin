@@ -16,14 +16,14 @@ const read = (p: string) => readFileSync(p, 'utf8');
 const line = (text: string, startMs = 0): LyricLine =>
   ({ text, startMs, endMs: startMs + 1000 }) as LyricLine;
 
-describe('1.0.45 承托解耦/音質可選/海報繁體', () => {
-  it('版號 1.0.45 / versionCode 46 全來源同步', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.45');
+describe('1.0.46 承托解耦/音質可選/海報繁體', () => {
+  it('版號 1.0.46 / versionCode 47 全來源同步', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.46');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.45"');
-    expect(g).toContain('versionCode 46');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.45');
-    expect(read('src/services/update/updateService.ts')).toContain("'1.0.45'");
+    expect(g).toContain('versionName "1.0.46"');
+    expect(g).toContain('versionCode 47');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.46');
+    expect(read('src/services/update/updateService.ts')).toContain("'1.0.46'");
   });
 
   it('scrim 以框底為錨：框底 47% 時框底前 140px 內 alpha 拉近 1', () => {
@@ -43,16 +43,15 @@ describe('1.0.45 承托解耦/音質可選/海報繁體', () => {
     expect(coverScrimCssForFrame('10, 20, 30', 0.47, 915)).toContain('rgba(10, 20, 30, 0.97) 47%');
   });
 
-  it('原生承托容器全屏、影片用框矩形、框緣羽化、凍結恢復', () => {
+  it('原生漸層獨立全屏層、影片用框矩形、凍結恢復（1.0.46 方案 C）', () => {
     const kt = read(
       'android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCoverPlugin.kt',
     );
-    expect(kt).toContain('承托與影片解耦');
-    expect(kt).toContain('if (decor.width > 0) widthPx = decor.width');
-    expect(kt).toContain('if (decor.height > 0) heightPx = decor.height');
+    expect(kt).toContain('方案 C');
+    expect(kt).toContain('backdropGradientView');
+    expect(kt).toContain('MATCH_PARENT');
     expect(kt).toContain('frameWidthPx = widthPx');
-    expect(kt).toContain('featherFramePx');
-    expect(kt).toContain('featherBottomPx = if (backdrop) (140.0 * scale).toFloat()');
+    expect(kt).not.toContain('featherFramePx');
     expect(kt).toContain('isPlaybackFrozen');
     const pure = read(
       'android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCover.kt',

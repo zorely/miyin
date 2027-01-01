@@ -16,13 +16,13 @@ import { isSameMotionSrc } from '@/utils/seamlessCover';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 
-describe('1.0.45 直屏封面單層同框', () => {
-  it('版號 1.0.45 / versionCode 46 全來源同步', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.45');
+describe('1.0.46 直屏封面單層同框', () => {
+  it('版號 1.0.46 / versionCode 47 全來源同步', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.46');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.45"');
-    expect(g).toContain('versionCode 46');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.45');
+    expect(g).toContain('versionName "1.0.46"');
+    expect(g).toContain('versionCode 47');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.46');
   });
 
   it('tall/square/full 三種 variant 同一矩形公式、置中貼頂', () => {
@@ -93,12 +93,14 @@ describe('1.0.45 直屏封面單層同框', () => {
     const kt = read(
       'android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCoverPlugin.kt',
     );
-    // 1.0.45 承托解耦取代 1.0.44 收窄容器：承托全屏、影片用框矩形。
-    expect(kt).toContain('承托與影片解耦');
+    // 1.0.46 方案 C：漸層獨立全屏層、影片維持封面框同框。
+    expect(kt).toContain('方案 C');
+    expect(kt).toContain('ensureBackdropGradientView');
+    expect(kt).not.toContain('featherFramePx');
   });
 });
 
-describe('1.0.45 橫屏全部形式互相切換＋彩膠', () => {
+describe('1.0.46 橫屏全部形式互相切換＋彩膠', () => {
   it('盤點：Duo/封面矩陣/3D 封面牆/彩膠，停用模組不做假入口', () => {
     expect(availableLandscapeModes(['studio', 'mosaic', 'coverflow'])).toEqual([
       'studio',

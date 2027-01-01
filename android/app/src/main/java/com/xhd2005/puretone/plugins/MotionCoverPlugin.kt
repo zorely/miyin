@@ -93,6 +93,13 @@ class MotionCoverPlugin : Plugin() {
 
     private var player: ExoPlayer? = null
     private var overlay: MotionCoverOverlayView? = null
+    // 1.0.46 方案 C：承托漸層獨立全屏層。永遠 decor 全寬全高、
+    // backdrop 時顯示在影片 overlay 之下、WebView 之下；影片
+    // overlay 維持封面框矩形（1.0.44 同框幾何不動）。1.0.44
+    // 漸層畫在收窄容器上引入右條/橫邊；1.0.45 容器全屏＋
+    // 羽化離屏層真機仍異常。分離後框外永遠有全屏漸層承托，
+    // 不碰 TextureView 合成手法。
+    private var backdropGradientView: View? = null
     private var textureView: TextureView? = null
 
     // Preload slot: next track's cover, prepared and paused (v2.5).
@@ -168,10 +175,9 @@ class MotionCoverPlugin : Plugin() {
 
     private var containerWidthPx: Int = 0
     private var containerHeightPx: Int = 0
-    // 1.0.45 承托與影片解耦：backdrop 容器（承托漸層）恢復 decor
-    // 全寬全高，只有 TextureView 本體用 JS 封面框矩形定位。
-    // 1.0.44 把容器收窄為 tall 框，漸層跟著收窄，框外只剩
-    // scrim 蓋深色底，右緣 87.8% 直條＋框底橫邊＋黑邊。
+    // 1.0.46 方案 C：影片 overlay 維持 JS 封面框矩形（與靜幀
+    // 同框、防雙層錯位）；承托漸層改獨立全屏 View，不再畫在
+    // overlay 容器背景上。
     private var frameLeftPx: Int = 0
     private var frameTopPx: Int = 0
     private var frameWidthPx: Int = 0
@@ -332,6 +338,10 @@ class MotionCoverPlugin : Plugin() {
                     .put("playbackState", exo?.playbackState ?: 0)
                     .put("playWhenReady", exo?.playWhenReady ?: false)
                     .put("backdrop", backdropMode)
+                    // 1.0.46 方案 C 診斷：全屏漸層層是否顯示、z 序
+                    .put("backdropGradientVisible", backdropGradientView?.visibility == View.VISIBLE)
+                    .put("backdropGradientWidth", backdropGradientView?.width ?: 0)
+                    .put("backdropGradientHeight", backdropGradientView?.height ?: 0)
                     .put("rectWidth", lastRectCss.getOrElse(2) { 0.0 })
                     .put("rectHeight", lastRectCss.getOrElse(3) { 0.0 })
                     .put("videoAspect", videoAspect.toDouble())
@@ -729,26 +739,17 @@ class MotionCoverPlugin : Plugin() {
         // 1.0.39：高度改跟 JS 量測的沉浸封面框走（框底緣在歌名列
         // 上方），不再強制全高——全高容器讓 tall 影片下緣壓到
         // 歌名／頻譜。JS 未量到時送全屏高，行為與舊版相同。
-        // 1.0.45 承托與影片解耦（右條/橫邊/黑邊根治）：JS 送的
-        // 矩形仍是單一封面框（與靜幀同框、防雙層錯位不回退），
-        // 但 backdrop 容器（承托漸層所在）恢復 decor 全寬全高，
-        // 只有 TextureView 本體用框矩形定位（applyTextureLayout
-        // 以 frame* 欄位算 aspect-fit 與 margin）。框外永遠有
-        // 主色漸層承托，不再露深色底。
+        // 1.0.46 方案 C：overlay 容器就是封面框矩形（backdrop 與
+        // 非 backdrop 同一幾何，靜幀/影片同框不回退雙層錯位）；
+        // 承托漸層由獨立全屏 View 負責（applyBackdropGradient），
+        // 框外永遠有主色漸層，不露深色底、不出右條/橫邊。
         frameLeftPx = webViewLocation[0] + (xCss * scale).roundToInt()
         frameTopPx = webViewLocation[1] + (yCss * scale).roundToInt()
         frameWidthPx = widthPx
         frameHeightPx = heightPx
         frameScale = scale
-        var containerLeftPx = frameLeftPx
-        var containerTopPx = frameTopPx
-        if (backdrop) {
-            val decor = act.window.decorView
-            if (decor.width > 0) widthPx = decor.width
-            if (decor.height > 0) heightPx = decor.height
-            containerLeftPx = 0
-            containerTopPx = 0
-        }
+        val containerLeftPx = frameLeftPx
+        val containerTopPx = frameTopPx
         containerWidthPx = widthPx
         containerHeightPx = heightPx
         val params = overlayView.layoutParams as? FrameLayout.LayoutParams
@@ -771,21 +772,9 @@ class MotionCoverPlugin : Plugin() {
             },
             badgeRadiusPx = ((badgeCss?.getOrNull(4) ?: 0.0) * scale).toFloat(),
             fadeRightFraction = claim.fadeRight.toFloat(),
-            // 1.0.45 backdrop 原生羽化：影片框下緣 140 CSS px、
-            // 左右緣 28 CSS px（與 WebView 靜幀 mask 同參數），
-            // 只擦影片層不擦承托漸層，框緣融進主色無硬邊。
-            featherFramePx = if (backdrop) {
-                RectF(
-                    (frameLeftPx - containerLeftPx).toFloat(),
-                    (frameTopPx - containerTopPx).toFloat(),
-                    (frameLeftPx - containerLeftPx + frameWidthPx).toFloat(),
-                    (frameTopPx - containerTopPx + frameHeightPx).toFloat(),
-                )
-            } else {
-                null
-            },
-            featherBottomPx = if (backdrop) (140.0 * scale).toFloat() else 0f,
-            featherSidePx = if (backdrop) (28.0 * scale).toFloat() else 0f,
+            // 1.0.46 方案 C：拿掉 1.0.45 羽化離屏層（saveLayer＋
+            // DST_OUT 對 TextureView 真機合成未驗證）；框緣融合靠
+            // WebView scrim 以框底為錨＋全屏漸層停點對齊。
             notchRectsPx = claim.notchesCss.filter { it[2] > 0.0 && it[3] > 0.0 }.map {
                 RectF(
                     (it[0] * scale).toFloat(), (it[1] * scale).toFloat(),
@@ -895,10 +884,18 @@ class MotionCoverPlugin : Plugin() {
      * TextureView surface, so the player is re-attached afterwards.
      */
     private fun setBackdropMode(enabled: Boolean) {
-        if (enabled == backdropMode && overlay?.parent != null) return
         val act = activity ?: return
         val decor = act.window.decorView as ViewGroup
         val overlayView = ensureOverlay(act)
+        val gradientView = ensureBackdropGradientView(act)
+        if (enabled == backdropMode && overlayView.parent === decor &&
+            (!enabled || gradientView.parent === decor)
+        ) {
+            // 旋轉後 decor 尺寸變：全屏層 MATCH_PARENT 自動跟隨，
+            // 只需確保 z 序仍是漸層(0) < 影片(1) < WebView。
+            if (enabled) ensureBackdropZOrder(decor, gradientView, overlayView)
+            return
+        }
         backdropMode = enabled
         // 1.0.37：reparent 時 SurfaceTexture 被保留（見 listener），
         // 同一 surface 接回後畫面連續，首幀旗標不重置、不黑幀；
@@ -908,7 +905,16 @@ class MotionCoverPlugin : Plugin() {
         }
         (overlayView.parent as? ViewGroup)?.removeView(overlayView)
         if (enabled) {
-            decor.addView(overlayView, 0, overlayView.layoutParams)
+            // 1.0.46 方案 C z 序：漸層全屏層 index 0、影片 overlay
+            // index 1，兩者都在 WebView 之下；WebView 透明露出
+            // 漸層＋影片，scrim/控制區在 WebView 內合成其上。
+            if (gradientView.parent !== decor) {
+                (gradientView.parent as? ViewGroup)?.removeView(gradientView)
+                decor.addView(gradientView, 0, backdropGradientLayoutParams())
+            }
+            decor.addView(overlayView, 1, overlayView.layoutParams)
+            gradientView.visibility =
+                if (desiredVisible) View.VISIBLE else View.INVISIBLE
             bridge?.webView?.let { wv ->
                 if (savedWebViewBg == null) {
                     savedWebViewBg =
@@ -917,6 +923,9 @@ class MotionCoverPlugin : Plugin() {
                 wv.setBackgroundColor(Color.TRANSPARENT)
             }
         } else {
+            // 非 backdrop（方形/橫屏形式/專輯/迷你）：漸層層隱藏
+            // 不殘留，overlay 回到 decor 最上層蓋 WebView 封面框。
+            gradientView.visibility = View.INVISIBLE
             decor.addView(overlayView, overlayView.layoutParams)
             bridge?.webView?.let { wv ->
                 savedWebViewBg?.let { wv.setBackgroundColor(it) }
@@ -930,6 +939,46 @@ class MotionCoverPlugin : Plugin() {
         applyPlaybackState()
     }
 
+    private fun backdropGradientLayoutParams() = FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT,
+    )
+
+    /**
+     * 1.0.46 方案 C：承托漸層獨立全屏 View。只建立一次、永遠
+     * MATCH_PARENT 貼 decor（旋轉自動跟隨新尺寸），不吃觸摸；
+     * backdrop 時在影片之下顯示，非 backdrop 隱藏不殘留。
+     */
+    private fun ensureBackdropGradientView(act: android.app.Activity): View {
+        backdropGradientView?.let { return it }
+        val view = View(act).apply {
+            isClickable = false
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            visibility = View.INVISIBLE
+        }
+        backdropGradientView = view
+        return view
+    }
+
+    /** backdrop z 序自癒：漸層在最底、影片緊貼其上、都在 WebView 下。 */
+    private fun ensureBackdropZOrder(
+        decor: ViewGroup,
+        gradientView: View,
+        overlayView: View,
+    ) {
+        val gradientIndex = decor.indexOfChild(gradientView)
+        val overlayIndex = decor.indexOfChild(overlayView)
+        if (gradientIndex == 0 && overlayIndex == 1) return
+        (gradientView.parent as? ViewGroup)?.removeView(gradientView)
+        (overlayView.parent as? ViewGroup)?.removeView(overlayView)
+        decor.addView(gradientView, 0, backdropGradientLayoutParams())
+        decor.addView(overlayView, 1, overlayView.layoutParams)
+        // reparent 會重建 TextureView surface，保留 surface 接回。
+        textureView?.let { tex -> player?.setVideoTextureView(tex) }
+        needsSurfaceRebind = true
+    }
+
     /**
      * Palette-gradient extension behind the aspect-fit backdrop video
      * (v2.6.3): paints the overlay background with the cover palette
@@ -939,28 +988,49 @@ class MotionCoverPlugin : Plugin() {
      * through around the fitted video instead.
      */
     private fun applyBackdropGradient(backdrop: Boolean, colors: List<String>) {
-        val overlayView = overlay ?: return
+        val act = activity ?: return
+        val gradientView = ensureBackdropGradientView(act)
+        // overlay 容器永遠不畫承托（1.0.46 分離），清掉舊背景殘留。
+        overlay?.background = null
         val key = if (backdrop) colors.joinToString(",") else ""
-        if (key == backdropGradientKey) return
-        backdropGradientKey = key
-        if (!backdrop) {
-            overlayView.background = null
+        if (key == backdropGradientKey) {
+            gradientView.visibility =
+                if (backdrop && desiredVisible) View.VISIBLE else View.INVISIBLE
             return
         }
-        // 1.0.40：呼叫端傳入融合色票 [base, deep]，原色使用、
-        // 不再乘暗係數——乘暗正是播放頁底色比專輯頁深、跳色的根因。
+        backdropGradientKey = key
+        if (!backdrop) {
+            gradientView.visibility = View.INVISIBLE
+            gradientView.background = null
+            return
+        }
+        // 1.0.40：呼叫端傳入融合色票，原色使用、不乘暗係數。
+        // 1.0.46 停點與 WebView backgroundCss 對齊（base 0%、
+        // mid 42%、deep 72% 起全深），原生全屏漸層與 WebView
+        // 底色同一條曲線，框外與框下不跳色、不出色帶。
         val parsed = colors.mapNotNull { hex ->
             runCatching { Color.parseColor(hex) }.getOrNull()
         }
         val gradientColors = when {
-            parsed.size >= 2 -> parsed.toIntArray()
-            parsed.size == 1 -> intArrayOf(parsed[0], parsed[0])
-            else -> intArrayOf(Color.rgb(40, 70, 158), Color.rgb(26, 45, 112))
+            parsed.size >= 4 -> intArrayOf(parsed[0], parsed[1], parsed[2], parsed[3])
+            parsed.size == 3 -> intArrayOf(parsed[0], parsed[1], parsed[2], parsed[2])
+            parsed.size == 2 -> intArrayOf(parsed[0], parsed[0], parsed[1], parsed[1])
+            parsed.size == 1 -> intArrayOf(parsed[0], parsed[0], parsed[0], parsed[0])
+            else -> intArrayOf(
+                Color.rgb(40, 70, 158), Color.rgb(33, 57, 135),
+                Color.rgb(26, 45, 112), Color.rgb(26, 45, 112),
+            )
         }
-        overlayView.background = GradientDrawable(
+        val drawable = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             gradientColors,
         )
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            drawable.setColors(gradientColors, floatArrayOf(0f, 0.42f, 0.72f, 1f))
+        }
+        gradientView.background = drawable
+        gradientView.visibility =
+            if (desiredVisible) View.VISIBLE else View.INVISIBLE
     }
 
     private fun applyPreload(act: android.app.Activity, src: String) {
@@ -993,6 +1063,10 @@ class MotionCoverPlugin : Plugin() {
         // 直接 VISIBLE 不會遮住底下靜態封面，surface 才能建立。
         overlay?.visibility =
             if (desiredVisible && playable) View.VISIBLE else View.INVISIBLE
+        // 1.0.46 方案 C：全屏漸層與 backdrop 表面同生共死，
+        // 表面隱藏/切走橫屏形式時不殘留整屏主色。
+        backdropGradientView?.visibility =
+            if (backdropMode && desiredVisible) View.VISIBLE else View.INVISIBLE
         val inGrace = SystemClock.elapsedRealtime() < pauseGraceUntilMs
         // 首幀前強制起播：音樂暫停／owner 交接瞬間 desiredActive
         // 為 false 時，paused prepare 可能不推首幀；先播到首幀
@@ -1185,7 +1259,13 @@ class MotionCoverPlugin : Plugin() {
         )
         container.visibility = View.INVISIBLE
         if (backdropMode) {
-            decor.addView(container, 0, FrameLayout.LayoutParams(1, 1))
+            // 1.0.46 方案 C：漸層 0、影片 1，都在 WebView 之下。
+            val gradientView = ensureBackdropGradientView(act)
+            if (gradientView.parent !== decor) {
+                (gradientView.parent as? ViewGroup)?.removeView(gradientView)
+                decor.addView(gradientView, 0, backdropGradientLayoutParams())
+            }
+            decor.addView(container, 1, FrameLayout.LayoutParams(1, 1))
         } else {
             decor.addView(
                 container,
@@ -1345,11 +1425,11 @@ class MotionCoverPlugin : Plugin() {
         // Music treatment); the mirrored blurred extension + gradient
         // below it are the WebView UI layer's job. Square / landscape
         // renditions and every framed cover aspect-fit centred.
-        // 1.0.45 backdrop：容器是全屏承托，影片在封面框矩形內
-        // aspect-fit（完整不裁不拉伸），以 margin 定位到框內
-        // 置中（tall 貼框頂）；非 backdrop 維持容器內置中。
-        val fitWidthPx = if (backdropMode && frameWidthPx > 0) frameWidthPx else containerWidthPx
-        val fitHeightPx = if (backdropMode && frameHeightPx > 0) frameHeightPx else containerHeightPx
+        // 1.0.46 方案 C：容器就是封面框，影片在框內 aspect-fit
+        // （完整不裁不拉伸，tall 貼框頂、其餘置中）；承托漸層
+        // 是獨立全屏層，不參與影片幾何。
+        val fitWidthPx = containerWidthPx
+        val fitHeightPx = containerHeightPx
         val tallBackdrop = backdropMode && MotionCover.isTallBackdropVideo(videoAspect)
         val fit = if (tallBackdrop) {
             MotionCover.backdropTallLayout(
@@ -1366,23 +1446,15 @@ class MotionCoverPlugin : Plugin() {
                 videoRotationDeg,
             )
         }
-        val targetGravity = if (backdropMode) {
-            Gravity.TOP or Gravity.LEFT
+        val targetGravity = if (tallBackdrop) {
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
         } else {
             Gravity.CENTER
         }
         val targetWidth = fit?.layoutWidthPx ?: fitWidthPx
         val targetHeight = fit?.layoutHeightPx ?: fitHeightPx
-        val targetLeftMargin = if (backdropMode) {
-            frameLeftPx + (fitWidthPx - targetWidth) / 2
-        } else {
-            0
-        }
-        val targetTopMargin = if (backdropMode) {
-            frameTopPx + if (tallBackdrop) 0 else (fitHeightPx - targetHeight) / 2
-        } else {
-            0
-        }
+        val targetLeftMargin = 0
+        val targetTopMargin = 0
         val current = texture.layoutParams as? FrameLayout.LayoutParams
         if (current == null ||
             current.width != targetWidth ||
@@ -1418,6 +1490,10 @@ class MotionCoverPlugin : Plugin() {
         preloadFirstFrame = false
         overlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
         overlay = null
+        backdropGradientView?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        backdropGradientView = null
+        backdropGradientKey = ""
+
         textureView = null
         claims.clear()
         takeoverLog.clear()
@@ -1480,11 +1556,8 @@ private class MotionCoverOverlayView(context: Context) : FrameLayout(context) {
     private var badgeRadiusPx: Float = 0f
     // 1.0.26 右緣漸隱比例＋浮條挖洞（橫屏融合無硬邊、浮條最上）
     private var fadeRightFraction: Float = 0f
-    // 1.0.45 backdrop 框緣羽化（容器座標）：只擦子層影片，
-    // 承托漸層是容器背景、不在離屏層內，不被擦掉。
-    private var featherFramePx: RectF? = null
-    private var featherBottomPx: Float = 0f
-    private var featherSidePx: Float = 0f
+    // 1.0.46 方案 C：羽化離屏層已移除，框緣融合靠全屏漸層＋
+    // WebView scrim，不再用 saveLayer/DST_OUT 擦 TextureView。
     private var notchRectsPx: List<Pair<RectF, Float>> = emptyList()
     private val fadePaint = Paint().apply {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
@@ -1503,18 +1576,12 @@ private class MotionCoverOverlayView(context: Context) : FrameLayout(context) {
         badgeRectPx: RectF?,
         badgeRadiusPx: Float,
         fadeRightFraction: Float = 0f,
-        featherFramePx: RectF? = null,
-        featherBottomPx: Float = 0f,
-        featherSidePx: Float = 0f,
         notchRectsPx: List<Pair<RectF, Float>> = emptyList(),
     ) {
         if (cornerRadiusPx == this.cornerRadiusPx &&
             badgeRectPx == this.badgeRectPx &&
             badgeRadiusPx == this.badgeRadiusPx &&
             fadeRightFraction == this.fadeRightFraction &&
-            featherFramePx == this.featherFramePx &&
-            featherBottomPx == this.featherBottomPx &&
-            featherSidePx == this.featherSidePx &&
             notchRectsPx == this.notchRectsPx
         ) {
             return
@@ -1523,9 +1590,6 @@ private class MotionCoverOverlayView(context: Context) : FrameLayout(context) {
         this.badgeRectPx = badgeRectPx
         this.badgeRadiusPx = badgeRadiusPx
         this.fadeRightFraction = fadeRightFraction.coerceIn(0f, 0.9f)
-        this.featherFramePx = featherFramePx
-        this.featherBottomPx = featherBottomPx.coerceAtLeast(0f)
-        this.featherSidePx = featherSidePx.coerceAtLeast(0f)
         this.notchRectsPx = notchRectsPx
         clipDirty = true
         invalidate()
@@ -1560,50 +1624,10 @@ private class MotionCoverOverlayView(context: Context) : FrameLayout(context) {
         }
         canvas.save()
         canvas.clipPath(clipPath)
-        val feather = featherFramePx
-        if (feather != null && width > 0 && height > 0 &&
-            (featherBottomPx > 0.5f || featherSidePx > 0.5f)
-        ) {
-            // 1.0.45 框緣羽化：離屏層只含子層影片（承托漸層是
-            // 容器背景、已在 dispatchDraw 前畫好），DST_OUT 漸變
-            // 擦下緣 140 與左右緣 28，影片融進承托主色無硬邊。
-            val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
-            super.dispatchDraw(canvas)
-            if (featherBottomPx > 0.5f) {
-                val startY = maxOf(feather.top, feather.bottom - featherBottomPx)
-                fadePaint.shader = LinearGradient(
-                    0f, startY, 0f, feather.bottom,
-                    intArrayOf(Color.TRANSPARENT, Color.BLACK),
-                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
-                )
-                canvas.drawRect(feather.left, startY, feather.right, feather.bottom, fadePaint)
-            }
-            if (featherSidePx > 0.5f && feather.left > 0.5f) {
-                fadePaint.shader = LinearGradient(
-                    feather.left, 0f, feather.left + featherSidePx, 0f,
-                    intArrayOf(Color.BLACK, Color.TRANSPARENT),
-                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
-                )
-                canvas.drawRect(
-                    feather.left, feather.top,
-                    feather.left + featherSidePx, feather.bottom, fadePaint,
-                )
-            }
-            if (featherSidePx > 0.5f && feather.right < width - 0.5f) {
-                fadePaint.shader = LinearGradient(
-                    feather.right - featherSidePx, 0f, feather.right, 0f,
-                    intArrayOf(Color.TRANSPARENT, Color.BLACK),
-                    floatArrayOf(0f, 1f), Shader.TileMode.CLAMP,
-                )
-                canvas.drawRect(
-                    feather.right - featherSidePx, feather.top,
-                    feather.right, feather.bottom, fadePaint,
-                )
-            }
-            canvas.restoreToCount(layer)
-        } else if (fadeRightFraction > 0.001f && width > 0 && height > 0) {
-            // 1.0.26 右緣漸隱：離屏層畫影片後以 DST_OUT 漸變擦除右段，
-            // alpha 連續降到 0 融入右欄主色漸變，無硬邊直線。
+        if (fadeRightFraction > 0.001f && width > 0 && height > 0) {
+            // 1.0.26 右緣漸隱（橫屏 Duo）：離屏層畫影片後以
+            // DST_OUT 漸變擦除右段，融進右欄主色。直屏 backdrop
+            // fadeRight=0 不走這條（1.0.46 羽化離屏層已移除）。
             val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
             super.dispatchDraw(canvas)
             val fadeStart = width * (1f - fadeRightFraction)
