@@ -674,7 +674,8 @@ onBeforeUnmount(() => {
   transform: none;
 }
 .motion-cover-video.is-cover-frame {
-  object-fit: cover;
+  /* 1.0.45 完整顯示不裁不拉伸（方形影片進 tall 框不變形） */
+  object-fit: contain;
   object-position: center top;
 }
 </style>

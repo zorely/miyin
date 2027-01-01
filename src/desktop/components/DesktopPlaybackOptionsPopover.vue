@@ -48,9 +48,8 @@ const sleepPresets = computed<Array<{ id: SleepTimerMode; label: string }>>(() =
 
 const honestSpecText = computed(() => formatSpecLabel(player.activeAudioSpec));
 
-const displayedQuality = computed<AudioQuality>(() =>
-  player.currentSong && player.activeStreamQuality ? player.activeStreamQuality : settings.quality,
-);
+// 1.0.45 高亮 = 已選偏好，目錄缺檔不擋選擇（與手機面板一致）。
+const displayedQuality = computed<AudioQuality>(() => settings.quality);
 
 function isQualityAvailable(q: AudioQuality): boolean {
   if (!player.currentSong) return true;
@@ -60,7 +59,6 @@ function isQualityAvailable(q: AudioQuality): boolean {
 }
 
 function pickQuality(q: AudioQuality) {
-  if (!isQualityAvailable(q)) return;
   player.selectQualityForCurrentTrack(q);
 }
 
@@ -145,17 +143,16 @@ function openUnblockModal() {
             type="button"
             class="h-8.5 px-2.5 rounded-[10px] border text-[12px] font-semibold flex items-center justify-between gap-1.5 cursor-pointer transition-colors duration-120 disabled:opacity-40 disabled:cursor-not-allowed"
             :class="
-              !isQualityAvailable(q.id)
-                ? 'border-transparent bg-[var(--bg-subtle)]/40 text-[var(--text-tertiary)]'
-                : displayedQuality === q.id
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/14 am-accent-text'
+              displayedQuality === q.id
+                ? 'border-[var(--accent)] bg-[var(--accent)]/14 am-accent-text'
+                : !isQualityAvailable(q.id)
+                  ? 'border-transparent bg-[var(--bg-subtle)]/40 text-[var(--text-tertiary)]'
                   : 'border-[var(--hairline)] bg-[var(--bg-subtle)]/70 hover:bg-[var(--dt-hover-row)] text-[var(--text-primary)]'
             "
-            :disabled="!isQualityAvailable(q.id)"
             @click="pickQuality(q.id)"
           >
             <span class="truncate">{{ q.label }}</span>
-            <Icon v-if="displayedQuality === q.id && isQualityAvailable(q.id)" :icon="iconCheck" class="w-3.5 h-3.5 shrink-0" />
+            <Icon v-if="displayedQuality === q.id" :icon="iconCheck" class="w-3.5 h-3.5 shrink-0" />
           </button>
         </div>
         <div

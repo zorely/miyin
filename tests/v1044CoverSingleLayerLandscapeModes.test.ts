@@ -16,13 +16,13 @@ import { isSameMotionSrc } from '@/utils/seamlessCover';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 
-describe('1.0.44 直屏封面單層同框', () => {
-  it('版號 1.0.44 / versionCode 45 全來源同步', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.44');
+describe('1.0.45 直屏封面單層同框', () => {
+  it('版號 1.0.45 / versionCode 46 全來源同步', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.45');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.44"');
-    expect(g).toContain('versionCode 45');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.44');
+    expect(g).toContain('versionName "1.0.45"');
+    expect(g).toContain('versionCode 46');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.45');
   });
 
   it('tall/square/full 三種 variant 同一矩形公式、置中貼頂', () => {
@@ -93,11 +93,12 @@ describe('1.0.44 直屏封面單層同框', () => {
     const kt = read(
       'android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCoverPlugin.kt',
     );
-    expect(kt).toContain('不得再強制 decor 全寬');
+    // 1.0.45 承托解耦取代 1.0.44 收窄容器：承托全屏、影片用框矩形。
+    expect(kt).toContain('承托與影片解耦');
   });
 });
 
-describe('1.0.44 橫屏全部形式互相切換＋彩膠', () => {
+describe('1.0.45 橫屏全部形式互相切換＋彩膠', () => {
   it('盤點：Duo/封面矩陣/3D 封面牆/彩膠，停用模組不做假入口', () => {
     expect(availableLandscapeModes(['studio', 'mosaic', 'coverflow'])).toEqual([
       'studio',

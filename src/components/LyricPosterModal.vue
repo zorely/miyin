@@ -19,6 +19,13 @@ import { useUiStore } from '@/stores/ui';
 import { useI18n } from '@/i18n';
 import { useDraggableSheet } from '@/composables/useDraggableSheet';
 import { fetchLyricsForSong } from '@/services/playback/krcParser';
+import { filterPosterLyricLines } from '@/utils/lyricPosterLines';
+import {
+  convertNameText,
+  convertToTraditional,
+  ensureZhConvertLoaded,
+  zhConvertVersion,
+} from '@/utils/zhConvert';
 import { echoSystem } from '@/native/echoSystem';
 
 const player = usePlayerStore();
@@ -66,9 +73,13 @@ const selectedItems = computed<PosterLyricItem[]>(() =>
     .sort((a, b) => a - b)
     .map((idx) => {
       const item = lines.value[idx];
+      // 1.0.45 海報全文繁體：歌詞句簡轉繁（詞彙級），
+      // 不再把簡體原文直接畫上海報。
       return {
-        text: item?.text?.trim() || '',
-        translation: item?.translation?.trim() || undefined,
+        text: convertToTraditional(item?.text?.trim() || ''),
+        translation: item?.translation?.trim()
+          ? convertToTraditional(item.translation.trim())
+          : undefined,
       };
     })
     .filter((i) => Boolean(i.text)),
@@ -94,6 +105,13 @@ function pickDefaultLines(all: LyricLine[]) {
   }
   if (!picks.length) picks.push(0);
   selectedIndices.value = picks;
+  // 1.0.45 列表捲到已選句：預設選的是播放位置附近三句，
+  // 列表停在頂部會看起來與預覽不一致。
+  void nextTick(() => {
+    document
+      .querySelector('[data-lyric-poster-modal] [data-poster-selected="true"]')
+      ?.scrollIntoView({ block: 'center', behavior: 'auto' });
+  });
 }
 
 let previewSeq = 0;
@@ -114,9 +132,11 @@ function cancelScheduledPreview() {
 function buildRenderConfig(scale: number) {
   const s = song.value!;
   return {
-    title: s.title,
-    artist: s.artist,
-    album: s.album,
+    // 1.0.45 歌名／歌手／專輯名只做字形簡轉繁（不做詞彙
+    // 轉換，名稱不被改壞）：「声音的隐喻」→「聲音的隱喻」。
+    title: convertNameText(s.title, effectiveLocale.value),
+    artist: convertNameText(s.artist, effectiveLocale.value),
+    album: s.album ? convertNameText(s.album, effectiveLocale.value) : s.album,
     coverUrl: s.coverUrl,
     lines: selectedItems.value,
     theme: theme.value,
@@ -170,6 +190,10 @@ watch(
     dragSheet.reset();
     echoSystem.haptic('light');
     previewReady.value = false;
+    // 1.0.45 先載簡轉繁字典再過濾/顯示，標題行比對與全文
+    // 繁體不依賴字典是否剛好已載入。
+    await ensureZhConvertLoaded();
+    if (ui.lyricPosterSong?.id !== s.id) return;
 
     const isCurrent = Boolean(
       player.currentSong &&
@@ -177,7 +201,7 @@ watch(
         player.lyrics.lines.length > 0,
     );
     if (isCurrent) {
-      lines.value = player.lyrics.lines.filter((l) => l.text.trim().length > 0);
+      lines.value = filterPosterLyricLines(player.lyrics.lines, s);
       pickDefaultLines(lines.value);
       await nextTick();
       // Let the 440ms bottom sheet spring entrance clear its opening frames at full 120fps!
@@ -193,7 +217,7 @@ watch(
     try {
       const parsed = await fetchLyricsForSong(s);
       if (ui.lyricPosterSong?.id !== s.id) return;
-      lines.value = parsed.lines.filter((l) => l.text.trim().length > 0);
+      lines.value = filterPosterLyricLines(parsed.lines, s);
       pickDefaultLines(lines.value);
     } catch {
       lines.value = [];
@@ -208,9 +232,18 @@ watch(
 );
 
 watch(
-  () => [theme.value, selectedItems.value, includeTranslation.value, showDateStamp.value, effectiveLocale.value],
+  () => [
+    theme.value,
+    selectedItems.value,
+    includeTranslation.value,
+    showDateStamp.value,
+    effectiveLocale.value,
+    zhConvertVersion.value,
+  ],
   () => {
-    if (song.value && previewReady.value) {
+    // 1.0.45 選句與預覽不脫鉤：不再以 previewReady 為門檻
+    // （首畫未就緒時改選句曾被吞掉）；簡轉繁字典載入後也重畫。
+    if (song.value) {
       schedulePreviewRender(16);
     }
   },
@@ -401,9 +434,10 @@ watch(
                       ? 'bg-[var(--accent)]/14 text-[var(--text-primary)] font-semibold'
                       : 'bg-[var(--bg-subtle)]/55 hover:bg-[var(--dt-hover-row)] text-[var(--text-secondary)]'
                   "
+                  :data-poster-selected="selectedIndices.includes(idx) ? 'true' : undefined"
                   @click="toggleLine(idx)"
                 >
-                  <span class="truncate">{{ line.text }}</span>
+                  <span class="truncate">{{ convertToTraditional(line.text) }}</span>
                   <Icon
                     v-if="selectedIndices.includes(idx)"
                     :icon="iconCheck"
@@ -574,9 +608,10 @@ watch(
                       ? 'bg-[var(--accent)]/14 text-[var(--text-primary)] font-semibold'
                       : 'bg-[var(--bg-card)] text-[var(--text-secondary)]'
                   "
+                  :data-poster-selected="selectedIndices.includes(idx) ? 'true' : undefined"
                   @click="toggleLine(idx)"
                 >
-                  <span class="truncate">{{ line.text }}</span>
+                  <span class="truncate">{{ convertToTraditional(line.text) }}</span>
                   <Icon
                     v-if="selectedIndices.includes(idx)"
                     :icon="iconCheck"

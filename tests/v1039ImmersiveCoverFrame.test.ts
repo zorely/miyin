@@ -47,7 +47,7 @@ describe('1.0.39 immersive cover frame height', () => {
     expect(np).toContain('controls.offsetHeight + meta.offsetHeight');
     expect(np).toContain("'--np-cover-frame-height'");
     expect(np).toContain(':backdrop-height="immersiveFrameHeightPx"');
-    expect(np).toContain('data-np-immersive-scrim'); // 1.0.44 淡出條併入全屏 scrim
+    expect(np).toContain('data-np-immersive-scrim'); // 1.0.45 淡出條併入全屏 scrim
     // 靜幀 tall／square／local 與槽位圖都受同一框高夾限
     expect(np).toContain(
       'height: min(calc(100vw * 4 / 3), var(--np-cover-frame-height, 100%))',
@@ -57,17 +57,18 @@ describe('1.0.39 immersive cover frame height', () => {
     expect(np).toContain("if (!immersiveCover.value || ui.nowPlayingMode !== 'cover') return;");
   });
 
-  it('native backdrop container follows the single cover frame rect (1.0.44)', () => {
+  it('native backdrop container follows the single cover frame rect (1.0.45)', () => {
     const motion = read('src/components/MotionCover.vue');
     expect(motion).toContain('backdropHeight');
     expect(motion).toContain('Math.min(props.backdropHeight, window.innerHeight)');
     const plugin = read(
       'android/app/src/main/java/com/xhd2005/puretone/plugins/MotionCoverPlugin.kt',
     );
-    expect(plugin).toContain('不得再強制 decor 全寬');
-    expect(plugin).not.toContain('widthPx = maxOf(widthPx, decor.width)');
-    expect(plugin).toContain('heightPx = minOf(heightPx, decor.height)');
-    expect(plugin).not.toContain('heightPx = maxOf(heightPx, decor.height)');
+    // 1.0.45 承托解耦：承托容器全屏、影片本體用封面框矩形。
+    expect(plugin).toContain('承托與影片解耦');
+    expect(plugin).toContain('if (decor.width > 0) widthPx = decor.width');
+    expect(plugin).toContain('if (decor.height > 0) heightPx = decor.height');
+    expect(plugin).toContain('frameWidthPx = widthPx');
   });
 
   it('square, landscape and lyrics layouts are not forced into the immersive frame', () => {
@@ -85,11 +86,11 @@ describe('1.0.39 immersive cover frame height', () => {
   });
 
   it('version 1.0.39 / versionCode 40 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.44');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.45');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.44"');
-    expect(gradle).toContain('versionCode 45');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.44');
-    expect(read('src/services/update/updateService.ts')).toContain("'1.0.44'");
+    expect(gradle).toContain('versionName "1.0.45"');
+    expect(gradle).toContain('versionCode 46');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.45');
+    expect(read('src/services/update/updateService.ts')).toContain("'1.0.45'");
   });
 });

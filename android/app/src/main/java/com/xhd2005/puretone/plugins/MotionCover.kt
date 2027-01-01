@@ -314,6 +314,34 @@ object MotionCover {
      * 已失敗來源與生命週期暫停不恢復；無來源（靜態封面）不載入。
      * Mirrors shouldAutoResumeMotionCover in utils/motionCover.ts。
      */
+    /**
+     * 1.0.45 凍結偵測：表面要求播放、首幀已出、playWhenReady
+     * 為 true，但播放位置連續 [frozenThresholdMs] 不動（surface
+     * 死了／解碼器卡住），封面停在首幀看起來不會動。舊看門狗
+     * 只在 playWhenReady=false 時恢復，救不到這種凍結。
+     * 位置有進展、未要求播放、首幀未出、已失敗、生命週期
+     * 暫停時都不算凍結。呼叫端負責維護 lastPosition/since。
+     */
+    const val FROZEN_THRESHOLD_MS = 2000L
+
+    fun isPlaybackFrozen(
+        desiredVisible: Boolean,
+        desiredActive: Boolean,
+        firstFrameRendered: Boolean,
+        hasSource: Boolean,
+        failed: Boolean,
+        lifecyclePaused: Boolean,
+        playWhenReady: Boolean,
+        positionMs: Long,
+        lastPositionMs: Long,
+        frozenForMs: Long,
+    ): Boolean {
+        if (!desiredVisible || !desiredActive || !firstFrameRendered) return false
+        if (!hasSource || failed || lifecyclePaused || !playWhenReady) return false
+        if (lastPositionMs < 0L || positionMs != lastPositionMs) return false
+        return frozenForMs >= FROZEN_THRESHOLD_MS
+    }
+
     fun shouldAutoResume(
         desiredVisible: Boolean,
         desiredActive: Boolean,

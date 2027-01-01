@@ -10,7 +10,7 @@ const frames = (fromSec: number, toSec: number) =>
     energy: 0.5,
   }));
 
-describe('1.0.44 對時覆蓋率誠實收尾', () => {
+describe('1.0.45 對時覆蓋率誠實收尾', () => {
   it('聽滿六成以上才算夠', () => {
     expect(alignCoverage(frames(0, 200), 240_000).enough).toBe(true);
   });
@@ -31,7 +31,7 @@ describe('1.0.44 對時覆蓋率誠實收尾', () => {
   });
 });
 
-describe('1.0.44 Ame 單曲全套入口', () => {
+describe('1.0.45 Ame 單曲全套入口', () => {
   it('單曲資訊頁掛 Ame 面板 song 模式', () => {
     const sheet = read('src/components/SongActionSheet.vue');
     expect(sheet).toContain('data-song-ame-panel');
@@ -47,13 +47,13 @@ describe('1.0.44 Ame 單曲全套入口', () => {
     // 單曲地區查詢不以 1 首當預期曲目數（避免誤判缺歌）
     expect(panel).toContain('isAlbum.value ? props.songs.length');
   });
-  it('version 1.0.44 / versionCode 45 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.44');
+  it('version 1.0.45 / versionCode 46 everywhere', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.45');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.44"');
-    expect(gradle).toContain('versionCode 45');
+    expect(gradle).toContain('versionName "1.0.45"');
+    expect(gradle).toContain('versionCode 46');
     expect(gradle).toContain('applicationId "com.meinmusic"');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.44');
-    expect(read('src/services/update/updateService.ts')).toContain("'1.0.44'");
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.45');
+    expect(read('src/services/update/updateService.ts')).toContain("'1.0.45'");
   });
 });

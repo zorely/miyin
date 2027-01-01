@@ -382,4 +382,37 @@ class MotionCoverTest {
             MotionCover.loadAction(20000, true, 1),
         )
     }
+
+    @Test
+    fun frozenPlaybackDetection() {
+        fun frozen(
+            positionMs: Long = 5000,
+            lastPositionMs: Long = 5000,
+            frozenForMs: Long = 2500,
+            desiredActive: Boolean = true,
+            firstFrameRendered: Boolean = true,
+            playWhenReady: Boolean = true,
+        ) = MotionCover.isPlaybackFrozen(
+            desiredVisible = true,
+            desiredActive = desiredActive,
+            firstFrameRendered = firstFrameRendered,
+            hasSource = true,
+            failed = false,
+            lifecyclePaused = false,
+            playWhenReady = playWhenReady,
+            positionMs = positionMs,
+            lastPositionMs = lastPositionMs,
+            frozenForMs = frozenForMs,
+        )
+        // 位置不動超過門檻 = 凍結
+        assertEquals(true, frozen())
+        // 位置有進展不算
+        assertEquals(false, frozen(positionMs = 6000))
+        // 未達門檻不算
+        assertEquals(false, frozen(frozenForMs = 1000))
+        // 未要求播放 / 首幀未出 / playWhenReady false 不算
+        assertEquals(false, frozen(desiredActive = false))
+        assertEquals(false, frozen(firstFrameRendered = false))
+        assertEquals(false, frozen(playWhenReady = false))
+    }
 }

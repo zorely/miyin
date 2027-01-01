@@ -94,6 +94,55 @@ export function contrastRatio(hexA: string, hexB: string): number {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+/** 1.0.45 scrim 錨定框底的羽化帶高（CSS px，與封面 mask 底部一致）。 */
+export const COVER_SCRIM_FEATHER_PX = 140;
+
+/**
+ * 1.0.45 scrim 停點以封面框底為錨（真機橫向硬邊根因）：舊停點是
+ * 固定螢幕百分比，框底落在螢幕 47% 時 alpha 只有約 0.18，
+ * 亮封面下緣直接切到平坦 deep。改法：框底前 140px 內 alpha
+ * 由 0 拉到接近 1（框底 0.97），框底以下全 deep；框底位置
+ * 隨量測變，停點跟著變，任何框高都不留階梯。
+ * 回傳 [位置%, alpha] 單調遞增停點（可測）。
+ */
+export function coverScrimStopsForFrame(
+  frameBottomFraction: number,
+  viewportHeightPx: number,
+): Array<readonly [number, number]> {
+  const vh = Math.max(1, Number(viewportHeightPx) || 1);
+  const bottom = clamp(Number(frameBottomFraction) || 0, 0.05, 1);
+  const feather = Math.min(COVER_SCRIM_FEATHER_PX / vh, bottom);
+  const start = Math.max(0, bottom - feather);
+  const stops: Array<readonly [number, number]> = [
+    [0, 0],
+    [start * 100, 0],
+    [(start + feather * 0.45) * 100, 0.42],
+    [(start + feather * 0.75) * 100, 0.74],
+    [bottom * 100, 0.97],
+    [100, 1],
+  ];
+  // 位置單調化（框底貼近底部時停點可能重疊，夾到不倒退）。
+  let lastPos = 0;
+  let lastAlpha = 0;
+  return stops.map(([pos, alpha]) => {
+    lastPos = Math.max(lastPos, Math.min(100, pos));
+    lastAlpha = Math.max(lastAlpha, alpha);
+    return [Number(lastPos.toFixed(2)), lastAlpha] as const;
+  });
+}
+
+/** 以框底為錨的 scrim CSS（deepRgb 為 "r, g, b"）。 */
+export function coverScrimCssForFrame(
+  deepRgb: string,
+  frameBottomFraction: number,
+  viewportHeightPx: number,
+): string {
+  const stops = coverScrimStopsForFrame(frameBottomFraction, viewportHeightPx)
+    .map(([pos, alpha]) => `rgba(${deepRgb}, ${alpha}) ${pos}%`)
+    .join(', ');
+  return `linear-gradient(180deg, ${stops})`;
+}
+
 /**
  * 由封面主色推導融合色票。同一主色永遠推導同一組色；
  * 無主色時退回品牌藍，不猜其他顏色。

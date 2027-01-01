@@ -102,12 +102,13 @@ const eqModeOptions = computed<Array<{ id: V26EqMode; label: string }>>(() => [
   { id: 'parametric', label: t('audioV26.eqModeParametric' as never) },
 ]);
 
-const displayedQuality = computed<AudioQuality>(() => {
-  if (player.currentSong && player.activeStreamQuality) {
-    return player.activeStreamQuality;
-  }
-  return settings.quality;
-});
+// 1.0.45 高亮 = 已選偏好（settings.quality，跨歌保持），實播
+// 檔位另標「實播」。舊版高亮吃 activeStreamQuality，選了母帶
+// 實播無損時高亮在無損、文字卻寫已選母帶，互相矛盾。
+const displayedQuality = computed<AudioQuality>(() => settings.quality);
+const actualQuality = computed<AudioQuality | null>(() =>
+  player.currentSong ? player.activeStreamQuality : null,
+);
 
 // Actual file spec first (scanner/probe metadata); decoded-stream spec
 // only fills gaps — its bit depth is decoder output depth, not the file's.
@@ -134,10 +135,10 @@ function isQualityAvailableForCurrentSong(q: AudioQuality): boolean {
 }
 
 function selectQuality(q: AudioQuality) {
-  if (!isQualityAvailableForCurrentSong(q)) {
-    ui.showToast('目前曲目沒有此音質檔位', 2600);
-    return;
-  }
+  // 1.0.45 偏好永遠可選（Hi-Res 選不上根因）：目錄缺檔只作
+  // 視覺提示，不得 disabled 擋住選擇——選哪個用哪個、跨歌
+  // 保持，來源只有低檔就播實際拿到的並明說（player 既有
+  // 誠實原則與跨源重試）。舊版按鈕 disabled，點擊無反應。
   echoSystem.haptic('selection');
   player.selectQualityForCurrentTrack(q);
 }
@@ -625,22 +626,25 @@ watch(
                     v-for="opt in qualityOptions"
                     :key="opt.id"
                     type="button"
-                    :disabled="!isQualityAvailableForCurrentSong(opt.id)"
-                    :title="!isQualityAvailableForCurrentSong(opt.id) ? '目前曲目沒有此音質檔位' : undefined"
+                    :title="!isQualityAvailableForCurrentSong(opt.id) ? '目前來源未列此檔位，仍可選取並跨源重試' : undefined"
                     :data-quality-option="opt.id"
+                    :data-quality-selected="displayedQuality === opt.id ? 'true' : undefined"
+                    :data-quality-actual="actualQuality === opt.id ? 'true' : undefined"
                     :data-quality-unavailable="!isQualityAvailableForCurrentSong(opt.id) ? 'true' : undefined"
-                    class="min-h-[40px] py-1 px-1 rounded-[11px] border transition-colors flex flex-col items-center justify-center leading-tight"
+                    class="min-h-[40px] py-1 px-1 rounded-[11px] border transition-colors flex flex-col items-center justify-center leading-tight am-tap"
                     :class="
-                      !isQualityAvailableForCurrentSong(opt.id)
-                        ? 'bg-transparent border-transparent text-[var(--text-tertiary)] opacity-35 cursor-not-allowed'
-                        : displayedQuality === opt.id
-                          ? 'aes-quality-active'
-                          : 'bg-[var(--bg-subtle)]/75 border-transparent text-[var(--text-secondary)] am-tap'
+                      displayedQuality === opt.id
+                        ? 'aes-quality-active'
+                        : !isQualityAvailableForCurrentSong(opt.id)
+                          ? 'bg-transparent border-transparent text-[var(--text-tertiary)] opacity-55'
+                          : 'bg-[var(--bg-subtle)]/75 border-transparent text-[var(--text-secondary)]'
                     "
                     @click="selectQuality(opt.id)"
                   >
                     <span class="text-[12px] font-semibold whitespace-nowrap">{{ opt.shortTitle }}</span>
-                    <span class="text-[9.5px] opacity-75 font-medium whitespace-nowrap mt-0.5">{{ opt.spec }}</span>
+                    <span class="text-[9.5px] opacity-75 font-medium whitespace-nowrap mt-0.5">
+                      {{ opt.spec }}{{ actualQuality === opt.id && displayedQuality !== opt.id ? ' · 實播' : '' }}
+                    </span>
                   </button>
                 </div>
               </div>

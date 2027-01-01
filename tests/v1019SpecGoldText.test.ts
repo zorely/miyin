@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 const read = (p: string) => readFileSync(p, 'utf8');
 describe('規格漸變玻璃色（1.0.26 無黃/金）／橫屏形式入口', () => {
   it('version 1.0.19 / versionCode 25', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.44');
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.45');
     const g = read('android/app/build.gradle');
-    expect(g).toContain('versionName "1.0.44"');
-    expect(g).toContain('versionCode 45');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.44');
+    expect(g).toContain('versionName "1.0.45"');
+    expect(g).toContain('versionCode 46');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.45');
   });
   it('橫屏規格漸變玻璃，24Bit 48kHz 上 ALAC 下', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
@@ -34,7 +34,7 @@ describe('規格漸變玻璃色（1.0.26 無黃/金）／橫屏形式入口', ()
     expect(block).not.toContain('240, 201, 106');
     expect(np).toContain('data-np-chorus-pill');
   });
-  it('1.0.44 右上形式入口全部出來（Duo/矩陣/3D/彩膠）', () => {
+  it('1.0.45 右上形式入口全部出來（Duo/矩陣/3D/彩膠）', () => {
     const ls = read('src/components/LandscapeStudioStage.vue');
     expect(ls).toContain('data-landscape-mode-switch');
     expect(ls).toContain('data-exit-landscape-btn');

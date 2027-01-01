@@ -122,7 +122,7 @@ import { useConnectStore } from '@/services/sync/meluneConnectService';
 import { useI18n } from '@/i18n';
 import { echoSystem } from '@/native/echoSystem';
 import FluidCoverBackground from './FluidCoverBackground.vue';
-import { coverFusionColors } from '@/utils/coverFusion';
+import { coverFusionColors, coverScrimCssForFrame } from '@/utils/coverFusion';
 import KrcLyricsView from './KrcLyricsView.vue';
 import QueueRulesPanel from './QueueRulesPanel.vue';
 const LandscapeStudioStage = defineAsyncComponent(() => import('./LandscapeStudioStage.vue'));
@@ -547,6 +547,18 @@ const coverFrame = computed(() =>
     variant: coverFrameVariant.value,
   }),
 );
+// 1.0.45 scrim 以封面框底為錨：框底前 140px alpha 拉到接近 1，
+// 框底落在螢幕任何高度都不留橫向硬邊（舊固定百分比停點在
+// 框底 47% 時 alpha 只有約 0.18）。
+const npFusionScrimCss = computed(() => {
+  const vh = viewportHeight.value || (typeof window !== 'undefined' ? window.innerHeight : 0);
+  if (!vh) return npFusion.value.scrimCss;
+  return coverScrimCssForFrame(
+    npFusion.value.deepRgb,
+    (coverFrame.value.top + coverFrame.value.height) / vh,
+    vh,
+  );
+});
 const motionBackdropReadyVisible = computed(
   () =>
     motionBackdropReady.value &&
@@ -2897,7 +2909,7 @@ onUnmounted(() => {
       v-if="ui.nowPlayingOpen && player.currentSong"
       class="np-overlay"
       :class="{ 'is-dragging': isDraggingSheet, 'is-landscape': isLandscape, 'is-motion-backdrop': motionBackdropReadyVisible, 'is-seamless-transition': seamlessTransitioning }"
-      :style="[overlayDragStyle, lyricPaletteStyle, immersiveFrameStyle, { '--np-cover-dominant-rgb': npDominantRgb, '--np-cover-deep-rgb': npDeepRgb, '--np-fusion-bg': npFusion.backgroundCss, '--np-fusion-scrim': npFusion.scrimCss, '--np-fusion-ink': npFusion.ink, '--np-fusion-ink-secondary': npFusion.inkSecondary }]"
+      :style="[overlayDragStyle, lyricPaletteStyle, immersiveFrameStyle, { '--np-cover-dominant-rgb': npDominantRgb, '--np-cover-deep-rgb': npDeepRgb, '--np-fusion-bg': npFusion.backgroundCss, '--np-fusion-scrim': npFusionScrimCss, '--np-fusion-ink': npFusion.ink, '--np-fusion-ink-secondary': npFusion.inkSecondary }]"
     >
       <!-- 靜態封面獨立墊底層（v2.8.4）：不依賴環形槽位量測／
            slotUrls，沉浸模式影片未就緒時一定顯示本地封面
@@ -6716,5 +6728,21 @@ onUnmounted(() => {
 .np-content.is-motion-backdrop .np-shared-artwork .art-layer {
   opacity: 0;
   visibility: hidden;
+}
+</style>
+
+<style>
+/* ===== 1.0.45 承托解耦＋封面不變形（真機右條/橫邊/黑邊根治）=====
+   根因：1.0.44 原生 backdrop 容器收窄為封面框，承托漸層跟著
+   收窄，框外只剩 scrim 蓋深色底，右緣與下緣成硬邊；靜幀
+   tall 用 object-fit:cover 把方形專輯圖裁進 3:4 框，看起來
+   變形。修：原生承托容器恢復 decor 全寬全高、只有影片本體
+   用框矩形並原生羽化（MotionCoverPlugin）；WebView 靜幀／
+   槽位圖一律 contain 完整顯示不裁不拉伸，框外由全屏主色底
+   ＋模糊延伸承托；scrim 改以框底為錨（npFusionScrimCss）。 */
+.np-static-poster.is-tall-variant .np-static-poster-art,
+.np-content.is-immersive .np-shared-artwork .art-layer {
+  object-fit: contain;
+  object-position: center top;
 }
 </style>

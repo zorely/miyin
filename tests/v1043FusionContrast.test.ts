@@ -13,11 +13,11 @@ import {
 const read = (path: string) => readFileSync(path, 'utf8');
 
 /**
- * 1.0.44 封面融合根治（真機三截圖：紅封面色帶、tall 淺色邊柱＋
+ * 1.0.45 封面融合根治（真機三截圖：紅封面色帶、tall 淺色邊柱＋
  * 純黑下半、淺粉白字看不清）。對比邏輯可測：主色正規化＋deep
  * 迭代壓深至白字對比達標，不逐首調色。
  */
-describe('1.0.44 融合色票對比適配', () => {
+describe('1.0.45 融合色票對比適配', () => {
   // 三截圖代表主色：深紅、tall 淺色（近黑主色）、淺粉
   const cases = ['#a63a2a', '#2a1c16', '#e8b7c3', '#f5f0e8', '#101010', '#f7e017', '#7a4a8c'];
 
@@ -80,7 +80,7 @@ describe('1.0.44 融合色票對比適配', () => {
   });
 });
 
-describe('1.0.44 播放頁圖層與版面', () => {
+describe('1.0.45 播放頁圖層與版面', () => {
   const np = read('src/components/NowPlayingSheet.vue');
 
   it('唯一全屏 scrim 在 overlay 座標系，無獨立框底淡出條', () => {
@@ -125,17 +125,17 @@ describe('1.0.44 播放頁圖層與版面', () => {
     expect(album).toContain('var(--album-cover-deep');
   });
 
-  it('version 1.0.44 / versionCode 45 everywhere', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('1.0.44');
+  it('version 1.0.45 / versionCode 46 everywhere', () => {
+    expect(JSON.parse(read('package.json')).version).toBe('1.0.45');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionName "1.0.44"');
-    expect(gradle).toContain('versionCode 45');
-    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.44');
-    expect(read('src/services/update/updateService.ts')).toContain("'1.0.44'");
+    expect(gradle).toContain('versionName "1.0.45"');
+    expect(gradle).toContain('versionCode 46');
+    expect(read('.github/workflows/zh-tw-build.yml')).toContain('ARM64-v1.0.45');
+    expect(read('src/services/update/updateService.ts')).toContain("'1.0.45'");
   });
 });
 
-describe('1.0.44 Ame 面板（秋葉緣截圖）', () => {
+describe('1.0.45 Ame 面板（秋葉緣截圖）', () => {
   const ame = read('src/components/AmeInfoPanel.vue');
   it('地區膠囊捲動避開頂欄：scroll-margin＋專輯捲動 scroll-padding', () => {
     expect(ame).toContain('scroll-margin-top: calc(var(--safe-top, 0px) + 56px)');
